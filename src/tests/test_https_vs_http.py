@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from analysis import https_vs_http as hv
@@ -123,3 +125,45 @@ def test_same_kernel_is_no_confound_and_secure_mismatch_alone_proposes_nothing()
     assert [m["check"] for m in d["mismatches"]] == ["secure"]
     assert not hv.kernel_confound({"http": [K43], "https": [K43]}, d["mismatches"])["differ"]
     assert "proposed_control" not in hv.kernel_confound({"http": [K38], "https": [K43]}, d["mismatches"])
+
+
+# --- same-kernel control and NetLog -----------------------------------------------------------------
+
+def test_same_kernel_control_splits_the_shift_and_leaves_the_checks_alone():
+    d = hv.compare({("curl", "S1"): http_rows(setup=222.2), ("curl", "S2"): http_rows(setup=222.2)},
+                   {("curl", "S1"): https_rows(setup=221.4), ("curl", "S2"): https_rows(setup=221.4)})
+    before = [dict(m) for m in d["mismatches"]]
+    hv.add_same_kernel(d, {("curl", "S1"): http_rows(setup=221.3)})
+    s1, s2 = d["cells"]
+    assert s1["setup_steps"]["kernel"]["delta_median_ms"] == -0.9
+    assert s1["setup_steps"]["tls"]["delta_median_ms"] == 0.1
+    assert s1["setup_steps"]["tls_within_expectation"] is True
+    assert s1["same_kernel_http"]["n"] == 20 and s1["setup_steps"]["winners_same_kernel_match"]
+    assert "same_kernel_http" not in s2                        # only the cells the control covers
+    assert d["mismatches"] == before                           # pre-registered checks unchanged
+
+
+def _netlog(events, tmp_path):
+    types = {"SSL_CONNECT": 1, "CERT_VERIFIER_JOB": 2, "CERT_VERIFIER_REQUEST_BOUND_TO_JOB": 3}
+    phases = {"PHASE_NONE": 0, "PHASE_BEGIN": 1, "PHASE_END": 2}
+    ev = [{"time": str(t), "type": types[n], "phase": phases[p], "source": {"id": sid, "type": 0}, "params": prm}
+          for t, n, p, sid, prm in events]
+    path = tmp_path / "n.json"
+    path.write_text(json.dumps({"constants": {"logEventTypes": types, "logEventPhase": phases}, "events": ev}))
+    return path
+
+
+def test_netlog_tls_reads_the_cert_verifier_job_of_the_completed_socket(tmp_path):
+    """Order as Chromium logs it: the job begins before the socket's request is bound to it."""
+    path = _netlog([(100, "SSL_CONNECT", "PHASE_BEGIN", 7, {}),
+                    (121, "CERT_VERIFIER_JOB", "PHASE_BEGIN", 9, {}),
+                    (121, "CERT_VERIFIER_REQUEST_BOUND_TO_JOB", "PHASE_NONE", 7, {"source_dependency": {"id": 9}}),
+                    (126, "CERT_VERIFIER_JOB", "PHASE_END", 9, {}),
+                    (127, "SSL_CONNECT", "PHASE_END", 7, {"cipher_suite": 4865})], tmp_path)
+    assert hv.netlog_tls(path) == {"ssl_connect_ms": 27, "cert_verifier_job_ms": 5}
+
+
+def test_netlog_tls_without_a_completed_connect_or_job_is_none(tmp_path):
+    assert hv.netlog_tls(_netlog([(100, "SSL_CONNECT", "PHASE_BEGIN", 7, {})], tmp_path)) is None
+    assert hv.netlog_tls(_netlog([(100, "SSL_CONNECT", "PHASE_BEGIN", 7, {}),
+                                  (127, "SSL_CONNECT", "PHASE_END", 7, {"cipher_suite": 4865})], tmp_path)) is None
