@@ -90,8 +90,10 @@ The frozen core ran on kernel 7.0.0-38-generic. This variant runs on 7.0.0-43-ge
 wifi − core difference mixes the link change with the kernel change (and the time between
 campaigns). A known plain-HTTP cross-kernel shift exists: curl S1, −0.618 ms, CIs not overlapping
 (`docs/report.md` L10, via `https_vs_http.KNOWN_KERNEL_SHIFT`). Same-kernel veth cells are shown
-next to the core wherever they exist: the variant-control plain curl S1 cell now, and
-`veth-control-43` (C0 and S1, both clients) once that dataset is merged in.
+next to the core wherever they exist: `veth-control-43` (veth, plain HTTP, kernel 7.0.0-43) gives
+C0 and S1 for both clients. Each cell has one same-kernel reference, never pooled. The
+variant-control plain curl S1 cell is used only if `veth-control-43` lacks that cell. S2–S6 have no
+same-kernel veth reference.
 
 ## Limitations
 

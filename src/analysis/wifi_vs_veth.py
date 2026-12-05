@@ -7,10 +7,11 @@
 Reads docs/dataset.md (core: veth, plain HTTP, kernel 7.0.0-38) and docs/datasets/wifi-sim.md (link
 wifi-hwsim, plain HTTP) through summarise.load_dataset and load_runs, so every refusal rule applies
 (repetitions, cross-checks, lab verify, scheme, link and its per-run link checks, clean code version).
-Same-kernel veth references, shown next to the core and never pooled with it:
-  - variant-control, plain curl S1 (veth, kernel 7.0.0-43): always
-  - veth-control-43 (veth, plain HTTP, C0 and S1 x curl and Chromium, kernel 7.0.0-43): only once its
-    manifest exists in docs/datasets/ (it comes with the https-core branch)
+Same-kernel veth references, shown next to the core and never pooled with it. Each cell takes the
+first of these that has it (pick_same_kernel):
+  1. veth-control-43 (veth, plain HTTP, C0 and S1 x curl and Chromium, kernel 7.0.0-43)
+  2. variant-control, plain curl S1 (veth, kernel 7.0.0-43): a fallback only
+S2-S6 have no same-kernel veth reference.
 Writes docs/figures/wifi_vs_veth_data.json, the report figure docs/figures/fig6_wifi_vs_veth_full.{svg,png}
 and the slide figure docs/figures/slides/slide_wifi_vs_veth.{svg,png}.
 
