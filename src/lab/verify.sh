@@ -196,13 +196,18 @@ check_fam_tree() {
 }
 
 verify_wifi_link() {
-    local phy ns pair drv st ps sd kinds
-    for pair in "$NS_SERVER:$WIFI_PHY_S" "$NS_CLIENT:$WIFI_PHY_C"; do
-        ns=${pair%%:*} phy=${pair#*:}
+    local phy ns pair drv st ps sd kinds dev
+    # The driver is read in the phy's own namespace: /sys/class/ieee80211 is namespace-tagged, so the
+    # host's sysfs never lists a lab phy. ethtool on the phy's interface is a second, independent source.
+    for pair in "$NS_SERVER:$WIFI_PHY_S:$WIFI_IF_S" "$NS_CLIENT:$WIFI_PHY_C:$WIFI_IF_C"; do
+        IFS=: read -r ns phy dev <<<"$pair"
         if hl_phy_in_ns "$ns" "$phy"; then pass "radio $phy is in $ns"; else fail "radio $phy is in $ns"; fi
-        drv=$(hl_phy_driver "$phy")
-        if [[ $drv == mac80211_hwsim ]]; then pass "radio $phy: driver mac80211_hwsim"
-        else fail "radio $phy: driver mac80211_hwsim (got '${drv:-none}')"; fi
+        drv=$(hl_phy_driver "$ns" "$phy")
+        if [[ $drv == mac80211_hwsim ]]; then pass "radio $phy: driver mac80211_hwsim (sysfs in $ns)"
+        else fail "radio $phy: driver mac80211_hwsim (sysfs in $ns: got '${drv:-none}')"; fi
+        drv=$(hl_if_driver "$ns" "$dev")
+        if [[ $drv == mac80211_hwsim ]]; then pass "$ns/$dev: driver mac80211_hwsim (ethtool)"
+        else fail "$ns/$dev: driver mac80211_hwsim (ethtool: got '${drv:-none}')"; fi
     done
     if hl_pid_alive_in "$NS_SERVER" "$HL_HOSTAPD_PID"; then pass "hostapd running in $NS_SERVER"
     else fail "hostapd running in $NS_SERVER"; fi
@@ -406,14 +411,17 @@ verify_down() {
         pass "$NETNS_ETC removed"
     fi
     host_checks
-    # wifi-hwsim leftovers; silent for a host that never ran the wifi variant
-    if [[ -e $WIFI_RUN_DIR ]]; then fail "$WIFI_RUN_DIR removed"; fi
-    if lsmod 2>/dev/null | grep -q '^mac80211_hwsim '; then
-        local phys
-        phys=$(hl_host_hwsim_phys)
-        if [[ -z $phys ]]; then pass "host: no hwsim radios in the host namespace"
-        else fail "host: no hwsim radios in the host namespace (found: ${phys//$'\n'/ })"; fi
-        if [[ -e $WIFI_RUN_DIR ]]; then :; else pass "$WIFI_RUN_DIR removed"; fi
+    # wifi-hwsim leftovers: always checked. After a teardown the link type can no longer be read, and
+    # every check passes on a host that never ran the wifi variant.
+    local line
+    while IFS= read -r line; do
+        case $line in
+            "PASS "*) pass "${line#PASS }" ;;
+            "FAIL "*) fail "${line#FAIL }" ;;
+            *) printf '%s\n' "$line" ;;
+        esac
+    done < <(hl_wifi_leftovers)
+    if [[ -d /sys/module/mac80211_hwsim ]]; then
         info "mac80211_hwsim is still loaded; unload it with: sudo modprobe -r mac80211_hwsim"
     fi
 }

@@ -26,10 +26,18 @@ HL_WPA_CONF=$WIFI_RUN_DIR/wpa_supplicant.conf
 HL_WPA_PID=$WIFI_RUN_DIR/wpa_supplicant.pid
 HL_WPA_LOG=$WIFI_RUN_DIR/wpa_supplicant.log
 HL_WPA_CTRL=$WIFI_RUN_DIR/wpa_supplicant
+# The session's own C0 reference for the isolation check (written by wifi_isoref.sh, read by verify.sh).
+HL_ISOREF_FILE=$WIFI_RUN_DIR/isolation_ref
 # Every file setup writes under WIFI_RUN_DIR (teardown removes exactly these, then the directories).
 # The control sockets normally go when their daemon exits; they are listed for a daemon that was killed.
 HL_WIFI_FILES=("$HL_HOSTAPD_CONF" "$HL_HOSTAPD_PID" "$HL_HOSTAPD_LOG" "$HL_WPA_CONF" "$HL_WPA_PID" "$HL_WPA_LOG"
-               "$HL_HOSTAPD_CTRL/$WIFI_IF_S" "$HL_WPA_CTRL/$WIFI_IF_C")
+               "$HL_ISOREF_FILE" "$HL_HOSTAPD_CTRL/$WIFI_IF_S" "$HL_WPA_CTRL/$WIFI_IF_C")
+# Where verify.sh down looks for hwsim radios left anywhere (overridable for the tests).
+# /sys/class/mac80211_hwsim lists one entry per hwsim radio; unlike /sys/class/ieee80211 it is not
+# tagged by network namespace, so it shows radios in every namespace. debugfs (if mounted) names every
+# phy of every namespace under ieee80211/.
+HL_HWSIM_CLASS_DIR=${HL_HWSIM_CLASS_DIR:-/sys/class/mac80211_hwsim}
+HL_IEEE80211_DEBUGFS=${HL_IEEE80211_DEBUGFS:-/sys/kernel/debug/ieee80211}
 
 # ns_run NS CMD...: run a command inside a lab namespace with an empty environment.
 ns_run() {
@@ -49,19 +57,44 @@ hl_phy_in_ns() {
     ns_run "$1" iw phy "$2" info >/dev/null 2>&1
 }
 
-# hl_phy_driver PHY: the kernel driver behind a phy (sysfs lists phys of every namespace).
-hl_phy_driver() {
+# /sys/class/ieee80211 is tagged by network namespace: a sysfs mount shows only the phys of the
+# namespace it was mounted for, so the host's /sys never shows a lab phy. `ip netns exec` mounts a
+# fresh sysfs for the target namespace, so a lab phy's driver is read inside its own namespace.
+
+# hl_sysfs_driver PHY: the driver behind PHY, as the current sysfs mount shows it (empty if not there).
+hl_sysfs_driver() {
     local link
     link=$(readlink "/sys/class/ieee80211/$1/device/driver" 2>/dev/null || true)
     printf '%s\n' "${link##*/}"
+}
+
+# hl_phy_driver NS PHY: the driver behind PHY, read from NS's own sysfs.
+hl_phy_driver() {
+    local link
+    link=$(ns_run "$1" readlink "/sys/class/ieee80211/$2/device/driver" 2>/dev/null || true)
+    printf '%s\n' "${link##*/}"
+}
+
+# hl_if_driver NS IF: the driver ethtool reports for a network interface in NS (a second source, not sysfs).
+hl_if_driver() {
+    ns_run "$1" ethtool -i "$2" 2>/dev/null | awk '/^driver:/ { print $2; f = 1 } END { if (!f) print "NA" }'
 }
 
 # hl_host_hwsim_phys: hwsim phys visible in the host namespace (there must be none).
 hl_host_hwsim_phys() {
     local phy
     for phy in $(iw phy 2>/dev/null | awk '/^Wiphy /{print $2}'); do
-        if [[ $(hl_phy_driver "$phy") == mac80211_hwsim ]]; then printf '%s\n' "$phy"; fi
+        if [[ $(hl_sysfs_driver "$phy") == mac80211_hwsim ]]; then printf '%s\n' "$phy"; fi
     done
+}
+
+# hl_host_phys: "name (driver)" for every phy in the host namespace, on one line.
+hl_host_phys() {
+    local phy out=()
+    for phy in $(iw phy 2>/dev/null | awk '/^Wiphy /{print $2}'); do
+        out+=("$phy ($(hl_sysfs_driver "$phy"))")
+    done
+    if ((${#out[@]})); then (IFS=,; printf '%s\n' "${out[*]}"); else echo none; fi
 }
 
 hl_hostapd_conf() {
@@ -115,7 +148,8 @@ hl_pid_alive_in() {
     [[ -s $2 ]] || return 1
     pid=$(<"$2")
     [[ $pid =~ ^[0-9]+$ ]] || return 1
-    ip netns pids "$1" 2>/dev/null | grep -qx "$pid"
+    # not grep -q: under pipefail an early grep exit can kill the writer with SIGPIPE and fail the pipeline
+    ip netns pids "$1" 2>/dev/null | grep -x "$pid" >/dev/null
 }
 
 # --- parsers (pure text, tested in src/tests/test_wifi_lab.py) ---------------------------------
@@ -144,9 +178,64 @@ hl_wpa_status() {
         }'
 }
 
+# hl_bitrates PREFIX: `iw dev X link` or `iw dev AP station dump` on stdin -> PREFIX_tx_bitrate=...
+# and PREFIX_rx_bitrate=... (the rest of the line, e.g. "1.0 MBit/s" or "65.0 MBit/s MCS 7"; NA if absent).
+# These are the rates the stack reports for the last frames sent and received, not configured values.
+hl_bitrates() {
+    awk -v p="$1" '
+        /^[ \t]*tx bitrate:/ { v = $0; sub(/^[ \t]*tx bitrate:[ \t]*/, "", v); tx = v }
+        /^[ \t]*rx bitrate:/ { v = $0; sub(/^[ \t]*rx bitrate:[ \t]*/, "", v); rx = v }
+        END { printf "%s_tx_bitrate=%s\n%s_rx_bitrate=%s\n", p, (tx == "" ? "NA" : tx), p, (rx == "" ? "NA" : rx) }'
+}
+
+# hl_ap_sta: `hostapd_cli all_sta` on stdin -> what the AP negotiated with its (one) station:
+#   ap_sta_flags=[AUTH][ASSOC][AUTHORIZED][WMM][HT]   ap_sta_ht_negotiated=yes|no
+#   ap_sta_ht_caps_info=0x...   ap_sta_supported_rates=...   (NA where hostapd printed nothing)
+hl_ap_sta() {
+    awk -F= '
+        $1 == "flags" { fl = $2 } $1 == "ht_caps_info" { ht = $2 } $1 == "supported_rates" { sr = $2 }
+        END {
+            printf "ap_sta_flags=%s\n", (fl == "" ? "NA" : fl)
+            printf "ap_sta_ht_negotiated=%s\n", (fl == "" ? "NA" : (index(fl, "[HT]") ? "yes" : "no"))
+            printf "ap_sta_ht_caps_info=%s\n", (ht == "" ? "NA" : ht)
+            printf "ap_sta_supported_rates=%s\n", (sr == "" ? "NA" : sr)
+        }'
+}
+
 # hl_power_save: `iw dev STA get power_save` on stdin -> "on", "off" or "NA".
 hl_power_save() {
     awk '/Power save:/ { print $3; found = 1 } END { if (!found) print "NA" }'
+}
+
+# --- leftovers, for verify.sh down (always run: after a teardown the link type can no longer be read) ---
+
+# hl_wifi_leftovers: one PASS/FAIL line per check, then an INFO line; harmless on a host that never ran
+# the wifi variant (no module: no radios; no run directory; no lab daemons).
+hl_wifi_leftovers() {
+    local n names procs phys
+    if [[ -d $HL_HWSIM_CLASS_DIR ]]; then
+        n=$(find "$HL_HWSIM_CLASS_DIR" -mindepth 1 -maxdepth 1 | wc -l)
+        if ((n == 0)); then echo "PASS no hwsim radios in any namespace ($HL_HWSIM_CLASS_DIR is empty)"
+        else echo "FAIL no hwsim radios in any namespace ($n left in $HL_HWSIM_CLASS_DIR)"; fi
+    else
+        echo "PASS no hwsim radios in any namespace (mac80211_hwsim not loaded)"
+    fi
+    if [[ -d $HL_IEEE80211_DEBUGFS ]]; then
+        names=$(find "$HL_IEEE80211_DEBUGFS" -mindepth 1 -maxdepth 1 -name 'hl-phy*' -printf '%f ' 2>/dev/null || true)
+        if [[ -z $names ]]; then echo "PASS no hl-phy* phys in any namespace (debugfs)"
+        else echo "FAIL no hl-phy* phys in any namespace (debugfs: ${names% })"; fi
+    fi
+    names=$(iw phy 2>/dev/null | awk '/^Wiphy hl-phy/ { printf "%s ", $2 }' || true)
+    if [[ -z $names ]]; then echo "PASS host: no hl-phy* phys in the host namespace"
+    else echo "FAIL host: no hl-phy* phys in the host namespace (found: ${names% })"; fi
+    phys=$(hl_host_hwsim_phys)
+    if [[ -z $phys ]]; then echo "PASS host: no hwsim phys in the host namespace"
+    else echo "FAIL host: no hwsim phys in the host namespace (found: ${phys//$'\n'/ })"; fi
+    if [[ -e $WIFI_RUN_DIR ]]; then echo "FAIL $WIFI_RUN_DIR removed"; else echo "PASS $WIFI_RUN_DIR removed"; fi
+    procs=$(pgrep -a -f -- "$WIFI_RUN_DIR/" 2>/dev/null || true)
+    if [[ -z $procs ]]; then echo "PASS no lab hostapd or wpa_supplicant running"
+    else echo "FAIL no lab hostapd or wpa_supplicant running (found: ${procs//$'\n'/ | })"; fi
+    echo "INFO host phys: $(hl_host_phys)"
 }
 
 # --- setup and teardown steps ------------------------------------------------------------------

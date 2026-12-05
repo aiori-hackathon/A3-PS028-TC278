@@ -23,6 +23,7 @@ from tests.test_orchestrate import FIX, GOOD_SUMMARY, VERIFY_S1_OUTPUT, _s1_reco
 from tests.test_wifi_lab import SNAP_POST, SNAP_PRE
 
 REPO = Path(__file__).resolve().parents[2]
+STATIC = {"link": "wifi-hwsim", "freq_mhz": "2412", "phy_ap_driver": "mac80211_hwsim", "phy_sta_driver": "mac80211_hwsim"}
 
 
 def _wifi_record(post: str = SNAP_POST) -> dict:
@@ -37,7 +38,7 @@ def _wifi_record(post: str = SNAP_POST) -> dict:
         stderr="", pre_rtt=o.parse_verify_rtt(VERIFY_S1_OUTPUT), pre_ok=True, post_ok=True,
         pcap_rel="captures/x.pcap", pcap_sha256="a" * 64, log_rel="data/generated/logs/x.log",
         timeline=parse(FIX / "s1_manual_curl.pcap"), capture_stats=o.parse_tcpdump_stats(GOOD_SUMMARY),
-        link=wifi_lab.link_block({"link": "wifi-hwsim", "freq_mhz": "2412"}, SNAP_PRE, post))
+        link=wifi_lab.link_block(STATIC, SNAP_PRE, post))
 
 
 def test_wifi_record_is_schema_07_with_a_link_block():
@@ -206,3 +207,14 @@ def test_lab_link_mismatch(requested, wifi_up, ok):
     assert (msg is None) == ok
     if not ok:
         assert "teardown.sh" in msg
+
+
+@pytest.mark.parametrize("key,value", [("phy_ap_driver", ""), ("phy_sta_driver", "none"), ("phy_ap_driver", None)])
+def test_a_record_with_a_blank_or_wrong_radio_driver_is_invalid(key, value):
+    # The pilot's link block carried phy_*_driver="" (read from the host's sysfs, which never lists a lab phy).
+    r = _wifi_record()
+    if value is None:
+        del r["link"]["static"][key]
+    else:
+        r["link"]["static"][key] = value
+    assert any(e.startswith(f"link.static.{key}: must be 'mac80211_hwsim'") for e in validate(r))

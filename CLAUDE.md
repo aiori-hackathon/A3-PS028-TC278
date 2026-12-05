@@ -85,7 +85,10 @@ TCP setup time excludes DNS, so S6's delay shows only in dns_time_ms; always rep
   `curl -k`. Plain-HTTP records stay schema 0.5; HTTPS records are 0.6.
 - wifi-hwsim lab variant (`setup.sh --link wifi`): radios are created by name over netlink inside
   hl-server (`src/lab/hwsim_radio.py`), never with `modprobe mac80211_hwsim radios=N` (those appear in
-  the host namespace, where NetworkManager takes them, and return there when a namespace is deleted).
+  the host namespace, where NetworkManager takes them). Teardown deletes radios by name before the
+  namespaces; never rely on namespace deletion to remove a radio. `/sys/class/ieee80211` is
+  namespace-tagged: read a lab phy's sysfs through `ip netns exec` (the host's /sys never lists it).
+  Never end a pipeline with `grep -q` under `pipefail` (SIGPIPE makes it fail; use `grep ... >/dev/null`).
   The module is loaded with `radios=0`. Address phys only by their `hl-phy*` names, never by index.
   Never set a `country_code` or 802.11d in hostapd: the regulatory domain is global and would change
   the host's own Wi-Fi. wpa_supplicant runs without `-u` (no D-Bus). Per-family netem on the shared

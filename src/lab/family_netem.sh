@@ -116,11 +116,40 @@ hl_fam_class_check() {
             load(before, b); load(after, a)
             dd = a["default"] - b["default"]; dm = a[fam] - b[fam]; do_ = a[other] - b[other]
             head = sprintf("class %s %s window: %s_band_delta=%d %s_band_delta=%d default_band_delta=%d", label, fam, fam, dm, other, do_, dd)
-            if (do_ != 0) { printf "FAIL %s (%s packets in the %s band)\n", head, fam, other; exit 1 }
-            if (dd != 0) { printf "FAIL %s (packets in the default band)\n", head; exit 1 }
+            # The counters show how many packets entered a band during the window, not what they were.
+            if (do_ != 0) { printf "FAIL %s (packets in the %s band during the %s window)\n", head, other, fam; exit 1 }
+            if (dd != 0) { printf "FAIL %s (packets in the default band during the %s window)\n", head, fam; exit 1 }
             if (dm < sent) { printf "FAIL %s (expected at least %d in the %s band)\n", head, sent, fam; exit 1 }
             printf "PASS %s\n", head; exit 0
         }'
+}
+
+# hl_fam_settle NS DEV IFB QUIET_S TIMEOUT_S: wait until the band counters on DEV and IFB have not
+# changed for QUIET_S seconds, polling every HL_FAM_SETTLE_POLL_S (default 0.5 s). Every change seen
+# is printed with its time, so the packets that arrived after setup are on record. Exit 1 (with the
+# last counters) if the link is not quiet within TIMEOUT_S. Read-only: it changes nothing, it waits.
+hl_fam_settle() {
+    local ns=$1 dev=$2 ifb=$3 quiet_s=$4 timeout_s=$5 poll=${HL_FAM_SETTLE_POLL_S:-0.5}
+    local need max i quiet=0 prev="" cur
+    need=$(awk -v q="$quiet_s" -v p="$poll" 'BEGIN { n = q / p; printf "%d", (n == int(n)) ? n : int(n) + 1 }')
+    max=$(awk -v t="$timeout_s" -v p="$poll" 'BEGIN { n = t / p; printf "%d", (n == int(n)) ? n : int(n) + 1 }')
+    for ((i = 0; i <= max; i++)); do
+        cur="ap $(tc -s -n "$ns" qdisc show dev "$dev" | hl_fam_counts) ifb $(tc -s -n "$ns" qdisc show dev "$ifb" | hl_fam_counts)"
+        if [[ $cur == "$prev" ]]; then
+            quiet=$((quiet + 1))
+            if ((quiet >= need)); then
+                echo "settled: band counters unchanged for ${quiet_s} s, t=$(awk -v i="$i" -v p="$poll" 'BEGIN { printf "%.1f", i * p }') s ($cur)"
+                return 0
+            fi
+        else
+            echo "settle: t=$(awk -v i="$i" -v p="$poll" 'BEGIN { printf "%.1f", i * p }') s $cur"
+            quiet=0
+            prev=$cur
+        fi
+        if ((i < max)); then sleep "$poll"; fi
+    done
+    echo "error: band counters on $dev/$ifb not quiet for ${quiet_s} s within ${timeout_s} s (last: $cur)" >&2
+    return 1
 }
 
 # hl_qdisc_kinds: read `tc qdisc show dev DEV` on stdin; print the qdisc kinds, space-separated, in order.

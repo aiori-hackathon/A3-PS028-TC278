@@ -1148,6 +1148,9 @@ def run_session(ids, reps, scenarios, lab, user, uid, gid, client: str = "curl",
         }
         if link == wifi_lab.WIFI:
             ctx.link_static = wifi_lab.parse_static(sh(ctx, wifi_lab.cmd_state(static=True), session_log).stdout)
+            problem = wifi_lab.driver_problem(ctx.link_static)
+            if problem:
+                raise OrchestratorError(problem)
             environment["network"] = ("HappyLab namespaces hl-client/hl-server over one dual-stack 802.11 link "
                                       f"({wifi_lab.LINK_LABEL}); impairment server-side only (per-family netem "
                                       "bands on the AP interface + ifb); DNS on the ctl veth")

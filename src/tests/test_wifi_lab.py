@@ -3,6 +3,7 @@ command lines (tc stubbed), the text parsers, the daemon configs, the hwsim netl
 orchestrator-side link block. The veth lab's commands are pinned in test_lab_lib.py and must not change.
 """
 
+import re
 import struct
 import subprocess
 from pathlib import Path
@@ -14,7 +15,7 @@ from runner.child_env import child_env
 
 REPO = Path(__file__).resolve().parents[2]
 LAB = REPO / "src" / "lab"
-WIFI_SCRIPTS = ["wifi_state.sh", "wifi_char.sh"]
+WIFI_SCRIPTS = ["wifi_state.sh", "wifi_char.sh", "wifi_diag_capture.sh", "hwsim_netns_check.sh"]
 
 
 def bash(snippet: str, stdin: str = "") -> subprocess.CompletedProcess:
@@ -317,7 +318,197 @@ def test_pilot_picks_out_isolation_and_class_lines():
     from runner.wifi_pilot import wifi_lines
     out = ("PASS RTT v4 median_ms=20.3\nPASS isolation v4 unimpaired while the other family is at 620: median_ms=20.3\n"
            "PASS class ifb v4 window: v4_band_delta=10 v6_band_delta=0 default_band_delta=0\n"
-           "FAIL class ap v6 window: v6_band_delta=0 v4_band_delta=1 default_band_delta=0 (v6 packets in the v4 band)\n")
+           "FAIL class ap v6 window: v6_band_delta=0 v4_band_delta=1 default_band_delta=0 (packets in the v4 band during the v6 window)\n")
     w = wifi_lines(out)
     assert [e["verdict"] for e in w["isolation"]] == ["PASS"]
     assert [e["verdict"] for e in w["class"]] == ["PASS", "FAIL"]
+
+
+# --- pilot review fixes (5 Dec 2026): radio driver, settle, labels, link metadata, verify down -----
+
+def stubbed(tmp_path: Path, snippet: str, stubs: dict[str, str], stdin: str = "",
+            extra_env: dict | None = None) -> subprocess.CompletedProcess:
+    """Run a lab snippet with stub commands first on PATH (each stub is a bash script body)."""
+    bindir = tmp_path / "bin"
+    bindir.mkdir(exist_ok=True)
+    for name, body in stubs.items():
+        f = bindir / name
+        f.write_text("#!/usr/bin/env bash\n" + body + "\n")
+        f.chmod(0o755)
+    env = child_env()
+    env["PATH"] = f"{bindir}:{env.get('PATH', '/usr/bin:/bin')}"
+    env.update(extra_env or {})
+    return subprocess.run(["bash", "-c", f'set -euo pipefail; source "{LAB}/lib.sh"; source "{LAB}/wifi.sh"; {snippet}'],
+                          input=stdin, capture_output=True, text=True, env=env)
+
+
+IP_STUB = '''echo "$*" >> "$STUB_LOG"
+if [[ "$*" == "netns exec hl-server "*" readlink /sys/class/ieee80211/hl-phyap/device/driver" ]]; then
+    echo ../../../../bus/platform/drivers/mac80211_hwsim
+elif [[ "$*" == "netns exec hl-client "*" ethtool -i hl-wsta" ]]; then
+    printf 'driver: mac80211_hwsim\\nversion: 7.0.0-43-generic\\nbus-info: \\n'
+else
+    exit 1
+fi'''
+
+
+def test_phy_driver_is_read_inside_the_phys_namespace(tmp_path):
+    # /sys/class/ieee80211 is namespace-tagged: the host's sysfs never lists a lab phy (the pilot's
+    # "got 'none'"), so the driver must be read through ip netns exec, which mounts the namespace's sysfs.
+    log = tmp_path / "ip.log"
+    out = stubbed(tmp_path, "hl_phy_driver hl-server hl-phyap; hl_phy_driver hl-client hl-physta",
+                  {"ip": IP_STUB}, extra_env={"STUB_LOG": str(log)})
+    assert out.returncode == 0, out.stderr
+    assert out.stdout.splitlines() == ["mac80211_hwsim", ""]      # a phy not in that namespace: empty, never a guess
+    assert log.read_text().splitlines()[0].startswith("netns exec hl-server env -i PATH=")
+    for name in ("verify.sh", "wifi_state.sh"):
+        text = (LAB / name).read_text()
+        assert 'hl_phy_driver "$phy")' not in text and 'hl_phy_driver "$WIFI_PHY_' not in text
+    assert 'hl_phy_driver "$ns" "$phy"' in (LAB / "verify.sh").read_text()
+    st = (LAB / "wifi_state.sh").read_text()
+    assert 'hl_phy_driver "$NS_SERVER" "$WIFI_PHY_S"' in st and 'hl_phy_driver "$NS_CLIENT" "$WIFI_PHY_C"' in st
+
+
+def test_interface_driver_from_ethtool(tmp_path):
+    out = stubbed(tmp_path, "hl_if_driver hl-client hl-wsta; hl_if_driver hl-server hl-wap", {"ip": IP_STUB},
+                  extra_env={"STUB_LOG": str(tmp_path / "ip.log")})
+    assert out.stdout.splitlines() == ["mac80211_hwsim", "NA"]
+
+
+def test_class_check_says_what_the_counters_show():
+    out = call("hl_fam_class_check", "ifb", "v4", "10", "default=0 v4=0 v6=0", "default=0 v4=10 v6=2")
+    assert out.returncode == 1
+    assert out.stdout.strip().endswith("(packets in the v6 band during the v4 window)")
+    out = call("hl_fam_class_check", "ap", "v4", "0", "default=0 v4=0 v6=0", "default=2 v4=10 v6=0")
+    assert out.stdout.strip().endswith("(packets in the default band during the v4 window)")
+    assert "v4 packets in" not in (LAB / "family_netem.sh").read_text()
+
+
+TC_COUNTS_STUB = '''n=$(cat "$STUB_N" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" > "$STUB_N"
+v6=$(( n <= 2 * STUB_CHANGES ? n / 2 : STUB_CHANGES ))
+printf 'qdisc pfifo 10: parent 1:1 limit 1000p\\n Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0)\\n backlog 0b 0p requeues 0\\n'
+printf 'qdisc netem 20: parent 1:2 limit 1000 delay 10ms\\n Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0)\\n backlog 0b 0p requeues 0\\n'
+printf 'qdisc netem 30: parent 1:3 limit 1000 delay 10ms\\n Sent 0 bytes %d pkt (dropped 0, overlimits 0 requeues 0)\\n backlog 0b 0p requeues 0\\n' "$v6"'''
+
+
+@pytest.mark.parametrize("changes,quiet,timeout,ok", [(0, "2", "10", True), (3, "2", "10", True), (30, "2", "3", False)])
+def test_settle_waits_for_quiet_band_counters(tmp_path, changes, quiet, timeout, ok):
+    out = stubbed(tmp_path, f'sleep() {{ :; }}; hl_fam_settle hl-server hl-wap hl-ifbw {quiet} {timeout}',
+                  {"tc": TC_COUNTS_STUB}, extra_env={"STUB_N": str(tmp_path / "n"), "STUB_CHANGES": str(changes),
+                                                    "HL_FAM_SETTLE_POLL_S": "0.5"})
+    assert (out.returncode == 0) == ok, out.stdout + out.stderr
+    lines = out.stdout.splitlines()
+    if ok:
+        assert lines[-1].startswith("settled: band counters unchanged for 2 s")
+        assert sum(ln.startswith("settle: t=") for ln in lines) >= 1 + (changes > 0)   # every change is printed
+    else:
+        assert "not quiet for 3 s within 3 s" in out.stderr or "not quiet for 2 s within 3 s" in out.stderr
+
+
+def test_setup_settles_the_wifi_link_before_its_first_verify():
+    text = (LAB / "setup.sh").read_text()
+    settle = text.index('hl_fam_settle "$NS_SERVER" "$WIFI_IF_S" "$WIFI_IFB" "$WIFI_SETTLE_QUIET_S" "$WIFI_SETTLE_TIMEOUT_S"')
+    assert settle < text.index('exec "$HL_LAB_DIR/verify.sh" up')
+    assert 'if [[ $link == wifi-hwsim && ${3:-} == --no-settle && $# == 3 ]]' in text   # wifi only, diagnostics only
+    env = (LAB / "lab.env").read_text()
+    assert "WIFI_SETTLE_QUIET_S=10" in env and "WIFI_SETTLE_TIMEOUT_S=60" in env
+
+
+def test_diagnostic_capture_reproduces_the_pilot_start():
+    text = (LAB / "wifi_diag_capture.sh").read_text()
+    assert '"$HL_LAB_DIR/setup.sh" --link wifi --no-settle' in text
+    assert "--immediate-mode" in text and "tcpdump -i any" in text and "captures/diag/" in text
+    assert "teardown.sh\"" not in text and "ip netns del" not in text      # it leaves the lab for teardown.sh
+
+
+IW_LINK = """Connected to 02:68:6c:0a:00:02 (on hl-wsta)
+\tSSID: hl-lab
+\tfreq: 2412.0
+\tRX: 1234 bytes (10 packets)
+\tTX: 999 bytes (9 packets)
+\tsignal: -30 dBm
+\trx bitrate: 65.0 MBit/s MCS 7
+\ttx bitrate: 1.0 MBit/s
+"""
+
+
+def test_bitrates_and_what_the_ap_negotiated():
+    assert bash("hl_bitrates sta_link", IW_LINK).stdout.splitlines() == \
+        ["sta_link_tx_bitrate=1.0 MBit/s", "sta_link_rx_bitrate=65.0 MBit/s MCS 7"]
+    assert bash("hl_bitrates ap_station", "").stdout.splitlines() == ["ap_station_tx_bitrate=NA", "ap_station_rx_bitrate=NA"]
+    all_sta = ("02:68:6c:0a:00:01\nflags=[AUTH][ASSOC][AUTHORIZED][WMM][HT]\naid=1\ncapability=0x401\n"
+               "supported_rates=82 84 8b 96 0c 12 18 24 30 48 60 6c\nht_caps_info=0x116e\nconnected_time=40\n")
+    assert bash("hl_ap_sta", all_sta).stdout.splitlines() == [
+        "ap_sta_flags=[AUTH][ASSOC][AUTHORIZED][WMM][HT]", "ap_sta_ht_negotiated=yes", "ap_sta_ht_caps_info=0x116e",
+        "ap_sta_supported_rates=82 84 8b 96 0c 12 18 24 30 48 60 6c"]
+    assert bash("hl_ap_sta", "flags=[AUTH][ASSOC][AUTHORIZED][WMM]\n").stdout.splitlines()[1] == "ap_sta_ht_negotiated=no"
+    assert bash("hl_ap_sta", "").stdout.splitlines()[1] == "ap_sta_ht_negotiated=NA"
+
+
+def test_static_state_separates_configured_from_negotiated():
+    text = (LAB / "wifi_state.sh").read_text()
+    for key in ("configured_channel=", "configured_standard=", "configured_security=", "airtime_model=none"):
+        assert key in text
+    assert 'echo "standard=' not in text and 'echo "channel=' not in text and "printf \"tx_bitrate=" not in text
+    assert "hl_bitrates sta_link" in text and "hl_bitrates ap_station" in text and "| hl_ap_sta" in text
+
+
+def test_records_and_sessions_refuse_a_blank_driver():
+    good = {"phy_ap_driver": "mac80211_hwsim", "phy_sta_driver": "mac80211_hwsim"}
+    assert wifi_lab.driver_problem(good) is None
+    assert "phy_ap_driver" in wifi_lab.driver_problem({**good, "phy_ap_driver": ""})
+    assert "phy_sta_driver" in wifi_lab.driver_problem({"phy_ap_driver": "mac80211_hwsim"})
+
+
+LEFTOVER_STUBS = {"iw": 'echo "Wiphy phy0"', "pgrep": "exit 1"}
+
+
+def _leftovers(tmp_path, stubs=None, make=()):
+    cls, dbg, run = tmp_path / "hwsim_class", tmp_path / "debugfs", tmp_path / "run-hl-wifi"
+    cls.mkdir()
+    dbg.mkdir()
+    for kind, name in make:
+        {"class": cls, "debugfs": dbg}.get(kind, tmp_path).joinpath(name).mkdir()
+    snippet = f'WIFI_RUN_DIR="{run}"; hl_sysfs_driver() {{ echo rtw89_8852be; }}; hl_wifi_leftovers'
+    return stubbed(tmp_path, snippet, {**LEFTOVER_STUBS, **(stubs or {})},
+                   extra_env={"HL_HWSIM_CLASS_DIR": str(cls), "HL_IEEE80211_DEBUGFS": str(dbg)})
+
+
+def test_wifi_leftovers_pass_on_a_clean_host(tmp_path):
+    out = _leftovers(tmp_path)
+    assert out.returncode == 0, out.stderr
+    lines = out.stdout.splitlines()
+    assert [ln.split()[0] for ln in lines] == ["PASS"] * 6 + ["INFO"]
+    assert lines[-1] == "INFO host phys: phy0 (rtw89_8852be)"
+
+
+@pytest.mark.parametrize("stubs,make,needle", [
+    (None, [("class", "hwsim0")], "no hwsim radios in any namespace (1 left"),
+    (None, [("debugfs", "hl-physta")], "no hl-phy* phys in any namespace (debugfs: hl-physta)"),
+    ({"iw": 'printf "Wiphy phy0\\nWiphy hl-phyap\\n"'}, [], "host: no hl-phy* phys in the host namespace (found: hl-phyap)"),
+    (None, [("run", "run-hl-wifi")], "removed"),
+    ({"pgrep": 'echo "4242 hostapd -B /run/hl-wifi/hostapd.conf"'}, [], "no lab hostapd or wpa_supplicant running (found"),
+])
+def test_wifi_leftovers_fail_on_each_kind_of_leftover(tmp_path, stubs, make, needle):
+    out = _leftovers(tmp_path, stubs, make)
+    fails = [ln for ln in out.stdout.splitlines() if ln.startswith("FAIL ")]
+    assert len(fails) == 1 and needle in fails[0], out.stdout
+
+
+def test_verify_down_always_runs_the_wifi_checks():
+    text = (LAB / "verify.sh").read_text()
+    down = text[text.index("verify_down() {"):text.index("case $mode in")]
+    assert "done < <(hl_wifi_leftovers)" in down and "lsmod" not in down
+    # grep -q at the end of a pipeline fails under pipefail when the writer dies of SIGPIPE: that is how
+    # `lsmod | grep -q '^mac80211_hwsim '` skipped every wifi check after the pilot's teardown.
+    for name in ("verify.sh", "wifi.sh", "family_netem.sh", "setup.sh", "teardown.sh", "wifi_state.sh"):
+        for ln in (LAB / name).read_text().splitlines():
+            assert not re.search(r"\|\s*grep\s+-[A-Za-z]*q", ln), (name, ln)
+
+
+def test_namespace_deletion_check_uses_scratch_names_and_cleans_up():
+    text = (LAB / "hwsim_netns_check.sh").read_text()
+    assert "NS=hl-hwsimchk PHY=hl-phychk IF=hl-wchk" in text
+    assert "trap cleanup EXIT" in text and "ip -o monitor link" in text and "iw event -t" in text
+    assert "journalctl -u NetworkManager" in text
+    assert "radios=" not in text.replace("radios=0)", "")      # never creates module radios in the host

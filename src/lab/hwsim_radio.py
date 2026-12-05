@@ -7,8 +7,8 @@
 
 Run by setup.sh and teardown.sh (as root, inside a lab namespace, with `env -i`). Why netlink and not
 `modprobe mac80211_hwsim radios=2`: module radios are created in the host namespace, where NetworkManager
-would see them, and a radio created there returns to the host namespace when its lab namespace is
-deleted. A radio created over netlink belongs to the namespace of the socket that asked for it (and
+would see them (and hwsim's source hands such radios back to the host namespace when the namespace
+they were moved to is deleted; not tested here). A radio created over netlink belongs to the namespace of the socket that asked for it (and
 to that namespace's hwsim netgroup: only radios in one netgroup hear each other). Both lab radios are
 therefore created inside hl-server; setup.sh then moves the STA radio to hl-client, and it keeps its
 netgroup. Radios are created with HWSIM_ATTR_NO_VIF (no default interface); setup.sh adds the named
@@ -16,6 +16,8 @@ interfaces itself. A radio is only ever addressed by its name, never by an index
 reach the host's own Wi-Fi radio.
 
 Delete and list act on the radios of the caller's namespace only (that is how hwsim scopes them).
+teardown.sh deletes the lab radios by name before deleting the namespaces; it does not rely on what
+hwsim does with a radio whose namespace is deleted (checked once by src/lab/hwsim_netns_check.sh).
 The message encoding and decoding are pure functions, tested in src/tests/test_hwsim_radio.py.
 """
 

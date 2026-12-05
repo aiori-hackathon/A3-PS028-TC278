@@ -45,6 +45,18 @@ the metric definitions.
   this host's kernel (seen on the host's own Wi-Fi interface; the pilot records what `hl-wsta` has).
   It is never shaped. Verify fails on anything but `noqueue`, `mq`, `fq_codel` or `pfifo_fast`, and
   each run records the client qdisc's drop counter (it must not change).
+- What was negotiated is recorded once per session, next to what was configured (`configured_*` keys
+  in the link block): the station's and the AP's reported bitrates, and the AP's flags for the station
+  (for example `[HT]`). The pilot's station reported `tx bitrate: 1.0 MBit/s` for its last frames
+  while 802.11n was configured. hwsim without wmediumd delivers frames in software with no airtime
+  model, so the reported bitrate does not set frame timing (Interpretation, from the hwsim design). It
+  fits the characterisation: at 0 ms netem, the 802.11 link's median RTT was 0.122 ms (IPv4) and
+  0.135 ms (IPv6) above the ctl veth's (ping RTTs measured in the lab, not pcap evidence).
+- After setup, a settle step waits until no packet has entered any band for 10 s (at most 60 s, or
+  setup fails), then verify runs. Every counter change seen while waiting is printed. See
+  [Pilot](#pilot-5-dec-2026).
+- Teardown deletes both radios by name, then the namespaces. It does not rely on what hwsim does with
+  a radio whose namespace is deleted; that is checked once, separately (`src/lab/hwsim_netns_check.sh`).
 - Client timestamps mark the hand-off to mac80211, not the moment on air. mac80211's internal
   queues sit after tcpdump's tap, like a NIC ring. The 802.11 path's own time is therefore inside
   the ping RTT that verify measures.
@@ -103,6 +115,35 @@ same-kernel veth reference.
 - Station power save is off. Real clients usually have it on.
 - So this shows whether the Linux 802.11 stack and a shared dual-stack link change the race, not
   how a real radio behaves.
+
+## Pilot (5 Dec 2026)
+
+A verify-only pilot ran on kernel 7.0.0-43-generic, hostapd and wpa_supplicant v2.10, iw 6.7: setup,
+the characterisation, then `wifi_pilot.py` (C0 and S1–S6, three verifies each). No client ran.
+
+- **Characterisation: PASS**, as committed. IPv4: excess 0.122 ms, sd 0.030 ms, largest idle-gap
+  deviation 0.116 ms. IPv6: excess 0.135 ms, sd 0.027 ms, largest idle-gap deviation 0.082 ms. 500
+  pings per family, 0 % loss. The rule, the expectations and this verdict are unchanged; the netem
+  values and verify targets stay those of the veth lab.
+- **Radio driver check failed in every verify (a check bug).** `/sys/class/ieee80211` is tagged by
+  network namespace, so the host's sysfs never lists a lab phy, and the check read the host's sysfs.
+  The pilot's records would have carried a blank driver. Fixed: the driver is read in each phy's own
+  namespace (`ip netns exec` mounts that namespace's sysfs), with ethtool on the phy's interface as a
+  second source. A record whose link block does not name `mac80211_hwsim` for both phys is now
+  invalid, and a session stops before its first run.
+- **Classification right after setup.** The first verify (station connected for 1 s) counted 2
+  packets in the ifb's IPv6 band and 2 in the AP's default band during its IPv4 window. Every later
+  verify was clean. What those packets were is not known from the counters, which only count. A
+  diagnostic capture (`src/lab/wifi_diag_capture.sh`) records them; its result goes here. Meanwhile
+  setup ends with the settle step above. N = 10 s is provisional: the packets fell within the first
+  few seconds after association, and the next verify, about 4 minutes later, was clean. It is set
+  from the capture to at least twice the longest gap seen between such packets. The per-run band
+  deltas stay strict: any packet in the default band during a capture fails that run.
+- **`verify down` skipped the wifi checks (a script bug).** They ran only if `lsmod | grep -q` found
+  the module. Under `set -o pipefail` that pipeline fails (exit 141, measured on this host) when grep
+  exits at its first match and lsmod is killed by SIGPIPE. The wifi checks now always run: no hwsim
+  radio in any namespace, no `hl-phy*` phy, no `/run/hl-wifi`, no lab daemons, no hwsim phy in the
+  host namespace, and the host's phys listed.
 
 ## Results
 

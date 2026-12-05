@@ -25,6 +25,16 @@ BANDS = ("default", "v4", "v6")
 _INT = re.compile(r"^-?\d+$")
 
 
+DRIVER = "mac80211_hwsim"
+DRIVER_KEYS = ("phy_ap_driver", "phy_sta_driver")
+
+
+def driver_problem(static: dict) -> str | None:
+    """None if both lab phys are hwsim radios (wifi_state.sh static, read in each phy's namespace)."""
+    bad = {k: static.get(k) for k in DRIVER_KEYS if static.get(k) != DRIVER}
+    return None if not bad else f"radio driver is not {DRIVER}: {bad}"
+
+
 def cmd_state(static: bool = False) -> list[str]:
     return [str(WIFI_STATE)] + (["static"] if static else [])
 

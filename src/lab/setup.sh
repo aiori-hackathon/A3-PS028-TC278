@@ -3,6 +3,7 @@
 #
 #   sudo src/lab/setup.sh               # the veth lab (default)
 #   sudo src/lab/setup.sh --link wifi   # the wifi-hwsim variant: one dual-stack 802.11 link (wifi.sh)
+#   sudo src/lab/setup.sh --link wifi --no-settle   # diagnostics only (wifi_diag_capture.sh): verify at once
 #
 # Idempotent: it converges to the target state, so running it again (or after a
 # half-finished run) completes the lab instead of failing or duplicating anything.
@@ -21,12 +22,19 @@ source "$(dirname "${BASH_SOURCE[0]}")/wifi.sh"
 need_root
 
 link=veth
+settle=1
 case "${1:-}:${2:-}" in
     :) ;;
     --link:veth) ;;
     --link:wifi) link=wifi-hwsim ;;
     *) echo "usage: $0 [--link veth|wifi]" >&2; exit 2 ;;
 esac
+if [[ $link == wifi-hwsim && ${3:-} == --no-settle && $# == 3 ]]; then
+    settle=0
+elif (($# > 2)); then
+    echo "usage: $0 [--link veth|wifi]  (wifi only: --no-settle, for diagnostics)" >&2
+    exit 2
+fi
 if ns_exists "$NS_SERVER" && [[ $(hl_link_type) != "$link" ]]; then
     echo "error: the $(hl_link_type) lab is up; run sudo src/lab/teardown.sh before setting up $link" >&2
     exit 1
@@ -165,6 +173,18 @@ fi
 run install -d -m 0755 "$NETNS_ETC"
 hl_resolv_conf | write_file "$NETNS_ETC/resolv.conf"
 hl_gai_conf | write_file "$NETNS_ETC/gai.conf"
+
+# wifi: wait until nothing has entered the per-family bands for WIFI_SETTLE_QUIET_S (packets that the
+# new link and its daemons send just after association would otherwise land in the first verify's
+# classification windows). Every change is printed. The per-run band deltas stay strict.
+if [[ $link == wifi-hwsim ]]; then
+    if ((settle)); then
+        echo "== settling: waiting for ${WIFI_SETTLE_QUIET_S} s without a packet in any band (at most ${WIFI_SETTLE_TIMEOUT_S} s) =="
+        hl_fam_settle "$NS_SERVER" "$WIFI_IF_S" "$WIFI_IFB" "$WIFI_SETTLE_QUIET_S" "$WIFI_SETTLE_TIMEOUT_S"
+    else
+        echo "== no settle step (--no-settle, diagnostics) =="
+    fi
+fi
 
 echo "== setup done; verifying =="
 exec "$HL_LAB_DIR/verify.sh" up "$BASELINE_RTT_MS" "$BASELINE_RTT_MS"

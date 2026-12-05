@@ -44,6 +44,9 @@ SINCE_0_5 = {"0.5", "0.6", "0.7"}
 LINK_TYPES = {"veth", "wifi-hwsim"}
 LINK_KEYS = {"type", "label", "limitation", "static", "pre_capture", "post_capture", "band_deltas", "checks"}
 LINK_CHECKS = {"default_band_quiet", "client_qdisc_clean", "no_reassociation", "power_save_off"}
+# link.static keys that must name the radio driver (read in each phy's own namespace; never blank)
+LINK_DRIVER_KEYS = ("phy_ap_driver", "phy_sta_driver")
+LINK_DRIVER = "mac80211_hwsim"
 TLS_METRIC = "time_to_secure_connection_ms"
 TLS_WRAPPED = {"version": str, "cipher_suite": str, "key_exchange_group": str, "hello_retry_request": bool,
                "client_hello_bytes": int, "client_hello_segments": int, "connections_with_client_hello": int,
@@ -382,6 +385,10 @@ def _check_link(errors: list[str], link: Any) -> None:
     for k in ("static", "pre_capture", "post_capture", "band_deltas"):
         if not isinstance(link.get(k), dict):
             errors.append(f"link.{k}: must be an object")
+    if isinstance(link.get("static"), dict):
+        for k in LINK_DRIVER_KEYS:
+            if link["static"].get(k) != LINK_DRIVER:
+                errors.append(f"link.static.{k}: must be {LINK_DRIVER!r}, got {link['static'].get(k)!r}")
     ch = link.get("checks")
     if not (isinstance(ch, dict) and set(ch) == LINK_CHECKS and all(isinstance(v, bool) for v in ch.values())):
         errors.append(f"link.checks: must map exactly {sorted(LINK_CHECKS)} to booleans")
