@@ -1,20 +1,42 @@
 #!/usr/bin/env bash
 # Bring the HappyLab lab to its baseline state, then verify it.
 #
-#   sudo src/lab/setup.sh
+#   sudo src/lab/setup.sh               # the veth lab (default)
+#   sudo src/lab/setup.sh --link wifi   # the wifi-hwsim variant: one dual-stack 802.11 link (wifi.sh)
 #
 # Idempotent: it converges to the target state, so running it again (or after a
 # half-finished run) completes the lab instead of failing or duplicating anything.
 # Touches only the hl-client and hl-server namespaces and /etc/netns/hl-client/.
 # Nothing is created in the host namespace: veths are created directly inside the namespaces.
+# The wifi variant also loads mac80211_hwsim with radios=0 (its only host-namespace artefact is the
+# module's hwsim0 monitor device, left down) and writes its daemon configs in /run/hl-wifi/.
+# The two variants are never up together: switching needs a teardown first.
 # Undo with src/lab/teardown.sh.
 set -euo pipefail
 
 # shellcheck source=lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+# shellcheck source=wifi.sh
+source "$(dirname "${BASH_SOURCE[0]}")/wifi.sh"
 need_root
 
-echo "== HappyLab setup: $(date -u +%Y-%m-%dT%H:%M:%SZ) =="
+link=veth
+case "${1:-}:${2:-}" in
+    :) ;;
+    --link:veth) ;;
+    --link:wifi) link=wifi-hwsim ;;
+    *) echo "usage: $0 [--link veth|wifi]" >&2; exit 2 ;;
+esac
+if ns_exists "$NS_SERVER" && [[ $(hl_link_type) != "$link" ]]; then
+    echo "error: the $(hl_link_type) lab is up; run sudo src/lab/teardown.sh before setting up $link" >&2
+    exit 1
+fi
+
+if [[ $link == veth ]]; then
+    echo "== HappyLab setup: $(date -u +%Y-%m-%dT%H:%M:%SZ) =="
+else
+    echo "== HappyLab setup ($link): $(date -u +%Y-%m-%dT%H:%M:%SZ) =="
+fi
 
 # Load modules now so a missing one fails here, with a clear message, not halfway through.
 # numifbs=0 stops the ifb module creating default ifb0/ifb1 devices in the host namespace.
@@ -64,17 +86,22 @@ configure_end() {
     run ip -n "$ns" link set dev "$dev" up
 }
 
-make_link "$V4_IF_C" "$V4_IF_S"
-make_link "$V6_IF_C" "$V6_IF_S"
+if [[ $link == veth ]]; then
+    make_link "$V4_IF_C" "$V4_IF_S"
+    make_link "$V6_IF_C" "$V6_IF_S"
+fi
 make_link "$CTL_IF_C" "$CTL_IF_S"
 
-configure_end "$NS_CLIENT" "$V4_IF_C"  "$V4_MAC_C"  4 "$V4_ADDR_C/$V4_PREFIX_LEN"
-configure_end "$NS_SERVER" "$V4_IF_S"  "$V4_MAC_S"  4 "$V4_ADDR_S/$V4_PREFIX_LEN"
-configure_end "$NS_CLIENT" "$V6_IF_C"  "$V6_MAC_C"  6 "$V6_ADDR_C/$V6_PREFIX_LEN"
-configure_end "$NS_SERVER" "$V6_IF_S"  "$V6_MAC_S"  6 "$V6_ADDR_S/$V6_PREFIX_LEN"
+if [[ $link == veth ]]; then
+    configure_end "$NS_CLIENT" "$V4_IF_C"  "$V4_MAC_C"  4 "$V4_ADDR_C/$V4_PREFIX_LEN"
+    configure_end "$NS_SERVER" "$V4_IF_S"  "$V4_MAC_S"  4 "$V4_ADDR_S/$V4_PREFIX_LEN"
+    configure_end "$NS_CLIENT" "$V6_IF_C"  "$V6_MAC_C"  6 "$V6_ADDR_C/$V6_PREFIX_LEN"
+    configure_end "$NS_SERVER" "$V6_IF_S"  "$V6_MAC_S"  6 "$V6_ADDR_S/$V6_PREFIX_LEN"
+fi
 configure_end "$NS_CLIENT" "$CTL_IF_C" "$CTL_MAC_C" 4 "$CTL_ADDR_C/$CTL_PREFIX_LEN"
 configure_end "$NS_SERVER" "$CTL_IF_S" "$CTL_MAC_S" 4 "$CTL_ADDR_S/$CTL_PREFIX_LEN"
 
+if [[ $link == veth ]]; then
 # --- static neighbours on the impaired links ----------------------------------
 # With permanent entries, a later "netem loss 100%" drops data only: ARP/ND cannot
 # fail, so a blackhole stays silent instead of turning into "host unreachable".
@@ -88,10 +115,12 @@ run ip -n "$NS_SERVER" neigh replace "$V6_ADDR_C" lladdr "$V6_MAC_C" dev "$V6_IF
 # address, so the client needs an IPv6 default route, not just the on-link /64.
 run ip -n "$NS_CLIENT" -4 route replace default via "$V4_ADDR_S" dev "$V4_IF_C"
 run ip -n "$NS_CLIENT" -6 route replace default via "$V6_ADDR_S" dev "$V6_IF_C"
+fi
 
 # nginx and the DNS server run as the normal user inside hl-server on ports 80 and 53.
 run ip netns exec "$NS_SERVER" sysctl -qw net.ipv4.ip_unprivileged_port_start=0
 
+if [[ $link == veth ]]; then
 # --- impairment plumbing (server side only; ctl is never impaired) -----------
 # The client interfaces are the capture point and must carry no qdisc: an egress
 # qdisc acts before tcpdump sees a packet, so it would hide dropped SYNs and
@@ -126,14 +155,13 @@ done
 # Baseline: same delay in both directions on v4 and v6, no loss.
 hl_set_link v4 "$BASELINE_DELAY_MS" 0
 hl_set_link v6 "$BASELINE_DELAY_MS" 0
+else
+# --- the wifi-hwsim link: radios, daemons, addresses, neighbours, routes, per-family netem
+# (wifi.sh). The client interface keeps the kernel's default qdisc and is never shaped.
+hl_wifi_setup
+fi
 
 # --- lab-only resolver and address-selection policy for hl-client -------------
-write_file() {  # write_file PATH (contents on stdin), mode 0644, atomic
-    printf '+ write %s\n' "$1"
-    cat > "$1.tmp"
-    chmod 0644 "$1.tmp"
-    mv -f "$1.tmp" "$1"
-}
 run install -d -m 0755 "$NETNS_ETC"
 hl_resolv_conf | write_file "$NETNS_ETC/resolv.conf"
 hl_gai_conf | write_file "$NETNS_ETC/gai.conf"

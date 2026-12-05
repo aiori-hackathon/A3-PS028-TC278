@@ -12,10 +12,19 @@
 # Every check prints PASS or FAIL; all checks run, then the script exits 1 if any failed.
 # RTT lines are measured with ping from inside hl-client (packet-level evidence);
 # netem lines are configuration only, not ground truth.
+#
+# The wifi-hwsim variant (setup.sh --link wifi) is detected, not chosen: verify up then prints
+# "INFO link=wifi-hwsim" and checks the 802.11 link instead of the v4/v6 veths (association, radios,
+# daemons, power save, per-family netem bands, the client qdisc), adds sd_ms to the RTT lines, an
+# isolation line (the unimpaired family stays within WIFI_ISOLATION_TOL_MS of the baseline while the
+# other family is impaired) and classification lines (each family's pings land only in its own netem
+# band, from the band counters). The veth checks and their output are unchanged.
 set -euo pipefail
 
 # shellcheck source=lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+# shellcheck source=wifi.sh
+source "$(dirname "${BASH_SOURCE[0]}")/wifi.sh"
 need_root
 
 mode=${1:-up}
@@ -122,14 +131,18 @@ rtt() {
     band_n=$(hl_band_pings "$target")
     if [[ -n $band_n ]]; then
         count=$band_n interval=$BAND_PING_INTERVAL_S want_sd=sd
+    elif [[ ${HL_LINK:-veth} == wifi-hwsim && $label != ctl ]]; then
+        want_sd=sd
     fi
     out=$(LC_ALL=C ip netns exec "$ns" ping "-$family" -n -c "$count" \
           -i "$interval" -W "$PING_WAIT_S" "$dst" 2>&1 || true)
     if ! stats=$(hl_rtt_stats "$want_sd" <<<"$out"); then
         fail "RTT $label: could not read ping output"
         sed 's/^/  | /' <<<"$out"
+        RTT_LAST=""
         return 0
     fi
+    RTT_LAST=$stats
     if verdict=$(hl_rtt_check "$target" "$stats"); then
         pass "RTT $label $stats $verdict"
     else
@@ -143,11 +156,139 @@ valid_target() {
        || $1 =~ ^band:jitter:$n:$n:$n:$n:[0-9]+$ ]]
 }
 
+# --- wifi-hwsim variant ------------------------------------------------------
+
+# stat_of KEY STATS: one value from a hl_rtt_stats line
+stat_of() { awk -v k="$1" '{ for (i = 1; i <= NF; i++) { split($i, p, "="); if (p[1] == k) print p[2] } }' <<<"$2"; }
+
+fam_counts() {  # fam_counts DEV: per-band intake counters of one server-side device
+    tc -s -n "$NS_SERVER" qdisc show dev "$1" 2>/dev/null | hl_fam_counts || true
+}
+
+# check_wifi_end NS DEV MAC V4 V6: one end of the 802.11 link carries both families
+check_wifi_end() {
+    local ns=$1 dev=$2 mac=$3 v4=$4 v6=$5 link a4 a6 line
+    link=$(ip -n "$ns" -o link show dev "$dev" 2>&1 || true)
+    expect "$ns/$dev: up, MAC $mac" "$link" "UP" "link/ether $mac"
+    a4=$(ip -n "$ns" -o -4 addr show dev "$dev" 2>/dev/null || true)
+    a6=$(ip -n "$ns" -o -6 addr show dev "$dev" 2>/dev/null || true)
+    expect "$ns/$dev: has $v4" "$a4" "inet $v4 "
+    expect "$ns/$dev: has $v6" "$a6" "inet6 $v6 "
+    line=$(grep -F "inet6 $v6 " <<<"$a6" || true)
+    if [[ -z $line || $line == *tentative* || $line == *dadfailed* ]]; then
+        fail "$ns/$dev: IPv6 address is tentative or failed DAD"
+    else
+        pass "$ns/$dev: IPv6 address usable (not tentative)"
+    fi
+}
+
+# check_fam_tree DEV: the per-family prio tree and filters (family_netem.sh) on one server-side device
+check_fam_tree() {
+    local dev=$1 q f
+    q=$(tc -n "$NS_SERVER" qdisc show dev "$dev" 2>&1 || true)
+    expect "$NS_SERVER/$dev: prio root, default band pfifo, netem in the v4 and v6 bands" "$q" \
+        "qdisc prio 1: root" "qdisc pfifo 10: parent 1:1" "qdisc netem 20: parent 1:2" "qdisc netem 30: parent 1:3"
+    f=$(tc -n "$NS_SERVER" filter show dev "$dev" parent 1: 2>&1 || true)
+    expect "$NS_SERVER/$dev: filters protocol ip -> 1:2, protocol ipv6 -> 1:3" "$f" \
+        "protocol ip pref 1 matchall" "flowid 1:2" "protocol ipv6 pref 2 matchall" "flowid 1:3"
+    info "$NS_SERVER/$dev v4 band netem config (not ground truth): $(grep 'netem 20:' <<<"$q" || true)"
+    info "$NS_SERVER/$dev v6 band netem config (not ground truth): $(grep 'netem 30:' <<<"$q" || true)"
+}
+
+verify_wifi_link() {
+    local phy ns pair drv st ps sd kinds
+    for pair in "$NS_SERVER:$WIFI_PHY_S" "$NS_CLIENT:$WIFI_PHY_C"; do
+        ns=${pair%%:*} phy=${pair#*:}
+        if hl_phy_in_ns "$ns" "$phy"; then pass "radio $phy is in $ns"; else fail "radio $phy is in $ns"; fi
+        drv=$(hl_phy_driver "$phy")
+        if [[ $drv == mac80211_hwsim ]]; then pass "radio $phy: driver mac80211_hwsim"
+        else fail "radio $phy: driver mac80211_hwsim (got '${drv:-none}')"; fi
+    done
+    if hl_pid_alive_in "$NS_SERVER" "$HL_HOSTAPD_PID"; then pass "hostapd running in $NS_SERVER"
+    else fail "hostapd running in $NS_SERVER"; fi
+    if hl_pid_alive_in "$NS_CLIENT" "$HL_WPA_PID"; then pass "wpa_supplicant running in $NS_CLIENT"
+    else fail "wpa_supplicant running in $NS_CLIENT"; fi
+
+    st=$(ns_run "$NS_CLIENT" wpa_cli -p "$HL_WPA_CTRL" -i "$WIFI_IF_C" status 2>/dev/null | hl_wpa_status || true)
+    expect "$NS_CLIENT/$WIFI_IF_C: associated ($st)" "$st" "wpa_state=COMPLETED" "bssid=$WIFI_MAC_S" \
+        "freq=$WIFI_FREQ_MHZ" "ssid=$WIFI_SSID" "key_mgmt=WPA2-PSK" "pairwise_cipher=CCMP"
+    sd=$(ns_run "$NS_SERVER" iw dev "$WIFI_IF_S" station dump 2>/dev/null | hl_station_dump || true)
+    if [[ $(grep -c '^station ' <<<"$sd" || true) == 1 && $sd == *"mac=$WIFI_MAC_C "* \
+          && $sd == *"authorized=yes"* && $sd == *"associated=yes"* ]]; then
+        pass "$NS_SERVER/$WIFI_IF_S: exactly one station, $WIFI_MAC_C, authorized and associated ($sd)"
+    else
+        fail "$NS_SERVER/$WIFI_IF_S: exactly one station, $WIFI_MAC_C, authorized and associated (${sd//$'\n'/ | })"
+    fi
+    ps=$(ns_run "$NS_CLIENT" iw dev "$WIFI_IF_C" get power_save 2>/dev/null | hl_power_save || true)
+    if [[ $ps == off ]]; then pass "$NS_CLIENT/$WIFI_IF_C: power save off"
+    else fail "$NS_CLIENT/$WIFI_IF_C: power save off (got '$ps')"; fi
+
+    check_wifi_end "$NS_SERVER" "$WIFI_IF_S" "$WIFI_MAC_S" "$V4_ADDR_S/$V4_PREFIX_LEN" "$V6_ADDR_S/$V6_PREFIX_LEN"
+    check_wifi_end "$NS_CLIENT" "$WIFI_IF_C" "$WIFI_MAC_C" "$V4_ADDR_C/$V4_PREFIX_LEN" "$V6_ADDR_C/$V6_PREFIX_LEN"
+    check_end "$NS_CLIENT" "$CTL_IF_C" "$CTL_MAC_C" 4 "$CTL_ADDR_C/$CTL_PREFIX_LEN"
+    check_end "$NS_SERVER" "$CTL_IF_S" "$CTL_MAC_S" 4 "$CTL_ADDR_S/$CTL_PREFIX_LEN"
+    check_neigh "$NS_CLIENT" "$WIFI_IF_C" "$V4_ADDR_S" "$WIFI_MAC_S"
+    check_neigh "$NS_SERVER" "$WIFI_IF_S" "$V4_ADDR_C" "$WIFI_MAC_C"
+    check_neigh "$NS_CLIENT" "$WIFI_IF_C" "$V6_ADDR_S" "$WIFI_MAC_S"
+    check_neigh "$NS_SERVER" "$WIFI_IF_S" "$V6_ADDR_C" "$WIFI_MAC_C"
+    expect "$NS_CLIENT: IPv4 default route via the 802.11 link" \
+        "$(ip -n "$NS_CLIENT" -4 route show default 2>&1 || true)" "via $V4_ADDR_S dev $WIFI_IF_C"
+    expect "$NS_CLIENT: IPv6 default route via the 802.11 link" \
+        "$(ip -n "$NS_CLIENT" -6 route show default 2>&1 || true)" "via $V6_ADDR_S dev $WIFI_IF_C"
+
+    expect "$NS_SERVER/$WIFI_IFB: ifb up" "$(ip -n "$NS_SERVER" -o link show dev "$WIFI_IFB" 2>&1 || true)" "UP,LOWER_UP"
+    expect "$NS_SERVER/$WIFI_IF_S: ingress redirected to $WIFI_IFB" \
+        "$(tc -n "$NS_SERVER" filter show dev "$WIFI_IF_S" ingress 2>&1 || true)" "matchall" "Redirect to device $WIFI_IFB"
+    check_fam_tree "$WIFI_IF_S"
+    check_fam_tree "$WIFI_IFB"
+
+    # The client interface is the capture point: only the kernel's work-conserving default qdisc.
+    kinds=$(tc -n "$NS_CLIENT" qdisc show dev "$WIFI_IF_C" 2>/dev/null | hl_qdisc_kinds || true)
+    if hl_client_qdisc_ok "$kinds"; then
+        pass "$NS_CLIENT/$WIFI_IF_C: only default work-conserving qdiscs ($kinds)"
+    else
+        fail "$NS_CLIENT/$WIFI_IF_C: only default work-conserving qdiscs (got '$kinds')"
+    fi
+    info "$NS_CLIENT/$WIFI_IF_C qdisc counters: $(tc -s -n "$NS_CLIENT" qdisc show dev "$WIFI_IF_C" 2>/dev/null | hl_qdisc_drops || true)"
+    local q
+    for q in "$NS_CLIENT:$CTL_IF_C" "$NS_SERVER:$CTL_IF_S"; do
+        if [[ $(tc -n "${q%%:*}" qdisc show dev "${q#*:}" 2>&1 || true) == *netem* ]]; then
+            fail "${q%%:*}/${q#*:}: must carry no netem"
+        else
+            pass "${q%%:*}/${q#*:}: no netem"
+        fi
+    done
+}
+
+# isolation FAMILY OTHER_TARGET STATS: while the other family is impaired, this (unimpaired) family
+# must stay within WIFI_ISOLATION_TOL_MS of the baseline RTT on the shared link.
+isolation() {
+    local fam=$1 med
+    med=$(stat_of median_ms "$3")
+    if awk -v m="$med" -v b="$BASELINE_RTT_MS" -v t="$WIFI_ISOLATION_TOL_MS" \
+           'BEGIN { if (m == "" || m == "NA") exit 1; d = m - b; if (d < 0) d = -d; exit !(d <= t) }'; then
+        pass "isolation $fam unimpaired while the other family is at $2: median_ms=$med baseline_ms=$BASELINE_RTT_MS tol_ms=$WIFI_ISOLATION_TOL_MS"
+    else
+        fail "isolation $fam unimpaired while the other family is at $2: median_ms=${med:-NA} baseline_ms=$BASELINE_RTT_MS tol_ms=$WIFI_ISOLATION_TOL_MS"
+    fi
+}
+
+# class_check LABEL FAMILY SENT BEFORE AFTER (hl_fam_class_check prints PASS/FAIL)
+class_check() {
+    local line
+    if line=$(hl_fam_class_check "$@"); then pass "${line#PASS }"; else fail "${line#FAIL }"; fi
+}
+
 verify_up() {
     local v4_target=${1:-$BASELINE_RTT_MS} v6_target=${2:-$BASELINE_RTT_MS} ns
     for t in "$v4_target" "$v6_target"; do
         valid_target "$t" || { echo "error: bad target '$t' (use a number in ms, 'blackhole', or a band:loss:/band:jitter: target)" >&2; exit 2; }
     done
+    HL_LINK=$(hl_link_type)
+    if [[ $HL_LINK == wifi-hwsim ]]; then
+        verify_up_wifi "$v4_target" "$v6_target"
+        return 0
+    fi
     echo "== HappyLab verify up: $(date -u +%Y-%m-%dT%H:%M:%SZ) targets v4=$v4_target v6=$v6_target =="
 
     for ns in "$NS_CLIENT" "$NS_SERVER"; do
@@ -211,6 +352,45 @@ verify_up() {
     rtt ctl "$NS_CLIENT" 4 "$CTL_ADDR_S" "max:$CTL_MAX_RTT_MS"
 }
 
+verify_up_wifi() {
+    local v4_target=$1 v6_target=$2 ns w0 w1 w2 i0 i1 i2 s4 s6 port_start
+    echo "== HappyLab verify up (wifi-hwsim): $(date -u +%Y-%m-%dT%H:%M:%SZ) targets v4=$v4_target v6=$v6_target =="
+    info "link=wifi-hwsim"
+    for ns in "$NS_CLIENT" "$NS_SERVER"; do
+        if ns_exists "$ns"; then pass "namespace $ns exists"; else fail "namespace $ns exists"; fi
+    done
+    verify_wifi_link
+    port_start=$(ip netns exec "$NS_SERVER" sysctl -n net.ipv4.ip_unprivileged_port_start 2>&1 || true)
+    if [[ $port_start == 0 ]]; then
+        pass "$NS_SERVER: unprivileged ports start at 0"
+    else
+        fail "$NS_SERVER: unprivileged ports start at 0 (got $port_start)"
+    fi
+    check_file_in_ns "$NS_CLIENT sees lab resolv.conf (bind mount works)" /etc/resolv.conf "$(hl_resolv_conf)"
+    check_file_in_ns "$NS_CLIENT sees lab gai.conf (bind mount works)" /etc/gai.conf "$(hl_gai_conf)"
+    host_checks
+    if [[ -z $(hl_host_hwsim_phys) ]]; then pass "host: no hwsim radios in the host namespace"
+    else fail "host: no hwsim radios in the host namespace (found: $(hl_host_hwsim_phys | tr '\n' ' '))"; fi
+
+    # RTT per family, with the band counters read around each family's pings (classification)
+    w0=$(fam_counts "$WIFI_IF_S"); i0=$(fam_counts "$WIFI_IFB")
+    rtt v4 "$NS_CLIENT" 4 "$V4_ADDR_S" "$v4_target"; s4=$RTT_LAST
+    w1=$(fam_counts "$WIFI_IF_S"); i1=$(fam_counts "$WIFI_IFB")
+    rtt v6 "$NS_CLIENT" 6 "$V6_ADDR_S" "$v6_target"; s6=$RTT_LAST
+    w2=$(fam_counts "$WIFI_IF_S"); i2=$(fam_counts "$WIFI_IFB")
+    rtt ctl "$NS_CLIENT" 4 "$CTL_ADDR_S" "max:$CTL_MAX_RTT_MS"
+
+    # client->server (ifb): the family's band took at least every echo request; server->client (AP):
+    # replies only, so no minimum there (a blackhole sends none). Other bands: exactly zero.
+    class_check "ifb" v4 "$(stat_of sent "$s4")" "$i0" "$i1"
+    class_check "ap" v4 0 "$w0" "$w1"
+    class_check "ifb" v6 "$(stat_of sent "$s6")" "$i1" "$i2"
+    class_check "ap" v6 0 "$w1" "$w2"
+
+    if [[ $v4_target == "$BASELINE_RTT_MS" && $v6_target != "$BASELINE_RTT_MS" ]]; then isolation v4 "$v6_target" "$s4"; fi
+    if [[ $v6_target == "$BASELINE_RTT_MS" && $v4_target != "$BASELINE_RTT_MS" ]]; then isolation v6 "$v4_target" "$s6"; fi
+}
+
 verify_down() {
     echo "== HappyLab verify down: $(date -u +%Y-%m-%dT%H:%M:%SZ) =="
     local ns
@@ -226,6 +406,16 @@ verify_down() {
         pass "$NETNS_ETC removed"
     fi
     host_checks
+    # wifi-hwsim leftovers; silent for a host that never ran the wifi variant
+    if [[ -e $WIFI_RUN_DIR ]]; then fail "$WIFI_RUN_DIR removed"; fi
+    if lsmod 2>/dev/null | grep -q '^mac80211_hwsim '; then
+        local phys
+        phys=$(hl_host_hwsim_phys)
+        if [[ -z $phys ]]; then pass "host: no hwsim radios in the host namespace"
+        else fail "host: no hwsim radios in the host namespace (found: ${phys//$'\n'/ })"; fi
+        if [[ -e $WIFI_RUN_DIR ]]; then :; else pass "$WIFI_RUN_DIR removed"; fi
+        info "mac80211_hwsim is still loaded; unload it with: sudo modprobe -r mac80211_hwsim"
+    fi
 }
 
 case $mode in

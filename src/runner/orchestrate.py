@@ -32,6 +32,13 @@ same content from src/config/nginx_https.conf; curl trusts the lab CA with --cac
 the NSS store of the HOME the runner gives its browser process. Records are schema 0.6, with a tls
 block and metrics.time_to_secure_connection_ms. The default, http, is exactly the plain-HTTP session.
 
+--link wifi: the same plain-HTTP session over the wifi-hwsim lab variant (sudo src/lab/setup.sh --link
+wifi): one dual-stack 802.11 link from mac80211_hwsim radios instead of the v4 and v6 veths. The session
+refuses to start if the lab that is up is not the link asked for (either way round). Around each capture
+src/lab/wifi_state.sh is read (per-band netem counters, client qdisc counters, association, power save);
+records are schema 0.7 with a link block, and a failed link check stops the session. The default, veth,
+is exactly the session as before (no link block).
+
 --demo (used by `make demo`, scripts/demo.sh): exactly one scenario and one repetition, step-by-step
 progress on stdout, and everything written under data/demo/ instead of data/generated/ and captures/.
 The session ID is "demo-<UTC time>", which no dataset manifest can list (a manifest row takes a bare
@@ -70,8 +77,9 @@ from analysis.metrics import FAILED_EXCLUDED, FAILED_RANKED, FAILURE_RATE_CAVEAT
 from analysis.names import InvalidName, file_token, parse_client  # noqa: E402
 from analysis.scenario_config import AUTO, SCENARIOS_FILE, load_config  # noqa: E402
 from analysis.parse_pcap import parse  # noqa: E402
-from analysis.validate_record import HTTPS_SCHEMA_VERSION, SCHEMA_VERSION, TLS_METRIC, validate  # noqa: E402
-from runner import tls_lab  # noqa: E402
+from analysis.validate_record import (HTTPS_SCHEMA_VERSION, LINK_SCHEMA_VERSION, SCHEMA_VERSION,  # noqa: E402
+                                      TLS_METRIC, validate)
+from runner import tls_lab, wifi_lab  # noqa: E402
 from runner.child_env import STRIPPED_VARS, child_env_with_removed, describe  # noqa: E402
 from runner.clients import (CLIENTS, CURL_FORMAT, CURL_URL, SCHEMES, curl_argv,  # noqa: E402,F401
                             get_client, parse_curl_report)
@@ -367,8 +375,9 @@ def build_record(*, run_id: str, scenario_id: str, sc: dict, repetition: int, ru
                  returncode: int, stdout: str, stderr: str, pre_rtt: dict, pre_ok: bool, post_ok: bool,
                  pcap_rel: str, pcap_sha256: str, log_rel: str, timeline, capture_stats: dict,
                  client: str = "curl", client_info: dict | None = None, scheme: str = "http",
-                 tls_context: dict | None = None) -> dict:
-    """tls_context (https only): {"trust": tls_lab.trust_block(...), "server_config": {...}}."""
+                 tls_context: dict | None = None, link: dict | None = None) -> dict:
+    """tls_context (https only): {"trust": tls_lab.trust_block(...), "server_config": {...}}.
+    link (wifi-hwsim only): wifi_lab.link_block(...); the record is then schema 0.7. A veth run has none."""
     spec = get_client(client, scheme)
     outcome = spec.outcome(returncode, stdout, stderr)
     report = outcome["client_report"]
@@ -390,7 +399,7 @@ def build_record(*, run_id: str, scenario_id: str, sc: dict, repetition: int, ru
 
     v4_t, v6_t = verify_targets(sc)
     record = {
-        "schema_version": HTTPS_SCHEMA_VERSION if https else SCHEMA_VERSION,
+        "schema_version": HTTPS_SCHEMA_VERSION if https else LINK_SCHEMA_VERSION if link else SCHEMA_VERSION,
         "run_id": run_id,
         "scenario": {
             "id": scenario_id, "label": sc["label"], "repetition": repetition,
@@ -420,6 +429,8 @@ def build_record(*, run_id: str, scenario_id: str, sc: dict, repetition: int, ru
     }
     if tls_block is not None:
         record["tls"] = tls_block
+    if link is not None:
+        record["link"] = link
     return record
 
 
@@ -438,6 +449,8 @@ class Ctx:
     say: Callable[[str], None] = field(default=lambda msg: None)  # step-by-step progress (--demo only)
     scheme: str = "http"
     tls_context: dict | None = None   # https: the record's tls.trust and tls.server_config
+    link: str = "veth"                # the lab link the session runs over (wifi_lab.LINK_CHOICES values)
+    link_static: dict | None = None   # wifi-hwsim: wifi_state.sh static, read once per session
 
     def chown(self, path: Path) -> None:
         try:
@@ -784,6 +797,7 @@ def run_one(ctx: Ctx, client: str, sid: str, sc: dict, rep: int, base: dict, cli
 
         # 3. capture (record the interface map: -i any pcaps store interface numbers only)
         ifmap = parse_ifindex_map(sh(ctx, ["ip", "-n", ctx.lab["NS_CLIENT"], "-o", "link", "show"], log).stdout)
+        wifi_pre = sh(ctx, wifi_lab.cmd_state(), log).stdout if ctx.link == wifi_lab.WIFI else None
         capture = start_capture(ctx, pcap, log)
         capture_start_ns = time.time_ns()
         ctx.say(f"tcpdump capturing in hl-client: {pcap.relative_to(REPO)}")
@@ -807,6 +821,7 @@ def run_one(ctx: Ctx, client: str, sid: str, sc: dict, rep: int, base: dict, cli
         capture_end_ns = time.time_ns()
         cs = parse_tcpdump_stats(tcpdump_err)
         ctx.say(f"capture stopped: {cs.get('captured', '?')} packets captured, {cs.get('dropped', '?')} dropped by kernel")
+        wifi_post = sh(ctx, wifi_lab.cmd_state(), log).stdout if ctx.link == wifi_lab.WIFI else None
 
         # 6-7. restore baseline, verify baseline
         ctx.say(f"restoring the baseline ({base['rtt_ms']} ms RTT on both links) and verifying it")
@@ -846,7 +861,9 @@ def run_one(ctx: Ctx, client: str, sid: str, sc: dict, rep: int, base: dict, cli
         pre_rtt=pre_rtt, pre_ok=pre_ok, post_ok=post_ok,
         pcap_rel=str(pcap.relative_to(REPO)), pcap_sha256=sha, log_rel=str(log_path.relative_to(REPO)),
         timeline=timeline, capture_stats=parse_tcpdump_stats(tcpdump_err),
-        scheme=ctx.scheme, tls_context=ctx.tls_context)
+        scheme=ctx.scheme, tls_context=ctx.tls_context,
+        link=(wifi_lab.link_block(ctx.link_static or {}, wifi_pre, wifi_post)
+              if ctx.link == wifi_lab.WIFI else None))
     if netlog is not None:
         record["outcome"]["client_report"]["netlog_path"] = (
             str(netlog.relative_to(REPO)) if netlog.exists() else None)
@@ -871,6 +888,10 @@ def run_one(ctx: Ctx, client: str, sid: str, sc: dict, rep: int, base: dict, cli
     if any(c["field"] == "capture" for c in record["cross_checks"]["conflicts"]):
         raise OrchestratorError(f"capture for {run_id} is incomplete; stopping so later runs are not wasted "
                                 f"(record kept with cross_checks=conflict; see {log_path})")
+    failed = [k for k, ok in (record.get("link") or {}).get("checks", {}).items() if not ok]
+    if failed:
+        raise OrchestratorError(f"wifi link check(s) failed for {run_id}: {', '.join(failed)}; stopping "
+                                f"(record kept; the batch check flags it; see {log_path})")
     return record
 
 
@@ -894,7 +915,7 @@ def summary_line(r: dict, wall_s: float | None = None) -> str:
 
 
 def dry_run(scenarios: dict, reps: int, user: str, lab: dict, client: str = "curl",
-            adaptive: tuple | None = None, demo: bool = False, scheme: str = "http") -> None:
+            adaptive: tuple | None = None, demo: bool = False, scheme: str = "http", link: str = "veth") -> None:
     spec = get_client(client, scheme)
     dirs = session_dirs(demo)
     base = scenarios["_baseline"]
@@ -914,6 +935,11 @@ def dry_run(scenarios: dict, reps: int, user: str, lab: dict, client: str = "cur
               f"on the median TCP setup time is no wider than {w} ms"
               + (f" and the 95% Wilson CI on the IPv6 win fraction is no wider than {f:g}." if f else "."))
         reps = hi
+    if link != "veth":
+        print(f"Lab link: {link} ({wifi_lab.LINK_LABEL}); records are schema {LINK_SCHEMA_VERSION} with a link block.")
+        print(f"session start: {shlex.join(wifi_lab.cmd_link_probe(lab['NS_SERVER'], lab['WIFI_IF_S']))}  "
+              "(the wifi lab must be up)")
+        print(f"session start: {shlex.join(wifi_lab.cmd_state(static=True))}")
     print(f"session start: {shlex.join(in_ns_as_user(lab['NS_CLIENT'], user, spec.version_argv()))}")
     print(f"session start: {shlex.join(cmd_dns(lab, user, {}))}")
     print(f"session start: {shlex.join(cmd_nginx(lab, user, dirs['nginx'], nginx_conf_for(scheme, dirs['nginx'])))}")
@@ -932,10 +958,12 @@ def dry_run(scenarios: dict, reps: int, user: str, lab: dict, client: str = "cur
             ("apply", netem_for("v6", sc["v6"])),
             ("verify", cmd_verify(*verify_targets(sc))),
             ("ifmap", ["ip", "-n", lab["NS_CLIENT"], "-o", "link", "show"]),
+            *([("linkstat", wifi_lab.cmd_state())] if link != "veth" else []),
             ("capture", cmd_tcpdump(lab["NS_CLIENT"], pcap, user)),
             ("client", in_ns_as_user(lab["NS_CLIENT"], user,
                                      spec.argv(spec.netlog_path(dirs["logs"], rid)))),
             ("stop", ["kill", "-INT", "<tcpdump pid>"]),
+            *([("linkstat", wifi_lab.cmd_state())] if link != "veth" else []),
             ("restore", cmd_netem("v4", base["delay_ms_each_way"], 0)),
             ("restore", cmd_netem("v6", base["delay_ms_each_way"], 0)),
             ("verify", cmd_verify(base["rtt_ms"], base["rtt_ms"])),
@@ -965,6 +993,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--scheme", choices=SCHEMES, default="http",
                    help="http (default, the plain-HTTP session as always) or https (TLS 1.3 on port 443; "
                         "needs src/lab/tls.sh setup)")
+    p.add_argument("--link", choices=tuple(wifi_lab.LINK_CHOICES), default="veth",
+                   help="veth (default, the lab as always) or wifi (the wifi-hwsim variant: sudo src/lab/setup.sh "
+                        "--link wifi first; plain HTTP only)")
     p.add_argument("--demo", action="store_true",
                    help="live demo: one scenario, one repetition, progress on stdout, written under data/demo/ "
                         "with a demo- session ID that no dataset can list")
@@ -1000,16 +1031,21 @@ def main(argv: list[str] | None = None) -> int:
         p.error("--demo runs exactly one scenario once (no --reps above 1, --reps-adaptive or --first-rep)")
     if args.scheme == "https" and parse_client(args.client).variant is not None:
         p.error("--scheme https is for curl and chromium; curl variants are measured over plain HTTP only")
+    if args.scheme == "https" and args.link != "veth":
+        p.error("--link wifi is measured over plain HTTP only")
+    link = wifi_lab.LINK_CHOICES[args.link]
 
     try:
         user, uid, gid = check_environment(args.dry_run)
         lab = load_lab_env()
         scenarios = load_scenarios(args.scenario, client=args.client)
         if args.dry_run:
-            dry_run(scenarios, args.reps, user, lab, args.client, adaptive, demo=args.demo, scheme=args.scheme)
+            dry_run(scenarios, args.reps, user, lab, args.client, adaptive, demo=args.demo, scheme=args.scheme,
+                    link=link)
             return 0
         return run_session(args.scenario, args.reps, scenarios, lab, user, uid, gid, args.client,
-                           first_rep=args.first_rep, adaptive=adaptive, demo=args.demo, scheme=args.scheme)
+                           first_rep=args.first_rep, adaptive=adaptive, demo=args.demo, scheme=args.scheme,
+                           link=link)
     except OrchestratorError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
@@ -1038,17 +1074,33 @@ def _demo_say(msg: str) -> None:
         pass
 
 
+def lab_link_mismatch(requested: str, wifi_up: bool) -> str | None:
+    """Why the session must not start: the lab that is up is not the link that was asked for."""
+    actual = wifi_lab.WIFI if wifi_up else "veth"
+    if actual == requested:
+        return None
+    flag = next(k for k, v in wifi_lab.LINK_CHOICES.items() if v == requested)
+    return (f"the {actual} lab is up but --link {flag} was asked for: run sudo src/lab/teardown.sh, then "
+            f"sudo src/lab/setup.sh" + (" --link wifi" if requested == wifi_lab.WIFI else ""))
+
+
 def run_session(ids, reps, scenarios, lab, user, uid, gid, client: str = "curl", first_rep: int = 1,
-                adaptive: tuple | None = None, demo: bool = False, scheme: str = "http") -> int:
+                adaptive: tuple | None = None, demo: bool = False, scheme: str = "http", link: str = "veth") -> int:
     if not Path(f"/run/netns/{lab['NS_CLIENT']}").exists():
-        raise OrchestratorError("lab is not up: run sudo src/lab/setup.sh first")
+        raise OrchestratorError("lab is not up: run sudo src/lab/setup.sh"
+                                + (" --link wifi" if link == wifi_lab.WIFI else "") + " first")
+    wifi_up = subprocess.run(wifi_lab.cmd_link_probe(lab["NS_SERVER"], lab["WIFI_IF_S"]), capture_output=True,
+                             env=child_env_with_removed()[0]).returncode == 0
+    problem = lab_link_mismatch(link, wifi_up)
+    if problem:
+        raise OrchestratorError(problem)
     if scheme == "https" and tls_lab.missing():
         raise OrchestratorError(f"TLS material missing ({', '.join(tls_lab.missing())}): "
                                 f"run src/lab/tls.sh setup as {user} (no sudo) first")
     env, removed = child_env_with_removed()
     session_id = new_session_id(datetime.now(timezone.utc), demo)
     ctx = Ctx(user=user, uid=uid, gid=gid, lab=lab, session_id=session_id, env=env, env_removed=removed,
-              say=_demo_say if demo else (lambda msg: None), scheme=scheme)
+              say=_demo_say if demo else (lambda msg: None), scheme=scheme, link=link)
     dirs = session_dirs(demo)
     if demo:
         DEMO_ROOT.mkdir(parents=True, exist_ok=True)
@@ -1094,6 +1146,11 @@ def run_session(ids, reps, scenarios, lab, user, uid, gid, client: str = "curl",
             "server": f"{nginx_version}, src/config/nginx.conf (HTTP/1.1, keep-alive off)",
             "child_env": describe(removed),
         }
+        if link == wifi_lab.WIFI:
+            ctx.link_static = wifi_lab.parse_static(sh(ctx, wifi_lab.cmd_state(static=True), session_log).stdout)
+            environment["network"] = ("HappyLab namespaces hl-client/hl-server over one dual-stack 802.11 link "
+                                      f"({wifi_lab.LINK_LABEL}); impairment server-side only (per-family netem "
+                                      "bands on the AP interface + ifb); DNS on the ctl veth")
         if scheme == "https":
             environment["server"] = (f"{nginx_version}, src/config/nginx_https.conf rendered per session "
                                      "(HTTP/1.1 over TLS 1.3 on port 443, keep-alive off, no session resumption)")

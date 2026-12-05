@@ -25,6 +25,8 @@ from analysis.names import (FILE_TOKEN_PATTERN, GENERATED_ID_PATTERN, InvalidNam
 SCHEMA_VERSION = "0.5"
 # Written for HTTPS runs (orchestrate.py --scheme https).
 HTTPS_SCHEMA_VERSION = "0.6"
+# Written for runs over the wifi-hwsim lab variant (orchestrate.py --link wifi; plain HTTP only).
+LINK_SCHEMA_VERSION = "0.7"
 # 0.1 records (Milestone 1 harness runs) stay valid; 0.2 adds the required cross_checks block;
 # 0.3 adds two optional blocks: profile (measurement cost) and adaptive (stopping-rule state);
 # 0.4 adds the optional client.variant (curl@he<N>) and allows generated extension scenario IDs;
@@ -32,10 +34,16 @@ HTTPS_SCHEMA_VERSION = "0.6"
 # optional win-fraction fields of the adaptive block (win_ci_width, after_this_run.win);
 # 0.6 adds HTTPS runs: the top-level tls block and metrics.time_to_secure_connection_ms, both
 # required together and only for a run whose URL is https://. Every 0.5 rule applies to 0.6.
-SUPPORTED_VERSIONS = {"0.1", "0.2", "0.3", "0.4", "0.5", "0.6"}
-SINCE_0_3 = {"0.3", "0.4", "0.5", "0.6"}
-SINCE_0_4 = {"0.4", "0.5", "0.6"}
-SINCE_0_5 = {"0.5", "0.6"}
+# 0.7 adds the top-level link block, required in 0.7 and only there: a run over a lab link other than
+# the veth pair (wifi-hwsim). Every 0.5 rule applies to 0.7; a 0.7 run is plain HTTP (no tls block).
+# A record without a link block is a veth record (record_link).
+SUPPORTED_VERSIONS = {"0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7"}
+SINCE_0_3 = {"0.3", "0.4", "0.5", "0.6", "0.7"}
+SINCE_0_4 = {"0.4", "0.5", "0.6", "0.7"}
+SINCE_0_5 = {"0.5", "0.6", "0.7"}
+LINK_TYPES = {"veth", "wifi-hwsim"}
+LINK_KEYS = {"type", "label", "limitation", "static", "pre_capture", "post_capture", "band_deltas", "checks"}
+LINK_CHECKS = {"default_band_quiet", "client_qdisc_clean", "no_reassociation", "power_save_off"}
 TLS_METRIC = "time_to_secure_connection_ms"
 TLS_WRAPPED = {"version": str, "cipher_suite": str, "key_exchange_group": str, "hello_retry_request": bool,
                "client_hello_bytes": int, "client_hello_segments": int, "connections_with_client_hello": int,
@@ -359,6 +367,26 @@ def _check_tls(errors: list[str], tls: Any) -> None:
         errors.append("tls.server_config: must be an object")
 
 
+def _check_link(errors: list[str], link: Any) -> None:
+    """link (0.7): the lab link a run used, when it is not the veth pair."""
+    if not _require_keys(errors, "link", link, LINK_KEYS):
+        return
+    extra = link.keys() - LINK_KEYS
+    if extra:
+        errors.append(f"link: unexpected keys {sorted(extra)}")
+    if link.get("type") not in LINK_TYPES - {"veth"}:
+        errors.append(f"link.type: must be one of {sorted(LINK_TYPES - {'veth'})} (a veth run has no link block)")
+    for k in ("label", "limitation"):
+        if not (isinstance(link.get(k), str) and link[k]):
+            errors.append(f"link.{k}: must be a non-empty string")
+    for k in ("static", "pre_capture", "post_capture", "band_deltas"):
+        if not isinstance(link.get(k), dict):
+            errors.append(f"link.{k}: must be an object")
+    ch = link.get("checks")
+    if not (isinstance(ch, dict) and set(ch) == LINK_CHECKS and all(isinstance(v, bool) for v in ch.values())):
+        errors.append(f"link.checks: must map exactly {sorted(LINK_CHECKS)} to booleans")
+
+
 def validate(record: Any) -> list[str]:
     """Return a list of human-readable problems; an empty list means the record is valid."""
     errors: list[str] = []
@@ -373,12 +401,18 @@ def validate(record: Any) -> list[str]:
     if missing:
         errors.append(f"record: missing {sorted(missing)}")
     allowed = top_keys | (OPTIONAL_KEYS_0_3 if version in SINCE_0_3 else set()) | (
-        {"tls"} if version == HTTPS_SCHEMA_VERSION else set())
+        {"tls"} if version == HTTPS_SCHEMA_VERSION else set()) | (
+        {"link"} if version == LINK_SCHEMA_VERSION else set())
     extra = record.keys() - allowed
     if extra:
         errors.append(f"record: unexpected keys {sorted(extra)}")
     if "cross_checks" in top_keys and "cross_checks" in record:
         _check_cross_checks(errors, record["cross_checks"])
+    if version == LINK_SCHEMA_VERSION:
+        if "link" not in record:
+            errors.append(f"link: required in schema {LINK_SCHEMA_VERSION}")
+        else:
+            _check_link(errors, record["link"])
     if version in SINCE_0_3:
         if "profile" in record:
             _check_profile(errors, record["profile"])
@@ -561,6 +595,20 @@ def validate(record: Any) -> list[str]:
             errors.append("metrics.scenario_penalty_ms: must be 'not_applicable' in a per-run record")
 
     return errors
+
+
+def record_link(record: dict) -> str:
+    """The lab link of a run: link.type for a 0.7 record, else 'veth' (every record before 0.7)."""
+    link = record.get("link") if isinstance(record, dict) else None
+    return link["type"] if isinstance(link, dict) and isinstance(link.get("type"), str) else "veth"
+
+
+def link_problems(record: dict) -> list[str]:
+    """Per-run link checks that failed (wifi-hwsim records only; a veth record has none)."""
+    link = record.get("link") if isinstance(record, dict) else None
+    if not isinstance(link, dict):
+        return []
+    return [f"link check failed: {k}" for k, v in sorted((link.get("checks") or {}).items()) if v is not True]
 
 
 def record_scheme(record: dict) -> str:

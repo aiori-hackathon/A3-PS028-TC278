@@ -283,8 +283,9 @@ def test_demo_check_expects_the_recorded_client_versions():
 
 def test_make_targets_exist():
     mk = (REPO / "Makefile").read_text(encoding="utf-8")
-    assert re.search(r"^demo:\n\tSCENARIO=\$\(SCENARIO\) CLIENT=\$\(CLIENT\) scripts/demo.sh$", mk, re.M)
-    assert re.search(r"^demo-check:\n\tscripts/demo_check.sh$", mk, re.M)
+    assert re.search(r"^demo:\n\tSCENARIO=\$\(SCENARIO\) CLIENT=\$\(CLIENT\) LINK=\$\(LINK\) scripts/demo.sh$", mk, re.M)
+    assert re.search(r"^demo-check:\n\tLINK=\$\(LINK\) scripts/demo_check.sh$", mk, re.M)
     assert "SCENARIO ?= S1" in mk and "CLIENT   ?= curl" in mk
+    assert "LINK     ?= veth" in mk   # the default demo is the veth lab, exactly as before
     recipes = [x for x in mk.splitlines() if x.startswith("\t") and "scripts/demo.sh" in x]
     assert len(recipes) == 3   # demo, and twice in demo-isolation-check

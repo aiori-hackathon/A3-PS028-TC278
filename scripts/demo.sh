@@ -3,6 +3,7 @@
 #
 #   make demo                          # S1 (IPv6 blackhole) with curl
 #   make demo SCENARIO=S4 CLIENT=chromium
+#   make demo LINK=wifi                # over the wifi-hwsim lab variant (setup.sh --link wifi)
 #   DEMO_OPEN=0 make demo              # do not open the timeline in a browser
 #
 # Run as your normal user (never with sudo): it asks for the sudo password once, up front, then uses
@@ -28,6 +29,12 @@ cd "$REPO"
 
 SCENARIO=${SCENARIO:-S1}
 CLIENT=${CLIENT:-curl}
+LINK=${LINK:-veth}
+case $LINK in
+    veth) SETUP_ARGS=() ORCH_LINK=() ;;
+    wifi) SETUP_ARGS=(--link wifi) ORCH_LINK=(--link wifi) ;;
+    *) echo "error: LINK must be veth or wifi, got '$LINK'" >&2; exit 2 ;;
+esac
 DEMO_OPEN=${DEMO_OPEN:-1}
 BUDGET_S=60
 PY=(env -u PYTHONPATH -u LD_LIBRARY_PATH "$REPO/.venv/bin/python")
@@ -129,7 +136,7 @@ restore_lab() {   # set both links to the baseline and verify; converge or remov
         fi
     fi
     say "${Y}the lab is not at a verified baseline: rebuilding it with setup.sh${R}"
-    if run_step 60 '/^(PASS RTT|FAIL|VERIFY)/' sudo -n "$LAB_DIR/setup.sh"; then
+    if run_step 60 '/^(PASS RTT|FAIL|VERIFY)/' sudo -n "$LAB_DIR/setup.sh" "${SETUP_ARGS[@]}"; then
         big_pass "lab rebuilt and verified at baseline; make demo can run again"
         return 0
     fi
@@ -176,7 +183,7 @@ printf '%sHappyLab live demo: %s with %s%s  %s(machine-time budget %d s; full lo
     "$B" "$SCENARIO" "$CLIENT" "$R" "$D" "$BUDGET_S" "$LOG" "$R"
 
 # --- 0. arguments and sudo, before anything changes -------------------------------------------
-if ! out=$("${PY[@]}" src/runner/orchestrate.py --demo --dry-run --scenario "$SCENARIO" --client "$CLIENT" 2>&1); then
+if ! out=$("${PY[@]}" src/runner/orchestrate.py --demo --dry-run --scenario "$SCENARIO" --client "$CLIENT" "${ORCH_LINK[@]}" 2>&1); then
     big_fail "SCENARIO=$SCENARIO CLIENT=$CLIENT is not a valid demo cell; nothing was changed"
     printf '%s\n' "$out" | grep -E 'error|ERROR|invalid' | sed 's/^/  /' || true
     exit 2
@@ -195,11 +202,11 @@ if lab_complete; then
     step "Lab is up: verifying it (real RTT by ping on every link, interfaces, routes, qdiscs)"
     if ! run_step 40 '/^(PASS RTT|FAIL|VERIFY)/' sudo -n "$LAB_DIR/verify.sh" up "$BASELINE_RTT_MS" "$BASELINE_RTT_MS"; then
         say "${Y}verify failed: converging the lab with setup.sh (idempotent)${R}"
-        run_step 60 '/^(PASS RTT|FAIL|VERIFY)/' sudo -n "$LAB_DIR/setup.sh"
+        run_step 60 '/^(PASS RTT|FAIL|VERIFY)/' sudo -n "$LAB_DIR/setup.sh" "${SETUP_ARGS[@]}"
     fi
 else
     step "Lab is down: building it (namespaces, veths, netem baseline, lab DNS files) and verifying it"
-    run_step 60 '/^(PASS RTT|FAIL|VERIFY)/' sudo -n "$LAB_DIR/setup.sh"
+    run_step 60 '/^(PASS RTT|FAIL|VERIFY)/' sudo -n "$LAB_DIR/setup.sh" "${SETUP_ARGS[@]}"
 fi
 checks=$(grep -Eo 'VERIFY up: PASS \([0-9]+ checks\)' "$LOG" | tail -1 || true)
 big_pass "lab verified at baseline: ${checks#VERIFY up: PASS }"
@@ -209,7 +216,7 @@ step "Running $SCENARIO once with $CLIENT (scenario applied, verified, captured,
 # awk here may be mawk: no {n} intervals in the patterns
 orch_rc=0
 run_step 90 '/^  \[orchestrator\]|^(STOPPED|ERROR|  CONFLICT|WARNING)|^[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]T/' \
-    sudo -n "${PY[@]}" src/runner/orchestrate.py --demo --scenario "$SCENARIO" --client "$CLIENT" || orch_rc=$?
+    sudo -n "${PY[@]}" src/runner/orchestrate.py --demo --scenario "$SCENARIO" --client "$CLIENT" "${ORCH_LINK[@]}" || orch_rc=$?
 # exit 3: the run finished and the lab was restored, but the client log and the capture disagree. The numbers
 # are still shown, flagged; anything else is a failure.
 if ((orch_rc != 0 && orch_rc != 3)); then

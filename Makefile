@@ -4,7 +4,7 @@
 #   make check        report what install.sh would do; changes nothing
 #   make setup        scripts/install.sh: apt and pip dependencies, .venv
 #   make test         scripts/test.sh (pass pytest arguments with ARGS="-k csv")
-#   make lab-up       sudo src/lab/setup.sh: build and verify the hl- namespaces
+#   make lab-up       sudo src/lab/setup.sh: build and verify the hl- namespaces (LINK=wifi: the wifi-hwsim variant)
 #   make lab-down     sudo src/lab/teardown.sh: remove them and verify nothing is left
 #   make tls          src/lab/tls.sh setup (no sudo): lab CA, www.hl.test certificate, Chromium trust store
 #   make tls-verify   src/lab/tls.sh verify;  make tls-down: src/lab/tls.sh teardown
@@ -12,7 +12,7 @@
 #   make report       summarise.py: tables, interpretation and summary.json (DATASET=name for a manifest)
 #   make dashboard    dashboard.py: data/generated/summary/dashboard.html (DATASET=name for a manifest)
 #   make csv          export_csv.py: the dataset as CSV (OUT=file, default stdout; DATASET=name)
-#   make demo         scripts/demo.sh: live demo, one run (SCENARIO=S1 CLIENT=curl), into data/demo/ only
+#   make demo         scripts/demo.sh: live demo, one run (SCENARIO=S1 CLIENT=curl LINK=veth), into data/demo/ only
 #   make demo-check   scripts/demo_check.sh: venue pre-flight for make demo; changes nothing
 #   make demo-isolation-check   fingerprint, make demo twice, fingerprint: every summary byte-identical
 #
@@ -23,6 +23,7 @@ PY      := env -u PYTHONPATH -u LD_LIBRARY_PATH .venv/bin/python
 ARGS    ?=
 SCENARIO ?= S1
 CLIENT   ?= curl
+LINK     ?= veth
 DATASET ?=
 OUT     ?=
 dataset_arg := $(if $(DATASET),--dataset $(DATASET))
@@ -43,7 +44,7 @@ test:
 	scripts/test.sh $(ARGS)
 
 lab-up:
-	sudo src/lab/setup.sh
+	sudo src/lab/setup.sh $(if $(filter wifi,$(LINK)),--link wifi)
 
 lab-down:
 	sudo src/lab/teardown.sh
@@ -71,10 +72,10 @@ csv:
 
 # make demo runs as your user and calls sudo itself (once with a prompt, then sudo -n only).
 demo:
-	SCENARIO=$(SCENARIO) CLIENT=$(CLIENT) scripts/demo.sh
+	SCENARIO=$(SCENARIO) CLIENT=$(CLIENT) LINK=$(LINK) scripts/demo.sh
 
 demo-check:
-	scripts/demo_check.sh
+	LINK=$(LINK) scripts/demo_check.sh
 
 FP := data/demo/isolation
 demo-isolation-check:

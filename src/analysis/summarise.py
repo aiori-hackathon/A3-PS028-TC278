@@ -68,7 +68,7 @@ from analysis.names import (CLIENT_LABEL_PATTERN, InvalidName, group_by_implemen
 from analysis.parse_pcap import parse  # noqa: E402
 from analysis.scenario_config import scenario_ids  # noqa: E402
 from analysis.summarise_session import parse_walls  # noqa: E402
-from analysis.validate_record import record_scheme  # noqa: E402
+from analysis.validate_record import link_problems, record_link, record_scheme  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 DATASET_DOC = REPO / "docs" / "dataset.md"          # the frozen core dataset
@@ -101,6 +101,7 @@ class Shape:
     adaptive: tuple | None = None
     absent: frozenset = frozenset()   # (client, scenario) cells the manifest declares were not run
     scheme: str = "http"              # every run in the dataset is over this scheme (header key scheme)
+    link: str = "veth"                # every run in the dataset is over this lab link (header key link)
 
     @property
     def cells(self) -> list[tuple[str, str]]:
@@ -127,8 +128,9 @@ def _row_re() -> re.Pattern:
 
 _ROW_LIKE_RE = re.compile(r"^\|\s*\d+\s*\|")   # any numbered table row, to catch rows that do not parse
 _HEADER_KEYS = {"clients", "scenarios", "reps"}
-_OPTIONAL_KEYS = {"title", "description", "absent_cells", "scheme"}
+_OPTIONAL_KEYS = {"title", "description", "absent_cells", "scheme", "link"}
 SCHEMES = ("http", "https")
+LINKS = ("veth", "wifi-hwsim")
 
 
 def _front_matter(doc: Path, text: str) -> tuple[dict | None, str]:
@@ -176,12 +178,18 @@ def _shape_from_header(doc: Path, h: dict) -> Shape:
         raise DatasetError(f"{doc}: header scheme must be one of {', '.join(SCHEMES)}; got {scheme!r}")
     if scheme == "https" and any(parse_client(c).variant for c in clients):
         raise DatasetError(f"{doc}: curl variants are measured over plain HTTP only")
+    link = h.get("link", "veth")
+    if link not in LINKS:
+        raise DatasetError(f"{doc}: header link must be one of {', '.join(LINKS)}; got {link!r}")
+    if link != "veth" and scheme != "http":
+        raise DatasetError(f"{doc}: a {link} dataset is plain HTTP only")
     if isinstance(reps, dict):
-        return Shape(tuple(clients), tuple(scenarios), *_adaptive_reps(doc, reps), absent=absent, scheme=scheme)
+        return Shape(tuple(clients), tuple(scenarios), *_adaptive_reps(doc, reps), absent=absent, scheme=scheme,
+                     link=link)
     if isinstance(reps, bool) or not isinstance(reps, int) or reps < 1:
         raise DatasetError(f"{doc}: header reps must be a whole number of at least 1, or "
                            f"{{min, max, ci_width_ms}} for adaptive repetitions; got {reps!r}")
-    return Shape(tuple(clients), tuple(scenarios), reps, absent=absent, scheme=scheme)
+    return Shape(tuple(clients), tuple(scenarios), reps, absent=absent, scheme=scheme, link=link)
 
 
 def _absent_cells(doc: Path, items, clients: list[str], scenarios: list[str]) -> frozenset:
@@ -482,7 +490,7 @@ def _check_adaptive_session(recs: list[dict], adaptive: tuple) -> list[str]:
 def load_runs(sessions: list[tuple[str, str, str]], runs_dir: Path = RUNS_DIR,
               expected: int = EXPECTED_REPS, repo: Path | None = REPO, dns_scenarios=("S6",),
               provenance: dict | None = None, adaptive: tuple | None = None,
-              lab_dir: Path = LAB_DIR, scheme: str = "http") -> list[Run]:
+              lab_dir: Path = LAB_DIR, scheme: str = "http", link: str = "veth") -> list[Run]:
     """With repo set, the pcaps of runs in dns_scenarios are re-parsed (after a hash check) for
     per-type DNS answer times; repo=None skips that (unit tests on synthetic records).
     If a provenance dict is given, the distinct client versions, client configs and code versions
@@ -509,6 +517,9 @@ def load_runs(sessions: list[tuple[str, str, str]], runs_dir: Path = RUNS_DIR,
                 problems.append(f"{r['run_id']} is not {client}/{scenario}")
             if record_scheme(r) != scheme:
                 problems.append(f"{r['run_id']} is {record_scheme(r)}, the dataset is {scheme}")
+            if record_link(r) != link:
+                problems.append(f"{r['run_id']} is over {record_link(r)}, the dataset is {link}")
+            problems += [f"{r['run_id']} {p}" for p in link_problems(r)]
             if r["cross_checks"]["status"] != "agree":
                 problems.append(f"{r['run_id']} cross_checks {r['cross_checks']['status']}")
             if not (r["evidence"].get("pre_verify_ok") and r["evidence"].get("post_restore_verify_ok")):
@@ -931,7 +942,7 @@ def build(doc: Path = DATASET_DOC, runs_dir: Path = RUNS_DIR, manifest: Manifest
     doc, sessions, shape = m.path, m.sessions, m.shape
     prov: dict = {}
     runs = load_runs(sessions, runs_dir, expected=shape.reps, repo=repo, provenance=prov, adaptive=shape.adaptive,
-                     scheme=shape.scheme)
+                     scheme=shape.scheme, link=shape.link)
     summary = summarise(runs, shape)
     summary["dataset"] = {"source": str(doc.relative_to(REPO)) if doc.is_relative_to(REPO) else str(doc),
                           "sessions": [{"client": c, "scenario": s, "session": sid} for c, s, sid in sessions],
