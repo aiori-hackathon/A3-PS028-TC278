@@ -87,3 +87,23 @@ Any failure stops the run with an error. Nothing is skipped or filled in.
   session in the manifest.
 - **Interpretation statements:** those in `summarise.interpretations()` are written for the core
   scenarios. Each one appears only when the scenarios it rests on are in the dataset for both clients.
+
+## Records outside the certified datasets
+
+On 2026-12-05, `data/generated/runs/` holds 1,419 run records. 1,328 of them belong to the five
+certified datasets (core 280, variant-control 40, jitter-loss 558, latency-sweep 180, he-sweep 270),
+and only that number is ever reported as a total. The other 91 are kept on disk, are in no
+manifest, and are never summarised or counted:
+
+| Records | Sessions | What they are | Documented in |
+|---|---|---|---|
+| 17 | curl `20261026T064544Z` (2), `20261026T074423Z` (15) | pilots, 1–3 reps, `-dirty` code | `docs/dataset.md` |
+| 26 | Chromium `20261026T123827Z` (5), `20261026T125239Z` (6), `20261026T181302Z` (6), `20261026T182411Z` (9) | pilots, 1–3 reps, `-dirty` code; `123827Z` had a known-bad launch config | `docs/dataset.md` |
+| 20 | curl C0 `20261026T190919Z` | standalone batch, repeatability check only, never pooled | `docs/dataset.md` |
+| 10 | curl `20261031T165945Z`, `170041Z`, `170758Z`, `171612Z`, `182612Z` (C0 plus S1 or S2, 1 rep each) | single-run curl sessions at `ea3a016`, the day of the web packet-trace work; their purpose is not recorded (interpretation: pipeline checks) | here only |
+| 7 | Chromium Gv6d200 `20261121T204637Z` | excluded: stopped after r07 | `docs/datasets/jitter-loss.md` |
+| 9 | curl@he400 C0 `20261122T083500Z` | excluded: host suspended mid-session | `docs/datasets/he-sweep.md` |
+| 2 | none (`harness-test`, schema 0.1) | Milestone 1 harness records, no pcap | here only |
+
+The 11 `make demo` records live in `data/demo/runs/`, outside `data/generated/`, and are not part of
+these counts either.

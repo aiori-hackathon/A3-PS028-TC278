@@ -1,6 +1,6 @@
 """TLS record reassembly (analysis/tls_records.py) and the HTTPS metrics in analysis/metrics.py.
 
-The fixture tls13_curl_relay_chunks.json holds the bytes of one real TLS 1.3 exchange (curl 8.5.0 /
+The fixtures tls13_curl_relay_chunks.json and tls13_chromium_relay_chunks.json hold the bytes of one real TLS 1.3 exchange (curl 8.5.0 /
 OpenSSL 3.0.13 against the lab nginx config with the lab certificate, recorded through a localhost TCP
 relay on 2026-12-05): [t_ns, "c"|"s", hex] per read. Only public data and encrypted lab traffic; no key.
 Timing in these tests is synthetic (pcapgen.tls_exchange); only the bytes are real.
@@ -21,11 +21,14 @@ from tests import pcapgen as g
 from tests.pcapgen import C4, C6, MS, S4, S6
 
 FIXTURE = Path(__file__).parent / "fixtures" / "tls13_curl_relay_chunks.json"
+# Chromium 156 (Playwright 1.64.1) loading chromium.html from the same nginx config, recorded the same way
+# on 2026-12-05 with the lab CA trusted through the runner's NSS store (no certificate override).
+CHROMIUM_FIXTURE = Path(__file__).parent / "fixtures" / "tls13_chromium_relay_chunks.json"
 T0 = 1_000_000 * MS
 
 
-def real_chunks() -> list[tuple[str, bytes]]:
-    return [(d, bytes.fromhex(h)) for _, d, h in json.loads(FIXTURE.read_text())]
+def real_chunks(fixture: Path = FIXTURE) -> list[tuple[str, bytes]]:
+    return [(d, bytes.fromhex(h)) for _, d, h in json.loads(fixture.read_text())]
 
 
 def timeline(frames, tmp_path):
@@ -87,6 +90,48 @@ def test_real_curl_exchange_records_version_and_secure_time(tmp_path):
     assert ttsc == {"value": 40.11, "status": "computed"}
     assert block["version"] == {"value": "TLS 1.3", "status": "computed"}
     assert block["connections_with_client_hello"]["value"] == 1
+
+
+def test_real_chromium_exchange_records_version_and_secure_time(tmp_path):
+    tl, m = run(g.tls_exchange(T0, C6, S6, 40000, real_chunks(CHROMIUM_FIXTURE)), tmp_path)
+    c = m.tls
+    assert c.version == "TLS 1.3" and not c.hello_retry_request and not c.early_data
+    assert c.client_hello_bytes == 1978 and c.client_hello_segments == 2   # larger than one 1448-byte segment
+    assert c.client_hello_info["server_name"] == "www.hl.test"
+    assert c.server_hello["key_exchange_group"] == "x25519"
+    assert [(r.type_name, r.length) for r in c.client_records] == [
+        ("handshake", 1978), ("change_cipher_spec", 1), ("application_data", 53), ("application_data", 676)]
+    assert m.tcp_setup_time_ms == 20.03
+    assert c.first_client_encrypted_ns == c.client_records[2].start_ns
+    assert c.server_answered_after_request
+
+
+@pytest.mark.parametrize("fixture", [FIXTURE, CHROMIUM_FIXTURE], ids=["curl", "chromium"])
+def test_secure_time_skips_the_plaintext_change_cipher_spec(fixture, tmp_path):
+    """Both real clients send CCS (type 20) before their first encrypted record. The metric ends at the
+    first application_data record after the ServerHello, never at the CCS, even when both share a segment."""
+    _, m = run(g.tls_exchange(T0, C6, S6, 40000, real_chunks(fixture)), tmp_path)
+    recs = m.tls.client_records
+    ccs = [r for r in recs if r.content_type == CHANGE_CIPHER_SPEC]
+    first23 = next(r for r in recs if r.content_type == APPLICATION_DATA and r.start_ns > m.tls.server_hello_end_ns)
+    assert len(ccs) == 1 and ccs[0].offset < first23.offset
+    assert m.tls.first_client_encrypted_ns == first23.start_ns
+    # time comes from the record header's byte: same segment as the CCS here, so same timestamp
+    assert first23.start_ns == ccs[0].start_ns
+
+
+def test_secure_time_uses_the_record_time_when_ccs_arrives_alone(tmp_path):
+    """CCS and the first encrypted record in separate segments: the metric takes the later one."""
+    chunks = [("c", g.tls_record(HANDSHAKE, g.client_hello(512))),
+              ("s", g.tls_record(HANDSHAKE, g.server_hello()) + g.tls_record(CHANGE_CIPHER_SPEC, b"\x01")
+               + g.tls_record(APPLICATION_DATA, bytes(700))),
+              ("c", g.tls_record(CHANGE_CIPHER_SPEC, b"\x01")),
+              ("c", g.tls_record(APPLICATION_DATA, bytes(53)))]
+    _, m = run(g.tls_exchange(T0, C4, S4, 40000, chunks), tmp_path)
+    ccs, fin = m.tls.client_records[1], m.tls.client_records[2]
+    assert ccs.content_type == CHANGE_CIPHER_SPEC and fin.content_type == APPLICATION_DATA
+    assert fin.start_ns > ccs.start_ns
+    assert m.tls.first_client_encrypted_ns == fin.start_ns
 
 
 def test_real_exchange_cross_check_agrees_without_seeing_the_http_status(tmp_path):

@@ -53,6 +53,17 @@ EXPECT = {
     "secure_excess_ms": {"window": [-2.0, 5.0],
                          "of": "median over runs of (time to secure connection - TCP setup - winning family's ping RTT)"},
 }
+# The frozen core ran on another kernel than every later dataset. A known cross-kernel shift on plain HTTP,
+# from docs/report.md L10 (variant-control against core, curl S1; cause not established):
+KNOWN_KERNEL_SHIFT = {
+    "cell": "curl S1, plain HTTP", "delta_median_ms": -0.618, "cis_overlap": False,
+    "kernels": ["7.0.0-38-generic (core)", "7.0.0-43-generic (variant-control)"],
+    "source": "docs/report.md L10; docs/datasets/variant-control.md"}
+# What to run before explaining a TCP setup mismatch by TLS when the kernels differ: plain HTTP on the
+# HTTPS dataset's kernel, two cells per client, 20 reps, as its own dataset.
+SAME_KERNEL_CONTROL = {"scenarios": ["C0", "S1"], "clients": list(CLIENTS), "reps": 20,
+                       "command": "sudo .venv/bin/python src/runner/run_matrix.py "
+                                  "--only C0:curl,C0:chromium,S1:curl,S1:chromium"}
 TAGS = {"winning_family": "Packet-level (pcap)", "tcp_setup": "Packet-level (pcap)",
         "secure": "Packet-level (pcap)", "excess": "Derived (pcap − lab RTT)", "dns": "Packet-level (pcap)"}
 
@@ -176,6 +187,25 @@ def compare(http_cells: dict, https_cells: dict, labels: dict | None = None) -> 
     return {"expectations": EXPECT, "evidence_tags": TAGS, "cells": cells, "mismatches": mismatches}
 
 
+def kernel_confound(kernels: dict, mismatches: list[dict]) -> dict:
+    """kernels: {"http": [...], "https": [...]} from the records. A difference is a confound for every
+    HTTP/HTTPS difference; a TCP setup mismatch then calls for the same-kernel HTTP control first."""
+    differ = set(kernels.get("http", [])) != set(kernels.get("https", []))
+    setup_miss = [f"{m['client']} {m['scenario']}" for m in mismatches
+                  if m["check"] == "tcp_setup" and not m.get("undetermined")]
+    out = {"kernels": kernels, "differ": differ}
+    if differ:
+        out["known_shift"] = KNOWN_KERNEL_SHIFT
+        out["note"] = ("The two datasets ran on different kernels, so every HTTPS - HTTP difference mixes TLS "
+                       "with the kernel change (and the time between campaigns).")
+    if differ and setup_miss:
+        out["tcp_setup_mismatches"] = setup_miss
+        out["proposed_control"] = {**SAME_KERNEL_CONTROL, "kernel": sorted(kernels["https"]),
+                                   "why": "separate the kernel change from TLS before explaining a TCP setup "
+                                          "mismatch by TLS"}
+    return out
+
+
 # --- reading the datasets ---------------------------------------------------------------------------
 
 def collect() -> dict:
@@ -199,10 +229,13 @@ def collect() -> dict:
             "client_versions": {c: sorted({r["client"]["version"] for (cc, _), v in recs.items() if cc == c for r in v})
                                 for c in CLIENTS},
             "code_versions": sorted({r["environment"]["git_commit"] for v in recs.values() for r in v}),
-            "server": sorted({r["environment"].get("server", "") for v in recs.values() for r in v})}
+            "server": sorted({r["environment"].get("server", "") for v in recs.values() for r in v}),
+            "kernels": sorted({str(r["environment"].get("kernel")) for v in recs.values() for r in v})}
     labels = {s: load_config()["scenarios"][s]["label"] for s in SCENARIOS}
     out = compare(cells["http"], cells["https"], labels)
     out["provenance"] = provenance
+    out["kernel_confound"] = kernel_confound({k: provenance[k]["kernels"] for k in ("http", "https")},
+                                             out["mismatches"])
     return out
 
 
@@ -224,6 +257,17 @@ def text_report(d: dict) -> str:
     lines.append("win = IPv6 wins / IPv4 wins / no winner (packet-level). excess = TTSC - setup - winner's ping RTT "
                  "(derived, pcap - lab RTT).")
     lines.append(f"mismatches: {len(d['mismatches'])}" + "".join(f"\n  {m}" for m in d["mismatches"]))
+    kc = d.get("kernel_confound")
+    if kc and kc["differ"]:
+        ks = kc["known_shift"]
+        lines.append(f"CONFOUND: kernels differ (http {kc['kernels']['http']}, https {kc['kernels']['https']}). "
+                     f"Known plain-HTTP cross-kernel shift: {ks['cell']} {ks['delta_median_ms']} ms, CIs do not "
+                     f"overlap ({ks['source']}).")
+    if kc and "proposed_control" in kc:
+        pc = kc["proposed_control"]
+        lines.append(f"TCP setup mismatch in {', '.join(kc['tcp_setup_mismatches'])}: run the same-kernel HTTP control "
+                     f"before explaining it by TLS: {', '.join(pc['scenarios'])} x {', '.join(pc['clients'])} x "
+                     f"{pc['reps']} on {', '.join(pc['kernel'])}:\n  {pc['command']}")
     return "\n".join(lines)
 
 

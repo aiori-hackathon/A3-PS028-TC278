@@ -89,3 +89,37 @@ def test_expectations_are_the_declared_ones():
     """Changing these after the HTTPS data exist would be tuning; the test pins the declared values."""
     assert hv.EXPECT["tcp_setup_ms"] == {"max_abs_median_difference": 1.0, "and_cis_disjoint": True}
     assert hv.EXPECT["secure_excess_ms"]["window"] == [-2.0, 5.0]
+
+
+# --- kernel confound ------------------------------------------------------------------------------
+
+K38, K43 = "7.0.0-38-generic", "7.0.0-43-generic"
+
+
+def test_different_kernels_are_a_confound_with_the_known_shift():
+    kc = hv.kernel_confound({"http": [K38], "https": [K43]}, [])
+    assert kc["differ"] and kc["known_shift"]["delta_median_ms"] == -0.618
+    assert kc["known_shift"]["cis_overlap"] is False
+    assert "proposed_control" not in kc                       # no TCP setup mismatch: nothing to propose
+
+
+def test_tcp_setup_mismatch_across_kernels_proposes_the_same_kernel_control():
+    d = hv.compare({("curl", "S1"): http_rows(setup=222.2)}, {("curl", "S1"): https_rows(setup=220.0)})
+    kc = hv.kernel_confound({"http": [K38], "https": [K43]}, d["mismatches"])
+    pc = kc["proposed_control"]
+    assert kc["tcp_setup_mismatches"] == ["curl S1"]
+    assert pc["scenarios"] == ["C0", "S1"] and pc["clients"] == ["curl", "chromium"] and pc["reps"] == 20
+    assert pc["kernel"] == [K43]
+    assert pc["command"].endswith("--only C0:curl,C0:chromium,S1:curl,S1:chromium")
+    assert "--scheme" not in pc["command"]                    # the control is plain HTTP
+    d["kernel_confound"] = kc
+    text = hv.text_report(d)
+    assert "CONFOUND: kernels differ" in text and "-0.618 ms" in text
+    assert "run the same-kernel HTTP control before explaining it by TLS" in text
+
+
+def test_same_kernel_is_no_confound_and_secure_mismatch_alone_proposes_nothing():
+    d = hv.compare({("curl", "C0"): http_rows()}, {("curl", "C0"): https_rows(ttsc_extra=40)})
+    assert [m["check"] for m in d["mismatches"]] == ["secure"]
+    assert not hv.kernel_confound({"http": [K43], "https": [K43]}, d["mismatches"])["differ"]
+    assert "proposed_control" not in hv.kernel_confound({"http": [K38], "https": [K43]}, d["mismatches"])
