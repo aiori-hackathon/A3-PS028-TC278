@@ -82,7 +82,8 @@ def certify(name: str, runs_dir: Path = RUNS_DIR):
                              f"({', '.join(EXTENSION_DATASETS)})")
     try:
         m = load_dataset(name)
-        runs = load_runs(m.sessions, runs_dir, expected=m.shape.reps, repo=None, adaptive=m.shape.adaptive)
+        runs = load_runs(m.sessions, runs_dir, expected=m.shape.reps, repo=None, adaptive=m.shape.adaptive,
+                         scheme=m.shape.scheme)
     except (DatasetError, OSError, KeyError) as exc:
         raise ExtensionError(f"dataset {name} is not certified: {exc}") from exc
     return m, runs

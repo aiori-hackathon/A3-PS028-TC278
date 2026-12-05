@@ -26,6 +26,12 @@ each scenario and repetition run one measurement:
     -> restore baseline -> verify -> parse capture -> write record -> chown to the user
 The lab is restored to baseline after every run, and again on any error or Ctrl-C.
 
+--scheme https: the same session over HTTPS (TLS 1.3 over TCP, port 443). Needs the lab TLS material
+(src/lab/tls.sh setup, as the user, no sudo), which is verified at session start. nginx serves the
+same content from src/config/nginx_https.conf; curl trusts the lab CA with --cacert, Chromium through
+the NSS store of the HOME the runner gives its browser process. Records are schema 0.6, with a tls
+block and metrics.time_to_secure_connection_ms. The default, http, is exactly the plain-HTTP session.
+
 --demo (used by `make demo`, scripts/demo.sh): exactly one scenario and one repetition, step-by-step
 progress on stdout, and everything written under data/demo/ instead of data/generated/ and captures/.
 The session ID is "demo-<UTC time>", which no dataset manifest can list (a manifest row takes a bare
@@ -64,9 +70,10 @@ from analysis.metrics import FAILED_EXCLUDED, FAILED_RANKED, FAILURE_RATE_CAVEAT
 from analysis.names import InvalidName, file_token, parse_client  # noqa: E402
 from analysis.scenario_config import AUTO, SCENARIOS_FILE, load_config  # noqa: E402
 from analysis.parse_pcap import parse  # noqa: E402
-from analysis.validate_record import SCHEMA_VERSION, validate  # noqa: E402
+from analysis.validate_record import HTTPS_SCHEMA_VERSION, SCHEMA_VERSION, TLS_METRIC, validate  # noqa: E402
+from runner import tls_lab  # noqa: E402
 from runner.child_env import STRIPPED_VARS, child_env_with_removed, describe  # noqa: E402
-from runner.clients import (CLIENTS, CURL_FORMAT, CURL_URL, curl_argv,  # noqa: E402,F401
+from runner.clients import (CLIENTS, CURL_FORMAT, CURL_URL, SCHEMES, curl_argv,  # noqa: E402,F401
                             get_client, parse_curl_report)
 
 REPO = Path(__file__).resolve().parents[2]
@@ -231,9 +238,23 @@ def cmd_dns(lab: dict, user: str, delays: dict[str, int]) -> list[str]:
     return in_ns_as_user(lab["NS_SERVER"], user, argv)
 
 
-def cmd_nginx(lab: dict, user: str, prefix: Path) -> list[str]:
+def cmd_nginx(lab: dict, user: str, prefix: Path, conf: Path = NGINX_CONF) -> list[str]:
     return in_ns_as_user(lab["NS_SERVER"], user, [
-        "nginx", "-p", str(prefix), "-c", str(NGINX_CONF), "-e", str(prefix / "logs" / "error.log")])
+        "nginx", "-p", str(prefix), "-c", str(conf), "-e", str(prefix / "logs" / "error.log")])
+
+
+def nginx_conf_for(scheme: str, prefix: Path) -> Path:
+    """The config nginx runs with: nginx.conf for http; the rendered HTTPS template for https."""
+    return NGINX_CONF if scheme == "http" else prefix / "nginx_https.conf"
+
+
+def cmd_tls_verify(user: str) -> list[str]:
+    """src/lab/tls.sh verify as the user (it refuses root), in the host namespace; it touches no network."""
+    return ["runuser", "-u", user, "--", str(LAB / "tls.sh"), "verify"]
+
+
+def server_port(scheme: str) -> int:
+    return tls_lab.TLS_PORT if scheme == "https" else 80
 
 
 def make_run_id(start: datetime, scenario: str, repetition: int, client: str = "curl") -> str:
@@ -345,13 +366,20 @@ def build_record(*, run_id: str, scenario_id: str, sc: dict, repetition: int, ru
                  client_start_ns: int, client_end_ns: int, capture_start_ns: int, capture_end_ns: int,
                  returncode: int, stdout: str, stderr: str, pre_rtt: dict, pre_ok: bool, post_ok: bool,
                  pcap_rel: str, pcap_sha256: str, log_rel: str, timeline, capture_stats: dict,
-                 client: str = "curl", client_info: dict | None = None) -> dict:
-    spec = get_client(client)
+                 client: str = "curl", client_info: dict | None = None, scheme: str = "http",
+                 tls_context: dict | None = None) -> dict:
+    """tls_context (https only): {"trust": tls_lab.trust_block(...), "server_config": {...}}."""
+    spec = get_client(client, scheme)
     outcome = spec.outcome(returncode, stdout, stderr)
     report = outcome["client_report"]
 
-    m = metrics.compute(timeline)
+    https = scheme == "https"
+    m = metrics.compute(timeline, metrics.TLS_PORT, tls=True) if https else metrics.compute(timeline)
     obs, met = metrics.record_fields(m, timeline)
+    tls_block = None
+    if https:
+        met[TLS_METRIC], packet_tls = metrics.tls_fields(m)
+        tls_block = {"scheme": "https", "port": metrics.TLS_PORT, **packet_tls, **(tls_context or {})}
     cc = metrics.cross_check(outcome, report, m)
     problem = capture_problem(capture_stats)
     if problem:
@@ -361,8 +389,8 @@ def build_record(*, run_id: str, scenario_id: str, sc: dict, repetition: int, ru
         cc["status"] = "conflict"
 
     v4_t, v6_t = verify_targets(sc)
-    return {
-        "schema_version": SCHEMA_VERSION,
+    record = {
+        "schema_version": HTTPS_SCHEMA_VERSION if https else SCHEMA_VERSION,
         "run_id": run_id,
         "scenario": {
             "id": scenario_id, "label": sc["label"], "repetition": repetition,
@@ -390,6 +418,9 @@ def build_record(*, run_id: str, scenario_id: str, sc: dict, repetition: int, ru
         "metrics": met,
         "cross_checks": cc,
     }
+    if tls_block is not None:
+        record["tls"] = tls_block
+    return record
 
 
 # --- execution ------------------------------------------------------------------------------
@@ -405,6 +436,8 @@ class Ctx:
     env_removed: list[str]
     created: list[Path] = field(default_factory=list)  # files/dirs to chown at the end
     say: Callable[[str], None] = field(default=lambda msg: None)  # step-by-step progress (--demo only)
+    scheme: str = "http"
+    tls_context: dict | None = None   # https: the record's tls.trust and tls.server_config
 
     def chown(self, path: Path) -> None:
         try:
@@ -619,7 +652,8 @@ class Services:
     def ensure_nginx(self, log: RunLog) -> None:
         if self.nginx is not None and self.nginx.poll() is None:
             return
-        argv = cmd_nginx(self.ctx.lab, self.ctx.user, self.prefix)
+        argv = cmd_nginx(self.ctx.lab, self.ctx.user, self.prefix, nginx_conf_for(self.ctx.scheme, self.prefix))
+        port = server_port(self.ctx.scheme)
         log.write(f"+ {shlex.join(argv)}")
         self.nginx = subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                       env=self.ctx.env, start_new_session=True)
@@ -628,7 +662,7 @@ class Services:
         def listening() -> bool:
             out = subprocess.run(["ip", "netns", "exec", lab["NS_SERVER"], "ss", "-Hltn"],
                                  capture_output=True, text=True, env=self.ctx.env).stdout
-            return f"{lab['V4_ADDR_S']}:80" in out and f"[{lab['V6_ADDR_S']}]:80" in out
+            return f"{lab['V4_ADDR_S']}:{port}" in out and f"[{lab['V6_ADDR_S']}]:{port}" in out
         _wait_for(listening, 5, f"nginx did not start (see {self.prefix / 'logs' / 'error.log'})", self.nginx)
 
     @staticmethod
@@ -717,7 +751,7 @@ def run_one(ctx: Ctx, client: str, sid: str, sc: dict, rep: int, base: dict, cli
     """One measurement. t0 (time.monotonic()) is when the run started, for the profile's wall time;
     annotate(record) may add blocks (e.g. adaptive) before the record is validated and written."""
     t0 = time.monotonic() if t0 is None else t0
-    spec = get_client(client)
+    spec = get_client(client, ctx.scheme)
     run_start = datetime.now(timezone.utc)
     run_id = make_run_id(run_start, sid, rep, client)
     record_path = dirs["runs"] / f"{run_id}.json"
@@ -758,7 +792,7 @@ def run_one(ctx: Ctx, client: str, sid: str, sc: dict, rep: int, base: dict, cli
         argv = spec.argv(netlog)
         full = in_ns_as_user(ctx.lab["NS_CLIENT"], ctx.user, argv)
         log.write(f"+ {shlex.join(full)}")
-        ctx.say(f"running {client} in hl-client against www.hl.test (time limit {spec.timeout_s} s)")
+        ctx.say(f"running {client} in hl-client against {spec.url} (time limit {spec.timeout_s} s)")
         client_start_ns = time.time_ns()
         proc, peak_rss_kib = run_client(full, ctx.env, spec.timeout_s)
         client_end_ns = time.time_ns()
@@ -811,7 +845,8 @@ def run_one(ctx: Ctx, client: str, sid: str, sc: dict, rep: int, base: dict, cli
         returncode=proc.returncode, stdout=proc.stdout, stderr=proc.stderr,
         pre_rtt=pre_rtt, pre_ok=pre_ok, post_ok=post_ok,
         pcap_rel=str(pcap.relative_to(REPO)), pcap_sha256=sha, log_rel=str(log_path.relative_to(REPO)),
-        timeline=timeline, capture_stats=parse_tcpdump_stats(tcpdump_err))
+        timeline=timeline, capture_stats=parse_tcpdump_stats(tcpdump_err),
+        scheme=ctx.scheme, tls_context=ctx.tls_context)
     if netlog is not None:
         record["outcome"]["client_report"]["netlog_path"] = (
             str(netlog.relative_to(REPO)) if netlog.exists() else None)
@@ -850,19 +885,29 @@ def summary_line(r: dict, wall_s: float | None = None) -> str:
 
     def v(f):
         return f["value"] if f["status"] == "computed" else f["status"]
+    secure = f"  secure_ms={v(met[TLS_METRIC])}" if TLS_METRIC in met else ""
     return (f"{r['run_id']}  http={r['outcome']['http_status']}  win={v(obs['winning_family'])}  "
-            f"setup_ms={v(met['tcp_setup_time_ms'])}  inter_family_ms={v(met['inter_family_attempt_delay_ms'])}  "
+            f"setup_ms={v(met['tcp_setup_time_ms'])}{secure}  "
+            f"inter_family_ms={v(met['inter_family_attempt_delay_ms'])}  "
             f"failed/abandoned={v(obs['failed_or_abandoned_attempts'])}  cross_checks={r['cross_checks']['status']}"
             + (f"  wall_s={wall_s:.2f}" if wall_s is not None else ""))
 
 
 def dry_run(scenarios: dict, reps: int, user: str, lab: dict, client: str = "curl",
-            adaptive: tuple | None = None, demo: bool = False) -> None:
-    spec = get_client(client)
+            adaptive: tuple | None = None, demo: bool = False, scheme: str = "http") -> None:
+    spec = get_client(client, scheme)
     dirs = session_dirs(demo)
     base = scenarios["_baseline"]
-    print(f"DRY RUN (nothing is executed). Client {client}. "
+    print(f"DRY RUN (nothing is executed). Client {client}"
+          + (f", scheme {scheme} ({spec.url})" if scheme != "http" else "") + ". "
           f"Session would run as root and drop to '{user}' for clients and services.")
+    if scheme == "https":
+        gone = tls_lab.missing()
+        print("TLS material: " + ("complete" if not gone else
+                                  f"MISSING {', '.join(gone)}: run src/lab/tls.sh setup (as {user}, no sudo)"))
+        print(f"session start: {shlex.join(cmd_tls_verify(user))}")
+        print(f"session start: render {tls_lab.NGINX_HTTPS_TEMPLATE.relative_to(REPO)} -> "
+              f"{(dirs['nginx'] / 'nginx_https.conf').relative_to(REPO)}")
     if adaptive:
         lo, hi, w, f = adaptive_settings(adaptive)
         print(f"Adaptive repetitions per scenario: at least {lo}, at most {hi}; stop once the 95% bootstrap CI "
@@ -871,7 +916,7 @@ def dry_run(scenarios: dict, reps: int, user: str, lab: dict, client: str = "cur
         reps = hi
     print(f"session start: {shlex.join(in_ns_as_user(lab['NS_CLIENT'], user, spec.version_argv()))}")
     print(f"session start: {shlex.join(cmd_dns(lab, user, {}))}")
-    print(f"session start: {shlex.join(cmd_nginx(lab, user, dirs['nginx']))}")
+    print(f"session start: {shlex.join(cmd_nginx(lab, user, dirs['nginx'], nginx_conf_for(scheme, dirs['nginx'])))}")
     if demo:
         print(f"demo session: ID {new_session_id(datetime.now(timezone.utc), True)}, "
               f"everything under {DEMO_ROOT.relative_to(REPO)}/")
@@ -917,6 +962,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--first-rep", type=int, default=1,
                    help="number of the first repetition (to complete a batch that stopped early)")
     p.add_argument("--dry-run", action="store_true", help="print the commands, execute nothing (no sudo needed)")
+    p.add_argument("--scheme", choices=SCHEMES, default="http",
+                   help="http (default, the plain-HTTP session as always) or https (TLS 1.3 on port 443; "
+                        "needs src/lab/tls.sh setup)")
     p.add_argument("--demo", action="store_true",
                    help="live demo: one scenario, one repetition, progress on stdout, written under data/demo/ "
                         "with a demo- session ID that no dataset can list")
@@ -950,16 +998,18 @@ def main(argv: list[str] | None = None) -> int:
         p.error("--first-rep must be >= 1")
     if args.demo and (len(args.scenario) != 1 or args.reps != 1 or adaptive or args.first_rep != 1):
         p.error("--demo runs exactly one scenario once (no --reps above 1, --reps-adaptive or --first-rep)")
+    if args.scheme == "https" and parse_client(args.client).variant is not None:
+        p.error("--scheme https is for curl and chromium; curl variants are measured over plain HTTP only")
 
     try:
         user, uid, gid = check_environment(args.dry_run)
         lab = load_lab_env()
         scenarios = load_scenarios(args.scenario, client=args.client)
         if args.dry_run:
-            dry_run(scenarios, args.reps, user, lab, args.client, adaptive, demo=args.demo)
+            dry_run(scenarios, args.reps, user, lab, args.client, adaptive, demo=args.demo, scheme=args.scheme)
             return 0
         return run_session(args.scenario, args.reps, scenarios, lab, user, uid, gid, args.client,
-                           first_rep=args.first_rep, adaptive=adaptive, demo=args.demo)
+                           first_rep=args.first_rep, adaptive=adaptive, demo=args.demo, scheme=args.scheme)
     except OrchestratorError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
@@ -989,13 +1039,16 @@ def _demo_say(msg: str) -> None:
 
 
 def run_session(ids, reps, scenarios, lab, user, uid, gid, client: str = "curl", first_rep: int = 1,
-                adaptive: tuple | None = None, demo: bool = False) -> int:
+                adaptive: tuple | None = None, demo: bool = False, scheme: str = "http") -> int:
     if not Path(f"/run/netns/{lab['NS_CLIENT']}").exists():
         raise OrchestratorError("lab is not up: run sudo src/lab/setup.sh first")
+    if scheme == "https" and tls_lab.missing():
+        raise OrchestratorError(f"TLS material missing ({', '.join(tls_lab.missing())}): "
+                                f"run src/lab/tls.sh setup as {user} (no sudo) first")
     env, removed = child_env_with_removed()
     session_id = new_session_id(datetime.now(timezone.utc), demo)
     ctx = Ctx(user=user, uid=uid, gid=gid, lab=lab, session_id=session_id, env=env, env_removed=removed,
-              say=_demo_say if demo else (lambda msg: None))
+              say=_demo_say if demo else (lambda msg: None), scheme=scheme)
     dirs = session_dirs(demo)
     if demo:
         DEMO_ROOT.mkdir(parents=True, exist_ok=True)
@@ -1014,7 +1067,16 @@ def run_session(ids, reps, scenarios, lab, user, uid, gid, client: str = "curl",
     adaptive_out: list[dict] = []
     status = 0
     try:
-        spec = get_client(client)
+        spec = get_client(client, scheme)
+        if scheme == "https":
+            sh(ctx, cmd_tls_verify(user), session_log)   # stops the session on any FAIL
+            conf, conf_sha = tls_lab.render_nginx_conf(dirs["nginx"])
+            ctx.created.append(conf)
+            session_log.write(f"rendered {conf.relative_to(REPO)} sha256 {conf_sha}")
+            ctx.tls_context = {
+                "trust": tls_lab.trust_block(spec.name),
+                "server_config": {"template": str(tls_lab.NGINX_HTTPS_TEMPLATE.relative_to(REPO)),
+                                  "rendered": str(conf.relative_to(REPO)), "rendered_sha256": conf_sha}}
         ctx.say(f"session {session_id}: reading the {client} version inside hl-client")
         out = sh(ctx, in_ns_as_user(lab["NS_CLIENT"], user, spec.version_argv()), session_log,
                  timeout=spec.timeout_s).stdout
@@ -1032,6 +1094,10 @@ def run_session(ids, reps, scenarios, lab, user, uid, gid, client: str = "curl",
             "server": f"{nginx_version}, src/config/nginx.conf (HTTP/1.1, keep-alive off)",
             "child_env": describe(removed),
         }
+        if scheme == "https":
+            environment["server"] = (f"{nginx_version}, src/config/nginx_https.conf rendered per session "
+                                     "(HTTP/1.1 over TLS 1.3 on port 443, keep-alive off, no session resumption)")
+            environment["scheme"] = "https"
         if demo:
             environment["purpose"] = DEMO_PURPOSE
         ctx.say(f"{client_version}; starting nginx and the lab DNS server in hl-server")

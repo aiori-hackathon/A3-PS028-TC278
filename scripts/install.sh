@@ -10,7 +10,8 @@
 #   host      Ubuntu 24.04; network namespace support; kernel modules sch_netem, ifb, veth, plus
 #             act_mirred and cls_matchall (used by the ifb redirect). Modules are checked for
 #             availability (loaded, built in, or found by modinfo); none is loaded here, setup.sh does that.
-#   apt       iproute2 iputils-ping tcpdump nginx curl kmod python3.12-venv
+#   apt       iproute2 iputils-ping tcpdump nginx curl kmod python3.12-venv libnss3-tools openssl
+#             (libnss3-tools: certutil, for Chromium's lab trust store in HTTPS runs)
 #   python    .venv (Python 3.12), the pinned packages in requirements.txt, Playwright's Chromium
 #   versions  WARN if curl is not 8.5.0 or Chromium is not 156.0.8078.4, the versions the core
 #             dataset was measured with. Other versions work, but their results are not comparable.
@@ -32,14 +33,14 @@ VENV="$REPO/.venv"
 WANT_UBUNTU=24.04
 WANT_CURL=8.5.0
 WANT_CHROMIUM=156.0.8078.4
-APT_PACKAGES=(iproute2 iputils-ping tcpdump nginx curl kmod python3.12-venv)
+APT_PACKAGES=(iproute2 iputils-ping tcpdump nginx curl kmod python3.12-venv libnss3-tools openssl)
 MODULES=(sch_netem ifb veth act_mirred cls_matchall)
 
 mode=install
 case "${1:-}" in
     "") ;;
     --check) mode=check ;;
-    -h | --help) sed -n '2,27p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h | --help) sed -n '2,28p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "usage: $0 [--check]" >&2; exit 2 ;;
 esac
 [[ $# -le 1 ]] || { echo "usage: $0 [--check]" >&2; exit 2; }

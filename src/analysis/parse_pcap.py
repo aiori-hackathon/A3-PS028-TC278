@@ -197,6 +197,10 @@ class Attempt:
     http_status: int | None = None        # from the first server segment starting with "HTTP/"
     syn_times_ns: list[int] = field(default_factory=list)      # every client SYN, first one included
     synack_times_ns: list[int] = field(default_factory=list)   # every matching SYN-ACK (retransmissions too)
+    # Every payload-carrying segment, in capture order, as (ts_ns, seq, payload): the input for
+    # TLS record reassembly (analysis/tls_records.py). Retransmissions are kept as they appeared.
+    client_segments: list[tuple[int, int, bytes]] = field(default_factory=list, repr=False)
+    server_segments: list[tuple[int, int, bytes]] = field(default_factory=list, repr=False)
 
     @property
     def syn_retransmits(self) -> int:
@@ -299,6 +303,7 @@ def _track_tcp(p: Packet, attempts: dict[tuple, Attempt]) -> bool:
                 and p.ack == (a.server_isn + 1) % 2**32):
             a.handshake_ack_ns = p.ts_ns
         if p.payload:
+            a.client_segments.append((p.ts_ns, p.seq, p.payload))
             a.client_data_bytes += len(p.payload)
             if a.first_client_data_ns is None:
                 a.first_client_data_ns = p.ts_ns
@@ -315,6 +320,8 @@ def _track_tcp(p: Packet, attempts: dict[tuple, Attempt]) -> bool:
                 a.synack_ns, a.server_isn = p.ts_ns, p.seq
         elif p.flags & RST and a.server_rst_ns is None:
             a.server_rst_ns = p.ts_ns
+        if p.payload and not syn:
+            a.server_segments.append((p.ts_ns, p.seq, p.payload))
         if a.http_status is None and p.payload.startswith(b"HTTP/"):
             parts = p.payload.split(b" ", 2)
             if len(parts) > 1 and parts[1].isdigit():

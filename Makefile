@@ -6,6 +6,8 @@
 #   make test         scripts/test.sh (pass pytest arguments with ARGS="-k csv")
 #   make lab-up       sudo src/lab/setup.sh: build and verify the hl- namespaces
 #   make lab-down     sudo src/lab/teardown.sh: remove them and verify nothing is left
+#   make tls          src/lab/tls.sh setup (no sudo): lab CA, www.hl.test certificate, Chromium trust store
+#   make tls-verify   src/lab/tls.sh verify;  make tls-down: src/lab/tls.sh teardown
 #   make run          sudo run_matrix.py: the full matrix (ARGS="--dry-run", "--only S1:curl", "--from 5")
 #   make report       summarise.py: tables, interpretation and summary.json (DATASET=name for a manifest)
 #   make dashboard    dashboard.py: data/generated/summary/dashboard.html (DATASET=name for a manifest)
@@ -26,10 +28,10 @@ OUT     ?=
 dataset_arg := $(if $(DATASET),--dataset $(DATASET))
 
 .DEFAULT_GOAL := help
-.PHONY: help check setup test lab-up lab-down run report dashboard csv demo demo-check demo-isolation-check
+.PHONY: help check setup test lab-up lab-down tls tls-verify tls-down run report dashboard csv demo demo-check demo-isolation-check
 
 help:
-	@sed -n '4,16p' Makefile | sed 's/^# \{0,1\}//'
+	@sed -n '4,18p' Makefile | sed 's/^# \{0,1\}//'
 
 check:
 	scripts/install.sh --check
@@ -45,6 +47,15 @@ lab-up:
 
 lab-down:
 	sudo src/lab/teardown.sh
+
+tls:
+	src/lab/tls.sh setup
+
+tls-verify:
+	src/lab/tls.sh verify
+
+tls-down:
+	src/lab/tls.sh teardown
 
 run:
 	sudo $(PY) src/runner/run_matrix.py $(ARGS)

@@ -11,7 +11,7 @@ from pathlib import Path
 
 from analysis.names import ClientName, parse_client
 from analysis.scenario_config import scenario_ids
-from runner import client_chromium
+from runner import client_chromium, tls_lab
 
 REPO = Path(__file__).resolve().parents[2]
 VENV_PYTHON = REPO / ".venv" / "bin" / "python"
@@ -20,6 +20,11 @@ CHROMIUM_RUNNER = REPO / "src" / "runner" / "client_chromium.py"
 CURL_URL = "http://www.hl.test/"
 CHROMIUM_URL = "http://www.hl.test/chromium.html"  # HTML page with a data: icon (no favicon request)
 CURL_FORMAT = "%{http_code}|%{remote_ip}|%{time_namelookup}|%{time_connect}|%{time_total}|%{num_connects}"
+# HTTPS runs (--scheme https): same page over TLS. curl also reports when it considered TLS done
+# (time_appconnect) and its certificate verify result (0 = verified); both are client-reported.
+SCHEMES = ("http", "https")
+HTTPS_URLS = {"curl": "https://www.hl.test/", "chromium": "https://www.hl.test/chromium.html"}
+CURL_FORMAT_HTTPS = CURL_FORMAT + "|%{time_appconnect}|%{ssl_verify_result}"
 
 # Every scenario defined in src/config/scenarios.yaml and scenarios_generated.yaml (analysis.scenario_config).
 ALL_SCENARIOS = scenario_ids()
@@ -30,11 +35,14 @@ ALL_SCENARIOS = scenario_ids()
 CURL_MAX_TIME_S = 10   # the whole transfer, connection attempts included
 
 
-def curl_argv(url: str = CURL_URL, he_timeout_ms: int | None = None) -> list[str]:
-    """-q must stay first (it stops curl reading ~/.curlrc). A variant adds its Happy Eyeballs timeout."""
+def curl_argv(url: str = CURL_URL, he_timeout_ms: int | None = None, cacert: str | None = None) -> list[str]:
+    """-q must stay first (it stops curl reading ~/.curlrc). A variant adds its Happy Eyeballs timeout.
+    cacert (HTTPS only): trust exactly this CA file; certificate verification stays on."""
     he = [] if he_timeout_ms is None else ["--happy-eyeballs-timeout-ms", str(he_timeout_ms)]
-    return ["curl", "-q", "-sS", "--noproxy", "*", "--max-time", str(CURL_MAX_TIME_S), *he,
-            "-o", "/dev/null", "-w", CURL_FORMAT, url]
+    tls = [] if cacert is None else ["--cacert", cacert]
+    fmt = CURL_FORMAT if cacert is None else CURL_FORMAT_HTTPS
+    return ["curl", "-q", "-sS", "--noproxy", "*", "--max-time", str(CURL_MAX_TIME_S), *he, *tls,
+            "-o", "/dev/null", "-w", fmt, url]
 
 
 def parse_curl_report(stdout: str) -> dict:
@@ -42,6 +50,12 @@ def parse_curl_report(stdout: str) -> dict:
     parts = stdout.strip().split("|")
     keys = ["http_code", "remote_ip", "time_namelookup_s", "time_connect_s", "time_total_s", "num_connects"]
     report = dict(zip(keys, parts))
+    if len(parts) == len(keys) + 2:   # CURL_FORMAT_HTTPS
+        try:
+            report["time_appconnect_s"] = float(parts[6])
+        except ValueError:
+            report["time_appconnect_s"] = None
+        report["ssl_verify_result"] = int(parts[7]) if parts[7].lstrip("-").isdigit() else None
     code = report.get("http_code", "")
     report["http_code"] = int(code) if code.isdigit() and int(code) > 0 else None
     for k in ("time_namelookup_s", "time_connect_s", "time_total_s"):
@@ -64,15 +78,21 @@ class CurlClient:
     timeout_s = 30
     scenarios = ALL_SCENARIOS
 
-    def __init__(self, client: ClientName = ClientName("curl")):
+    def __init__(self, client: ClientName = ClientName("curl"), scheme: str = "http"):
         if client.implementation != "curl":
             raise ValueError(f"not a curl label: {client.label}")
+        if scheme not in SCHEMES:
+            raise ValueError(f"scheme must be one of {SCHEMES}, got {scheme!r}")
         self.client = client
         self.variant = client.variant
         self.label = client.label
+        self.scheme = scheme
+        if scheme == "https":
+            self.url = HTTPS_URLS["curl"]
 
     def argv(self, netlog: Path | None = None) -> list[str]:
-        return curl_argv(self.url, self.client.he_timeout_ms)
+        cacert = str(tls_lab.CA_PEM) if self.scheme == "https" else None
+        return curl_argv(self.url, self.client.he_timeout_ms, cacert)
 
     def netlog_path(self, logs: Path, run_id: str) -> Path | None:
         return None
@@ -99,7 +119,10 @@ class CurlClient:
                 "run_time_limit": f"curl --max-time {CURL_MAX_TIME_S} s (set by the runner; a run that reaches it "
                                   "fails with exit 28)",
                 "proxy": "disabled (--noproxy '*')", "url": self.url,
-                "launcher": shlex.join(launcher)}
+                "launcher": shlex.join(launcher),
+                **({"tls_trust": tls_lab.CURL_TRUST,
+                    "tls_settings": "curl defaults (TLS version, ciphers and groups not set by the runner)"}
+                   if self.scheme == "https" else {})}
 
 
 # --- Chromium via Playwright ------------------------------------------------------------------
@@ -110,15 +133,25 @@ class ChromiumClient:
     label = "chromium"
     url = CHROMIUM_URL
     timeout_s = 60
+    scheme = "http"
     # Widened from C0/S1 to all seven scenarios by deliberate decision (2026-10-26), after the clean
     # C0/S1 pilot. Caveat kept: Chromium resolves with its own DNS client (NetLog), so it may not
     # follow the netns gai.conf like curl; S4/S5 get their own pilot before any full runs.
     scenarios = ALL_SCENARIOS
 
+    def __init__(self, scheme: str = "http"):
+        if scheme not in SCHEMES:
+            raise ValueError(f"scheme must be one of {SCHEMES}, got {scheme!r}")
+        self.scheme = scheme
+        if scheme == "https":
+            self.url = HTTPS_URLS["chromium"]
+
     def argv(self, netlog: Path | None = None) -> list[str]:
         argv = [str(VENV_PYTHON), str(CHROMIUM_RUNNER), "--url", self.url]
         if netlog is not None:
             argv += ["--netlog", str(netlog)]
+        if self.scheme == "https":
+            argv += ["--trust-home", str(tls_lab.CHROMIUM_HOME)]
         return argv
 
     def netlog_path(self, logs: Path, run_id: str) -> Path | None:
@@ -168,15 +201,21 @@ class ChromiumClient:
             "navigation": f"page.goto wait_until=load timeout={client_chromium.NAV_TIMEOUT_MS} ms",
             "playwright_version": info.get("playwright_version"),
             "launcher": shlex.join(launcher),
+            **({"tls_trust": tls_lab.CHROMIUM_TRUST,
+                "tls_settings": "Chromium defaults (TLS version, ciphers and groups not overridden)"}
+               if self.scheme == "https" else {}),
         }
 
 
 CLIENTS = {"curl": CurlClient(), "chromium": ChromiumClient()}   # the two implementations
 
 
-def get_client(label: str):
-    """The client for a label: 'curl', 'curl@he<N>' or 'chromium' (analysis.names.parse_client)."""
+def get_client(label: str, scheme: str = "http"):
+    """The client for a label: 'curl', 'curl@he<N>' or 'chromium' (analysis.names.parse_client).
+    scheme "https" gives the same client fetching the same page over TLS, trusting the lab CA."""
     c = parse_client(label)
+    if scheme == "https":
+        return ChromiumClient("https") if c.implementation == "chromium" else CurlClient(c, "https")
     if c.variant is None:
         return CLIENTS[c.implementation]
     return CurlClient(c)

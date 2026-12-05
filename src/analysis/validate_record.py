@@ -1,4 +1,4 @@
-"""Validate HappyLab run records against schema versions 0.1-0.4.
+"""Validate HappyLab run records against schema versions 0.1-0.6.
 
 The schema is documented in docs/run_record_schema.md. Standard library only.
 
@@ -21,15 +21,27 @@ if __package__ in (None, ""):  # run as a script: make src/ importable
 from analysis.names import (FILE_TOKEN_PATTERN, GENERATED_ID_PATTERN, InvalidName, file_token,  # noqa: E402
                             is_generated_id, label_of, parse_client)
 
+# Written for plain-HTTP runs. It stays 0.5, so a plain-HTTP record is exactly what it was before HTTPS.
 SCHEMA_VERSION = "0.5"
+# Written for HTTPS runs (orchestrate.py --scheme https).
+HTTPS_SCHEMA_VERSION = "0.6"
 # 0.1 records (Milestone 1 harness runs) stay valid; 0.2 adds the required cross_checks block;
 # 0.3 adds two optional blocks: profile (measurement cost) and adaptive (stopping-rule state);
 # 0.4 adds the optional client.variant (curl@he<N>) and allows generated extension scenario IDs;
 # 0.5 adds scenario.verify_observed (what the pre-run verify measured, point or band mode) and the
-# optional win-fraction fields of the adaptive block (win_ci_width, after_this_run.win).
-SUPPORTED_VERSIONS = {"0.1", "0.2", "0.3", "0.4", "0.5"}
-SINCE_0_3 = {"0.3", "0.4", "0.5"}
-SINCE_0_4 = {"0.4", "0.5"}
+# optional win-fraction fields of the adaptive block (win_ci_width, after_this_run.win);
+# 0.6 adds HTTPS runs: the top-level tls block and metrics.time_to_secure_connection_ms, both
+# required together and only for a run whose URL is https://. Every 0.5 rule applies to 0.6.
+SUPPORTED_VERSIONS = {"0.1", "0.2", "0.3", "0.4", "0.5", "0.6"}
+SINCE_0_3 = {"0.3", "0.4", "0.5", "0.6"}
+SINCE_0_4 = {"0.4", "0.5", "0.6"}
+SINCE_0_5 = {"0.5", "0.6"}
+TLS_METRIC = "time_to_secure_connection_ms"
+TLS_WRAPPED = {"version": str, "cipher_suite": str, "key_exchange_group": str, "hello_retry_request": bool,
+               "client_hello_bytes": int, "client_hello_segments": int, "connections_with_client_hello": int,
+               "winning_connection": dict}
+TLS_KEYS = set(TLS_WRAPPED) | {"scheme", "port", "evidence", "hidden_by_encryption", "trust", "server_config"}
+TLS_TRUST_KEYS = {"ca_sha256", "server_cert_sha256", "client_trust"}
 VERIFY_MODES = {"point", "band"}
 OPTIONAL_KEYS_0_3 = {"profile", "adaptive"}
 ADAPTIVE_DECISIONS = {"continue", "stop"}
@@ -212,12 +224,12 @@ def _check_adaptive(errors: list[str], ad: Any, version: str | None = None) -> N
         return
     win_w = ad.get("win_ci_width")
     if "win_ci_width" in ad:
-        if version != "0.5":
+        if version not in SINCE_0_5:
             errors.append("adaptive.win_ci_width: only in schema 0.5 records")
         elif not (_is_number(win_w) and 0 < win_w < 1):
             errors.append("adaptive.win_ci_width: must be between 0 and 1")
     if "failed_runs" in ad:
-        if version != "0.5":
+        if version not in SINCE_0_5:
             errors.append("adaptive.failed_runs: only in schema 0.5 records")
         elif ad["failed_runs"] not in ("excluded", "ranked_highest"):
             errors.append("adaptive.failed_runs: must be 'excluded' or 'ranked_highest'")
@@ -244,7 +256,7 @@ def _check_adaptive(errors: list[str], ad: Any, version: str | None = None) -> N
     if st.get("failed_runs", "excluded") != ad.get("failed_runs", "excluded"):
         errors.append(f"{p}.failed_runs: must match adaptive.failed_runs")
     if "win" in st:
-        if version != "0.5":
+        if version not in SINCE_0_5:
             errors.append(f"{p}.win: only in schema 0.5 records")
         else:
             _check_win(errors, f"{p}.win", st["win"])
@@ -316,6 +328,37 @@ def _check_variant(errors: list[str], cl: dict) -> None:
             errors.append(f"client.config.happy_eyeballs_timeout_ms: must be {CURL_HE_DEFAULT!r} without a variant")
 
 
+def _check_tls(errors: list[str], tls: Any) -> None:
+    """The 0.6 tls block of an HTTPS run: packet-level TLS facts plus the lab trust configuration."""
+    if not _require_keys(errors, "tls", tls, TLS_KEYS):
+        return
+    extra = tls.keys() - TLS_KEYS
+    if extra:
+        errors.append(f"tls: unexpected keys {sorted(extra)}")
+    if tls.get("scheme") != "https":
+        errors.append("tls.scheme: must be 'https'")
+    if not (_is_int(tls.get("port")) and 0 < tls["port"] < 65536):
+        errors.append("tls.port: must be a TCP port number")
+    for k, typ in TLS_WRAPPED.items():
+        if k in tls and _check_wrapped(errors, f"tls.{k}", tls[k]):
+            v = tls[k]["value"]
+            ok = isinstance(v, typ) and (typ is bool or not isinstance(v, bool))
+            if not ok or (typ is int and v < 0):
+                errors.append(f"tls.{k}.value: must be {'a non-negative integer' if typ is int else typ.__name__}")
+    for k in ("evidence", "hidden_by_encryption"):
+        if not (isinstance(tls.get(k), str) and tls[k]):
+            errors.append(f"tls.{k}: must be a non-empty string")
+    trust = tls.get("trust")
+    if _require_keys(errors, "tls.trust", trust, TLS_TRUST_KEYS):
+        for k in ("ca_sha256", "server_cert_sha256"):
+            if not (isinstance(trust.get(k), str) and re.fullmatch(r"[0-9a-f]{64}", trust[k])):
+                errors.append(f"tls.trust.{k}: must be 64 lowercase hex characters")
+        if not (isinstance(trust.get("client_trust"), str) and trust["client_trust"]):
+            errors.append("tls.trust.client_trust: must be a non-empty string")
+    if not isinstance(tls.get("server_config"), dict):
+        errors.append("tls.server_config: must be an object")
+
+
 def validate(record: Any) -> list[str]:
     """Return a list of human-readable problems; an empty list means the record is valid."""
     errors: list[str] = []
@@ -329,7 +372,8 @@ def validate(record: Any) -> list[str]:
     missing = top_keys - record.keys()
     if missing:
         errors.append(f"record: missing {sorted(missing)}")
-    allowed = top_keys | (OPTIONAL_KEYS_0_3 if version in SINCE_0_3 else set())
+    allowed = top_keys | (OPTIONAL_KEYS_0_3 if version in SINCE_0_3 else set()) | (
+        {"tls"} if version == HTTPS_SCHEMA_VERSION else set())
     extra = record.keys() - allowed
     if extra:
         errors.append(f"record: unexpected keys {sorted(extra)}")
@@ -349,7 +393,7 @@ def validate(record: Any) -> list[str]:
             errors.append(f"scenario.id: {sc.get('id')!r} not in {sorted(SCENARIO_IDS)}"
                           + (" or a generated extension ID" if version in SINCE_0_4 else ""))
         if "verify_observed" in sc:
-            if version != "0.5":
+            if version not in SINCE_0_5:
                 errors.append("scenario.verify_observed: only in schema 0.5 records")
             else:
                 _check_verify_observed(errors, sc["verify_observed"])
@@ -484,25 +528,44 @@ def validate(record: Any) -> list[str]:
             if not (_is_int(v) and v >= 0):
                 errors.append(f"{p}.value: must be a non-negative integer")
 
+    # tls (0.6): an HTTPS run has the tls block and the secure-connection metric; a plain-HTTP run has neither
+    has_tls = "tls" in record
+    url = (cl.get("config") or {}).get("url") if isinstance(cl, dict) and isinstance(cl.get("config"), dict) else None
+    if has_tls:
+        _check_tls(errors, record["tls"])
+        if isinstance(url, str) and not url.startswith("https://"):
+            errors.append("tls: present but client.config.url is not https://")
+    elif version == HTTPS_SCHEMA_VERSION and isinstance(url, str) and url.startswith("https://"):
+        errors.append("tls: required for an https:// run")
+    elif isinstance(url, str) and url.startswith("https://"):
+        errors.append(f"schema_version: an https:// run needs schema {HTTPS_SCHEMA_VERSION}")
+
     # metrics
     me = record.get("metrics")
-    if _require_keys(errors, "metrics", me, METRIC_KEYS):
-        extra = me.keys() - METRIC_KEYS
+    metric_keys = METRIC_KEYS | ({TLS_METRIC} if has_tls else set())
+    if _require_keys(errors, "metrics", me, metric_keys):
+        extra = me.keys() - metric_keys
         if extra:
-            errors.append(f"metrics: unexpected keys {sorted(extra)}")
-        for k in sorted(METRIC_KEYS & me.keys()):
+            errors.append(f"metrics: unexpected keys {sorted(extra)}"
+                          + (f" ({TLS_METRIC} only with a tls block)" if TLS_METRIC in extra else ""))
+        for k in sorted(metric_keys & me.keys()):
             p = f"metrics.{k}"
             if _check_wrapped(errors, p, me[k]):
                 v = me[k]["value"]
                 if not _is_number(v):
                     errors.append(f"{p}.value: must be a number")
-                elif k in NON_NEGATIVE_METRICS and v < 0:
+                elif (k in NON_NEGATIVE_METRICS or k == TLS_METRIC) and v < 0:
                     errors.append(f"{p}.value: must be >= 0")
         pen = me.get("scenario_penalty_ms")
         if isinstance(pen, dict) and pen.get("status") != "not_applicable":
             errors.append("metrics.scenario_penalty_ms: must be 'not_applicable' in a per-run record")
 
     return errors
+
+
+def record_scheme(record: dict) -> str:
+    """'https' for a run with a tls block (schema 0.6), else 'http' (every record before 0.6)."""
+    return "https" if isinstance(record, dict) and "tls" in record else "http"
 
 
 def validate_file(path: str | Path) -> list[str]:

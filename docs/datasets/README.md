@@ -22,6 +22,7 @@ reps: 20                               # required, repetitions per session (at l
 # or, for sessions run with --reps-adaptive MIN MAX --ci-width-ms W:
 # reps: {min: 10, max: 20, ci_width_ms: 0.5}
 # absent_cells: [chromium:X1]          # optional: client x scenario cells deliberately not run
+# scheme: https                         # optional: http (default) or https; every run must be that scheme
 ---
 # Example extra scenario
 
@@ -42,7 +43,10 @@ reps: 20                               # required, repetitions per session (at l
 The manifest is checked against its own declared shape, and its runs against the manifest:
 
 - The header must exist and have `clients`, `scenarios` and `reps`, with no other keys apart from
-  `title` and `description`.
+  `title`, `description`, `absent_cells` and `scheme`.
+- `scheme` (optional, default `http`): `https` for a dataset of HTTPS runs (`--scheme https`,
+  schema 0.6). Every record must be of that scheme: an HTTPS record never enters an HTTP dataset,
+  and the other way round. Curl variants are measured over plain HTTP only.
 - Every client must be one the analysis knows: `curl`, `chromium`, or a curl variant `curl@he<N>`
   (`analysis.names.parse_client`). A variant is listed as its own client column in the table, but
   summaries and the dashboard group it under curl; its scenario penalty uses its own C0.
@@ -83,3 +87,28 @@ Any failure stops the run with an error. Nothing is skipped or filled in.
   session in the manifest.
 - **Interpretation statements:** those in `summarise.interpretations()` are written for the core
   scenarios. Each one appears only when the scenarios it rests on are in the dataset for both clients.
+
+## Records outside the certified datasets
+
+On 2026-12-05, after the HTTPS campaign, `data/generated/runs/` holds 1,803 run records:
+- 1,328 belong to the five certified datasets that the deck, README and web page count (core 280,
+  variant-control 40, jitter-loss 558, latency-sweep 180, he-sweep 270). That is the total reported
+  in those places.
+- 360 belong to the two datasets added on 2026-12-05: https-core (280) and veth-control-43 (80).
+  Decided 2026-12-05: the reported total will count all certified datasets. The README, deck and
+  web numbers are updated once, in Step 7 (after wifi-sim); until then they stay 1,328.
+- The other 115 are kept on disk, are in no manifest, and are never summarised or counted:
+
+| Records | Sessions | What they are | Documented in |
+|---|---|---|---|
+| 17 | curl `20261026T064544Z` (2), `20261026T074423Z` (15) | pilots, 1–3 reps, `-dirty` code | `docs/dataset.md` |
+| 26 | Chromium `20261026T123827Z` (5), `20261026T125239Z` (6), `20261026T181302Z` (6), `20261026T182411Z` (9) | pilots, 1–3 reps, `-dirty` code; `123827Z` had a known-bad launch config | `docs/dataset.md` |
+| 20 | curl C0 `20261026T190919Z` | standalone batch, repeatability check only, never pooled | `docs/dataset.md` |
+| 10 | curl `20261031T165945Z`, `170041Z`, `170758Z`, `171612Z`, `182612Z` (C0 plus S1 or S2, 1 rep each) | single-run curl sessions at `ea3a016`, the day of the web packet-trace work; their purpose is not recorded (interpretation: pipeline checks) | here only |
+| 7 | Chromium Gv6d200 `20261121T204637Z` | excluded: stopped after r07 | `docs/datasets/jitter-loss.md` |
+| 9 | curl@he400 C0 `20261122T083500Z` | excluded: host suspended mid-session | `docs/datasets/he-sweep.md` |
+| 2 | none (`harness-test`, schema 0.1) | Milestone 1 harness records, no pcap | here only |
+| 24 | 2026-12-05: curl HTTPS `20261205T073652Z` (9), Chromium HTTPS `20261205T073856Z` (9), Chromium HTTP `20261205T074109Z` (6); C0, S1, S6 (HTTP: C0, S6), 3 reps | pilots for https-core at `894a681`, checked with `src/analysis/https_pilot.py` | here only |
+
+The 11 `make demo` records live in `data/demo/runs/`, outside `data/generated/`, and are not part of
+these counts either.

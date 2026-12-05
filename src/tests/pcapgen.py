@@ -84,3 +84,60 @@ def handshake(t0: int, c: str, s: str, sport: int, rtt_ms: int = 20, data: bool 
                                         payload=b"HTTP/1.1 200 OK\r\n\r\nHappyLab\n")),
         ]
     return frames
+
+
+def tls_exchange(t0: int, c: str, s: str, sport: int, chunks: list[tuple[str, bytes]], rtt_ms: int = 20,
+                 mss: int = 1448, isn: int = 1000, server_isn: int = 5000, gap_ns: int = 50_000
+                 ) -> list[tuple[int, bytes]]:
+    """A TCP handshake on port 443, then `chunks` [("c"|"s", bytes)] as data segments, split at mss.
+
+    Timing as a capture at the client sees it: SYN at t0, SYN-ACK at t0 + rtt, the client's ACK 30 us
+    later. Segments within a flight are gap_ns apart. A server flight arrives one RTT after the client
+    flight it answers began; the client answers a server flight gap_ns after its last segment arrived."""
+    t_sa = t0 + rtt_ms * MS
+    frames = [(t0, ip_tcp(c, s, sport, 443, SYN, seq=isn)),
+              (t_sa, ip_tcp(s, c, 443, sport, SYN | ACK, seq=server_isn, ack=isn + 1)),
+              (t_sa + 30_000, ip_tcp(c, s, sport, 443, ACK, seq=isn + 1, ack=server_isn + 1))]
+    cseq, sseq = isn + 1, server_isn + 1
+    t, prev_dir, flight_start = t_sa + 60_000, "c", t_sa + 60_000
+    for d, data in chunks:
+        if d != prev_dir:
+            t = flight_start + rtt_ms * MS if d == "s" else t
+            flight_start, prev_dir = t, d
+        for i in range(0, len(data), mss):
+            seg = data[i:i + mss]
+            if d == "c":
+                frames.append((t, ip_tcp(c, s, sport, 443, ACK | 0x08, seq=cseq, ack=sseq, payload=seg)))
+                cseq += len(seg)
+            else:
+                frames.append((t, ip_tcp(s, c, 443, sport, ACK | 0x08, seq=sseq, ack=cseq, payload=seg)))
+                sseq += len(seg)
+            t += gap_ns
+    return frames
+
+
+def tls_record(ctype: int, body: bytes, version: int = 0x0303) -> bytes:
+    return bytes([ctype]) + version.to_bytes(2, "big") + len(body).to_bytes(2, "big") + body
+
+
+def client_hello(size: int = 512, groups: tuple[int, ...] = (0x001d,)) -> bytes:
+    """A ClientHello handshake message padded to about `size` bytes (TLS 1.3 offered)."""
+    ks = b"".join(g.to_bytes(2, "big") + (32).to_bytes(2, "big") + bytes(32) for g in groups)
+    ext = ((43).to_bytes(2, "big") + (3).to_bytes(2, "big") + b"\x02\x03\x04"
+           + (51).to_bytes(2, "big") + (len(ks) + 2).to_bytes(2, "big") + len(ks).to_bytes(2, "big") + ks)
+    body = b"\x03\x03" + bytes(32) + b"\x00" + b"\x00\x02\x13\x01" + b"\x01\x00"
+    pad = max(0, size - 4 - len(body) - 2 - len(ext) - 4)
+    ext += (21).to_bytes(2, "big") + pad.to_bytes(2, "big") + bytes(pad)
+    body += len(ext).to_bytes(2, "big") + ext
+    return b"\x01" + len(body).to_bytes(3, "big") + body
+
+
+def server_hello(version: int = 0x0304, hrr: bool = False, group: int = 0x001d, cipher: int = 0x1302) -> bytes:
+    from analysis.tls_records import HRR_RANDOM
+    ext = (43).to_bytes(2, "big") + (2).to_bytes(2, "big") + version.to_bytes(2, "big")
+    ext += (51).to_bytes(2, "big") + (2 if hrr else 36).to_bytes(2, "big") + group.to_bytes(2, "big")
+    if not hrr:
+        ext += (32).to_bytes(2, "big") + bytes(32)
+    body = (b"\x03\x03" + (HRR_RANDOM if hrr else bytes(range(32))) + b"\x00" + cipher.to_bytes(2, "big")
+            + b"\x00" + len(ext).to_bytes(2, "big") + ext)
+    return b"\x02" + len(body).to_bytes(3, "big") + body

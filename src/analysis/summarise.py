@@ -68,6 +68,7 @@ from analysis.names import (CLIENT_LABEL_PATTERN, InvalidName, group_by_implemen
 from analysis.parse_pcap import parse  # noqa: E402
 from analysis.scenario_config import scenario_ids  # noqa: E402
 from analysis.summarise_session import parse_walls  # noqa: E402
+from analysis.validate_record import record_scheme  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 DATASET_DOC = REPO / "docs" / "dataset.md"          # the frozen core dataset
@@ -99,6 +100,7 @@ class Shape:
     reps: int
     adaptive: tuple | None = None
     absent: frozenset = frozenset()   # (client, scenario) cells the manifest declares were not run
+    scheme: str = "http"              # every run in the dataset is over this scheme (header key scheme)
 
     @property
     def cells(self) -> list[tuple[str, str]]:
@@ -125,7 +127,8 @@ def _row_re() -> re.Pattern:
 
 _ROW_LIKE_RE = re.compile(r"^\|\s*\d+\s*\|")   # any numbered table row, to catch rows that do not parse
 _HEADER_KEYS = {"clients", "scenarios", "reps"}
-_OPTIONAL_KEYS = {"title", "description", "absent_cells"}
+_OPTIONAL_KEYS = {"title", "description", "absent_cells", "scheme"}
+SCHEMES = ("http", "https")
 
 
 def _front_matter(doc: Path, text: str) -> tuple[dict | None, str]:
@@ -168,12 +171,17 @@ def _shape_from_header(doc: Path, h: dict) -> Shape:
         raise DatasetError(f"{doc}: scenario(s) {bad_s} are not defined in src/config/scenarios.yaml "
                            f"(defined: {list(valid)})")
     absent = _absent_cells(doc, h.get("absent_cells", []), clients, scenarios)
+    scheme = h.get("scheme", "http")
+    if scheme not in SCHEMES:
+        raise DatasetError(f"{doc}: header scheme must be one of {', '.join(SCHEMES)}; got {scheme!r}")
+    if scheme == "https" and any(parse_client(c).variant for c in clients):
+        raise DatasetError(f"{doc}: curl variants are measured over plain HTTP only")
     if isinstance(reps, dict):
-        return Shape(tuple(clients), tuple(scenarios), *_adaptive_reps(doc, reps), absent=absent)
+        return Shape(tuple(clients), tuple(scenarios), *_adaptive_reps(doc, reps), absent=absent, scheme=scheme)
     if isinstance(reps, bool) or not isinstance(reps, int) or reps < 1:
         raise DatasetError(f"{doc}: header reps must be a whole number of at least 1, or "
                            f"{{min, max, ci_width_ms}} for adaptive repetitions; got {reps!r}")
-    return Shape(tuple(clients), tuple(scenarios), reps, absent=absent)
+    return Shape(tuple(clients), tuple(scenarios), reps, absent=absent, scheme=scheme)
 
 
 def _absent_cells(doc: Path, items, clients: list[str], scenarios: list[str]) -> frozenset:
@@ -347,7 +355,7 @@ def netlog_v4_source(jobs: list[dict] | None) -> str | None:
 
 
 def dns_by_type(pcap: Path, window: tuple[int, int],
-                target: str = TARGET_NAME) -> tuple[dict, float | None, float | None]:
+                target: str = TARGET_NAME, port: int = 80) -> tuple[dict, float | None, float | None]:
     """Packet-level: first answer time per query type for the target name, from the first target query.
 
     Returns (answers by type, first SYN from the same origin, first SYN minus the first A answer).
@@ -363,7 +371,7 @@ def dns_by_type(pcap: Path, window: tuple[int, int],
     for d in sorted(ex, key=lambda d: d.response_ns or 1 << 62):
         if d.response_ns is not None and d.qtype not in answers:
             answers[d.qtype] = round((d.response_ns - t0) / 1e6, 3)
-    syns = [a.first_syn_ns for a in tl.attempts if a.dport == 80]
+    syns = [a.first_syn_ns for a in tl.attempts if a.dport == port]
     a_ns = [d.response_ns for d in ex if d.qtype == "A" and d.response_ns is not None]
     after_a = round((min(syns) - min(a_ns)) / 1e6, 3) if syns and a_ns else None
     return answers, (round((min(syns) - t0) / 1e6, 3) if syns else None), after_a
@@ -474,7 +482,7 @@ def _check_adaptive_session(recs: list[dict], adaptive: tuple) -> list[str]:
 def load_runs(sessions: list[tuple[str, str, str]], runs_dir: Path = RUNS_DIR,
               expected: int = EXPECTED_REPS, repo: Path | None = REPO, dns_scenarios=("S6",),
               provenance: dict | None = None, adaptive: tuple | None = None,
-              lab_dir: Path = LAB_DIR) -> list[Run]:
+              lab_dir: Path = LAB_DIR, scheme: str = "http") -> list[Run]:
     """With repo set, the pcaps of runs in dns_scenarios are re-parsed (after a hash check) for
     per-type DNS answer times; repo=None skips that (unit tests on synthetic records).
     If a provenance dict is given, the distinct client versions, client configs and code versions
@@ -499,6 +507,8 @@ def load_runs(sessions: list[tuple[str, str, str]], runs_dir: Path = RUNS_DIR,
         for r in recs:
             if (label_of(r["client"]), r["scenario"]["id"]) != (client, scenario):
                 problems.append(f"{r['run_id']} is not {client}/{scenario}")
+            if record_scheme(r) != scheme:
+                problems.append(f"{r['run_id']} is {record_scheme(r)}, the dataset is {scheme}")
             if r["cross_checks"]["status"] != "agree":
                 problems.append(f"{r['run_id']} cross_checks {r['cross_checks']['status']}")
             if not (r["evidence"].get("pre_verify_ok") and r["evidence"].get("post_restore_verify_ok")):
@@ -527,7 +537,8 @@ def load_runs(sessions: list[tuple[str, str, str]], runs_dir: Path = RUNS_DIR,
                     raise DatasetError(f"{r['run_id']}: pcap hash does not match the record")
                 ts = r["timestamps"]
                 run.dns_answers_ms, run.first_syn_after_query_ms, run.first_syn_after_a_answer_ms = dns_by_type(
-                    pcap, (ts["client_start_epoch_ns"], ts["capture_end_epoch_ns"]))
+                    pcap, (ts["client_start_epoch_ns"], ts["capture_end_epoch_ns"]),
+                    port=443 if scheme == "https" else 80)
             runs.append(run)
     return runs
 
@@ -919,7 +930,8 @@ def build(doc: Path = DATASET_DOC, runs_dir: Path = RUNS_DIR, manifest: Manifest
     m = manifest or load_manifest(doc)
     doc, sessions, shape = m.path, m.sessions, m.shape
     prov: dict = {}
-    runs = load_runs(sessions, runs_dir, expected=shape.reps, repo=repo, provenance=prov, adaptive=shape.adaptive)
+    runs = load_runs(sessions, runs_dir, expected=shape.reps, repo=repo, provenance=prov, adaptive=shape.adaptive,
+                     scheme=shape.scheme)
     summary = summarise(runs, shape)
     summary["dataset"] = {"source": str(doc.relative_to(REPO)) if doc.is_relative_to(REPO) else str(doc),
                           "sessions": [{"client": c, "scenario": s, "session": sid} for c, s, sid in sessions],

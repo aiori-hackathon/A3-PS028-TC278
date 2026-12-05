@@ -98,7 +98,8 @@ def load_side(m: Manifest, client: str, scenario: str, name: str, runs_dir: Path
     sid = _session(m, client, scenario)
     if sid is None:
         return None
-    runs = load_runs([(client, scenario, sid)], runs_dir, expected=m.shape.reps, repo=repo, adaptive=m.shape.adaptive)
+    runs = load_runs([(client, scenario, sid)], runs_dir, expected=m.shape.reps, repo=repo, adaptive=m.shape.adaptive,
+                     scheme=m.shape.scheme)
     recs = _records_by_session({sid}, runs_dir).get(sid, [])
     return side(name, [r.setup_ms for r in runs], [r["environment"].get("kernel", "?") for r in recs],
                 [r["client"].get("version", "?") for r in recs], sid)
