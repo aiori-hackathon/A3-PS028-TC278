@@ -80,3 +80,43 @@ TCP setup time excludes DNS, so S6's delay shows only in dns_time_ms; always rep
   `data/generated/` are gitignored and are never committed.
 - `gh pr edit` fails on this repo (classic Projects deprecation error). Edit PR bodies with
   `gh api -X PATCH repos/aiori-hackathon/A3-PS028-TC278/pulls/<n> -F body=@file`.
+
+## Finals work rules (from 5 Dec 2026; every session follows these)
+
+### Datasets
+- The frozen core dataset (`docs/dataset.md`, 14 sessions, 280 runs) and every existing manifest
+  under `docs/datasets/` stay untouched. Summaries of existing datasets stay byte-identical.
+- New work goes in as a new dataset with its own manifest, `docs/datasets/<name>.md`
+  (format in `docs/datasets/README.md`).
+- Required PS-028 scenarios (C0, S1–S6) keep at least 20 reps per client. Extension sweeps may use
+  fewer only if their manifest says so.
+- No raw pcaps of personal or real-network traffic are committed.
+
+### Evidence and claims
+- Packet-level claims only. Use exactly four evidence tags, with the same wording everywhere
+  (as in `dashboard.TAG_LABEL`; the minus is U+2212):
+  `Packet-level (pcap)`, `Client log`, `Derived (pcap − lab RTT)`, `Interpretation`.
+- Real-network or real-Wi-Fi data gets its own label and is never certified like lab data.
+- Never state what a client implements, decides or intends. Where prior work makes such a claim,
+  attribute it to its authors.
+- Do not redefine existing metrics: TCP setup time, inter-family attempt delay, scenario penalty,
+  oracle, cost of racing. New metrics get new names.
+
+### Wording traps
+- The jitter model was committed together with its results. It was not "predicted before the data".
+- The he sweep "tracks" timeout plus handshake (0.69–1.99 ms late). Never say it "equals" it.
+- "Within 0.9 ms of zero" holds for the latency-sweep campaign only.
+- Our crossovers reproduce the Connection Attempt Delays that Sattler et al. published.
+- The kernel's connect give-up (~131 s with `tcp_syn_retries=6`, `tcp_syn_linear_timeouts=4`) is
+  documented, not measured.
+
+### Git and lab process
+- Commit before any lab run, so no record is `-dirty`. Push the branch and merge with merge commits,
+  not squash.
+- Claude never runs sudo. Give Sam the commands to run.
+- The lab is exclusive: one measurement session at a time. Never edit a checkout while a campaign
+  runs from it.
+- Before finishing any step, all of these must pass: `scripts/test.sh`,
+  `.venv/bin/python src/analysis/figures.py --check`,
+  `.venv/bin/python src/analysis/export_web.py --check` and `scripts/test.sh src/tests/test_deck.py`
+  (run the Python ones with `env -u PYTHONPATH -u LD_LIBRARY_PATH`).
