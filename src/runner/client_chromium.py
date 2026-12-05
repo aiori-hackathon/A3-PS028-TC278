@@ -14,6 +14,10 @@ Settings (decided in the project plan, recorded in every run record):
   - QUIC off, Secure DNS (DoH) off, HTTPS-Upgrades off
   - no Happy Eyeballs or resolver overrides: Chromium's own defaults are what we measure
   - NetLog written per run as raw evidence; only its recorded command line is read here
+  - HTTPS runs (--trust-home DIR): the browser process gets HOME=DIR, whose .pki/nssdb (made by
+    src/lab/tls.sh) trusts the lab CA. Chromium on Linux reads user-trusted roots from that NSS
+    database, so certificates are verified normally. No certificate-error override is ever used:
+    no --ignore-certificate-errors switch and no ignore_https_errors context option.
 
 Chromium honours only one --disable-features switch. Playwright passes its own list, so a second
 switch from us silently replaced it in the first pilot (its startup-traffic blockers stopped
@@ -26,6 +30,7 @@ from __future__ import annotations
 import argparse
 import ipaddress
 import json
+import os
 import sys
 from importlib import metadata
 
@@ -205,7 +210,15 @@ def _playwright_version() -> str:
         return "unknown"
 
 
-def run(url: str | None, netlog: str | None) -> dict:
+def browser_env(trust_home: str | None) -> dict | None:
+    """Environment for the browser process: None (inherit, as always) for HTTP; for HTTPS the same
+    with HOME pointing at the lab trust home, so Chromium's NSS store is the lab one, not the user's."""
+    if trust_home is None:
+        return None
+    return {**os.environ, "HOME": trust_home}
+
+
+def run(url: str | None, netlog: str | None, trust_home: str | None = None) -> dict:
     from playwright.sync_api import Error, sync_playwright
 
     report: dict = {k: None for k in REPORT_KEYS}
@@ -217,8 +230,10 @@ def run(url: str | None, netlog: str | None) -> dict:
                            "its default --disable-features list must be re-checked first")
         return report
     with sync_playwright() as p:
+        env = browser_env(trust_home)
         browser = p.chromium.launch(channel=CHANNEL, headless=True, chromium_sandbox=SANDBOX, args=args,
-                                    ignore_default_args=[PLAYWRIGHT_DISABLE_SWITCH])
+                                    ignore_default_args=[PLAYWRIGHT_DISABLE_SWITCH],
+                                    **({"env": env} if env is not None else {}))
         try:
             report["browser_version"] = browser.version
             if url is None:
@@ -267,10 +282,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--url")
     ap.add_argument("--netlog", help="write a Chromium NetLog to this path")
     ap.add_argument("--version", action="store_true", help="launch, report the browser version, close")
+    ap.add_argument("--trust-home", help="HTTPS: HOME for the browser process (its .pki/nssdb trusts the lab CA)")
     a = ap.parse_args(argv)
     if not a.version and not a.url:
         ap.error("--url is required (or use --version)")
-    report = run(None if a.version else a.url, a.netlog)
+    if a.trust_home and not os.path.isfile(os.path.join(a.trust_home, ".pki", "nssdb", "cert9.db")):
+        ap.error(f"--trust-home {a.trust_home}: no .pki/nssdb/cert9.db (run src/lab/tls.sh setup)")
+    report = run(None if a.version else a.url, a.netlog, a.trust_home)
     print(json.dumps(report), flush=True)
     return 0 if report["ok"] else 1
 

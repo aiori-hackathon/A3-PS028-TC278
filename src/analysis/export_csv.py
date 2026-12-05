@@ -214,7 +214,8 @@ def records_from_paths(paths: list[Path]) -> list[dict]:
 def records_from_dataset(name: str = CORE_DATASET, runs_dir: Path = RUNS_DIR) -> list[dict]:
     """The raw records of exactly the runs summarise accepts for this dataset."""
     m = load_dataset(name)
-    accepted = load_runs(m.sessions, runs_dir, expected=m.shape.reps, repo=None, adaptive=m.shape.adaptive)
+    accepted = load_runs(m.sessions, runs_dir, expected=m.shape.reps, repo=None, adaptive=m.shape.adaptive,
+                         scheme=m.shape.scheme)
     wanted = {r.run_id for r in accepted}
     by_id = {}
     for p in sorted(runs_dir.glob("*.json")):

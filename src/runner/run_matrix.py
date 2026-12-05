@@ -9,6 +9,7 @@ and neighbour state is shared, so orchestrator sessions must never overlap.
     sudo .venv/bin/python src/runner/run_matrix.py --only S3:chromium   # one batch
     sudo .venv/bin/python src/runner/run_matrix.py --reps-adaptive 10 20 --ci-width-ms 0.5   # adaptive
     sudo .venv/bin/python src/runner/run_matrix.py --only Gv6d125:curl --reps 5               # fixed 5 reps
+    sudo .venv/bin/python src/runner/run_matrix.py --scheme https       # the 14 batches over HTTPS
 
 With --reps-adaptive each batch stops by the orchestrator's rule (see orchestrate.py); the batch
 check then expects exactly the number of runs the session's <session>_adaptive.json reports.
@@ -60,9 +61,9 @@ EXIT_MEANING = {0: "completed", 1: "stopped (failed verify, incomplete capture o
 
 
 def orchestrator_cmd(scenario: str, client: str, reps: int = REPS,
-                     adaptive: tuple | None = None) -> list[str]:
+                     adaptive: tuple | None = None, scheme: str = "http") -> list[str]:
     cmd = [str(REPO / ".venv" / "bin" / "python"), str(REPO / "src" / "runner" / "orchestrate.py"),
-           "--client", client, "--scenario", scenario]
+           "--client", client, "--scenario", scenario] + (["--scheme", scheme] if scheme != "http" else [])
     if adaptive:
         lo, hi, w, *rest = adaptive
         return (cmd + ["--reps-adaptive", str(lo), str(hi), "--ci-width-ms", f"{w:g}"]
@@ -134,8 +135,8 @@ class Log:
 
 def run_batch(n: int, scenario: str, client: str, out_dir: Path, log: Log,
               adaptive: tuple | None = None, total: int | None = None,
-              reps: int = REPS) -> tuple[int, str, str | None]:
-    cmd = orchestrator_cmd(scenario, client, reps=reps, adaptive=adaptive)
+              reps: int = REPS, scheme: str = "http") -> tuple[int, str, str | None]:
+    cmd = orchestrator_cmd(scenario, client, reps=reps, adaptive=adaptive, scheme=scheme)
     path = out_dir / f"{n:02d}_{scenario}_{file_token(client)}.log"
     reps_txt = f"adaptive {adaptive[0]}-{adaptive[1]}" if adaptive else f"x{reps}"
     where = f"{n}/{total or len(PLAN)}" + (" of the --only list" if total else "") if n else "extra batch, outside the plan"
@@ -161,7 +162,9 @@ def resume_command(todo: list[tuple[int, str, str]], n: int, listed: bool, args:
     """The command that continues after batch n (for a list: the remaining batches, same settings)."""
     base = "sudo .venv/bin/python src/runner/run_matrix.py"
     if not listed:
-        return f"{base} --from {n + 1}"
+        scheme = next((args[i + 1] for i, x in enumerate(args[:-1]) if x == "--scheme"), None) or next(
+            (x.split("=", 1)[1] for x in args if x.startswith("--scheme=")), None)
+        return f"{base} --from {n + 1}" + (f" --scheme {scheme}" if scheme and scheme != "http" else "")
     rest = [f"{s}:{c}" for i, s, c in todo if i > n]
     if not rest:
         return "(nothing left in the --only list)"
@@ -201,6 +204,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--ci-width-ms", type=float)
     ap.add_argument("--win-ci-width", type=float,
                     help="with --reps-adaptive: also require the IPv6 win fraction's 95%% Wilson CI to be no wider")
+    ap.add_argument("--scheme", choices=("http", "https"), default="http",
+                    help="http (default) or https: every batch over TLS 1.3 (needs src/lab/tls.sh setup)")
     a = ap.parse_args(argv)
     adaptive = None
     if a.reps_adaptive:
@@ -231,10 +236,10 @@ def main(argv: list[str] | None = None) -> int:
         scope = (f"{len(todo)} batches from the --only list" if listed
                  else f"{len(todo)} of {len(PLAN)} batches" if all(n for n, _, _ in todo)
                  else "1 extra batch outside the 14-batch plan")
-        print(f"Plan: {scope}, {reps_txt} each, one at a time; "
-              "batch check after each; stop on any failure.")
+        print(f"Plan: {scope}, {reps_txt} each" + (f", over {a.scheme}" if a.scheme != "http" else "")
+              + ", one at a time; batch check after each; stop on any failure.")
         for n, s, c in todo:
-            print(f"  [{n:2d}] {' '.join(orchestrator_cmd(s, c, reps=a.reps, adaptive=adaptive))}")
+            print(f"  [{n:2d}] {' '.join(orchestrator_cmd(s, c, reps=a.reps, adaptive=adaptive, scheme=a.scheme))}")
         return 0
 
     leaked = [k for k in STRIPPED_VARS if k in os.environ]
@@ -255,7 +260,7 @@ def main(argv: list[str] | None = None) -> int:
     t_all = time.monotonic()
     try:
         for n, scenario, client in todo:
-            code, _, sid = run_batch(n, scenario, client, out_dir, log, adaptive, total, a.reps)
+            code, _, sid = run_batch(n, scenario, client, out_dir, log, adaptive, total, a.reps, a.scheme)
             if sid is None:
                 log(f"  STOP: no session ID in the orchestrator output (exit {code}); see the batch output")
                 status = 1
@@ -268,7 +273,7 @@ def main(argv: list[str] | None = None) -> int:
                         "an adaptive batch is never resumed: review it, then re-run the batch")
                     status = 1
                     break
-            res = check_batch(client, scenario, expect, [sid])
+            res = check_batch(client, scenario, expect, [sid], scheme=a.scheme)
             log(report(res))
             done.append(f"[{n:2d}] {client:8} {scenario}  session {sid}  exit {code}  "
                         f"check {'PASS' if res.ok else 'FAIL'}")
