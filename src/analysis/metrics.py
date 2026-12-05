@@ -10,13 +10,21 @@ Fixed definitions (do not redefine):
 Project addition (see oracle_baseline): oracle setup = the winning family's pre-run measured RTT;
 cost of racing = TCP setup time minus that. It reads existing records and changes no fixed metric.
 
+Project addition for HTTPS runs (compute(..., tls=True); docs/run_record_schema.md, schema 0.6):
+- Time to secure connection = the run's first SYN (the same start as TCP setup time) to the first
+  byte of the first TLS record of outer type application_data (23) that the client sends on the
+  winning connection after the server's ServerHello. Packet-level: record headers are plaintext.
+  Computed only when the ServerHello selects TLS 1.3 and the client sent no encrypted record before
+  it (no early data). That this record is the client's Finished is an interpretation (encrypted).
+  TCP setup time is unchanged: it still ends at the ACK completing the winning TCP handshake.
+
 Project rules used here (documented in docs/run_record_schema.md):
 - Winning attempt: the completed handshake on which the client sent data. If several
   connections carried data the run is ambiguous and nothing is picked.
 - Attempt results: won; failed (server answered with RST); abandoned (any other
   attempt when a winner exists); no_reply (no SYN-ACK and no winner at all).
-- Only TCP attempts to the target port (80) count as attempts. Any TCP attempt to another
-  port, and any UDP/TCP traffic on 443 (QUIC, HTTPS upgrade), is "unexpected traffic".
+- Only TCP attempts to the target port (80, or 443 for HTTPS runs) count as attempts. Any TCP
+  attempt to another port, and any UDP traffic on 443 (QUIC), is "unexpected traffic".
 - DNS time: first DNS query to the last DNS answer, among queries for the target name
   (www.hl.test) sent before the first SYN. Queries for other names are listed in notes.
 
@@ -34,8 +42,10 @@ import statistics
 from dataclasses import dataclass, field
 
 from analysis.parse_pcap import Attempt, Timeline
+from analysis.tls_records import TLS13, TlsConnection, analyse_connection
 
 TARGET_PORT = 80
+TLS_PORT = 443
 TARGET_NAME = "www.hl.test"
 WATCHED_PORTS = (443,)  # QUIC (UDP) and HTTPS upgrade (TCP): must never appear in a run
 
@@ -84,6 +94,12 @@ class RunMetrics:
     ambiguous: bool = False
     unexpected_traffic: list[str] = field(default_factory=list)
     dns_note: str | None = None
+    # HTTPS runs only (compute(..., tls=True)); all None/empty for plain HTTP
+    tls_mode: bool = False
+    tls: TlsConnection | None = None                   # the winning connection's TLS records
+    tls_connections: list[TlsConnection] = field(default_factory=list)   # every attempt that carried bytes
+    time_to_secure_connection_ms: float | None = None
+    tls_note: str | None = None
 
     @property
     def winning_family(self) -> str | None:
@@ -94,14 +110,25 @@ class RunMetrics:
         return sum(1 for _, r in self.results if r != "won")
 
 
-def classify(attempts: list[Attempt]) -> tuple[Attempt | None, list[tuple[Attempt, str]], list[str], bool]:
-    """Return (winner, [(attempt, result)], notes, ambiguous)."""
+def classify(attempts: list[Attempt], secured=None
+             ) -> tuple[Attempt | None, list[tuple[Attempt, str]], list[str], bool]:
+    """Return (winner, [(attempt, result)], notes, ambiguous).
+
+    secured (HTTPS runs only): attempt -> bool, whether the client sent encrypted records after the
+    ServerHello on it. Used only when several connections carried client data (each with a
+    ClientHello, say): if exactly one of them was secured, it is the winner. Plain HTTP never passes it.
+    """
     notes: list[str] = []
     used = [a for a in attempts if a.handshake_completed and a.client_data_bytes > 0]
     completed = [a for a in attempts if a.handshake_completed]
     ambiguous = False
+    narrowed = [a for a in used if secured(a)] if secured is not None and len(used) > 1 else []
     if len(used) == 1:
         winner = used[0]
+    elif len(narrowed) == 1:
+        winner = narrowed[0]
+        notes.append(f"{len(used)} connections carried client data (TLS); the winner is the only one on which "
+                     "the client sent encrypted records after the ServerHello")
     elif len(used) > 1:
         winner, ambiguous = None, True
         notes.append(f"ambiguous: {len(used)} connections carried client data; "
@@ -137,9 +164,14 @@ def unexpected_traffic(tl: Timeline, target_port: int = TARGET_PORT) -> list[str
     return out
 
 
-def compute(tl: Timeline, target_port: int = TARGET_PORT, target_name: str | None = TARGET_NAME) -> RunMetrics:
+def compute(tl: Timeline, target_port: int = TARGET_PORT, target_name: str | None = TARGET_NAME,
+            tls: bool = False) -> RunMetrics:
+    """tls=True: an HTTPS run (pass target_port=TLS_PORT). The TLS records of every attempt are read
+    and time to secure connection is computed; every fixed metric is computed exactly as for HTTP."""
     attempts = [a for a in tl.attempts if a.dport == target_port]
-    winner, results, notes, ambiguous = classify(attempts)
+    conns = {id(a): analyse_connection(a) for a in attempts} if tls else {}
+    secured = (lambda a: conns[id(a)] is not None and conns[id(a)].handshake_seen) if tls else None
+    winner, results, notes, ambiguous = classify(attempts, secured)
     first_syn = min((a.first_syn_ns for a in attempts), default=None)
     unexpected = unexpected_traffic(tl, target_port)
 
@@ -171,10 +203,86 @@ def compute(tl: Timeline, target_port: int = TARGET_PORT, target_name: str | Non
         else:
             notes.append("a DNS query before the first SYN got no answer; DNS time not computed")
 
-    return RunMetrics(winner=winner, results=results, first_syn_ns=first_syn,
-                      tcp_setup_time_ms=setup, inter_family_attempt_delay_ms=inter,
-                      dns_time_ms=dns_time, families_tried=families, notes=notes,
-                      ambiguous=ambiguous, unexpected_traffic=unexpected, dns_note=dns_note)
+    m = RunMetrics(winner=winner, results=results, first_syn_ns=first_syn,
+                   tcp_setup_time_ms=setup, inter_family_attempt_delay_ms=inter,
+                   dns_time_ms=dns_time, families_tried=families, notes=notes,
+                   ambiguous=ambiguous, unexpected_traffic=unexpected, dns_note=dns_note)
+    if tls:
+        m.tls_mode = True
+        m.tls_connections = [c for c in conns.values() if c is not None]
+        m.tls = conns.get(id(winner)) if winner is not None else None
+        m.time_to_secure_connection_ms, m.tls_note = _secure_time(m)
+    return m
+
+
+def _secure_time(m: RunMetrics) -> tuple[float | None, str | None]:
+    """Time to secure connection (ms) for the winning connection, or (None, why not)."""
+    if m.winner is None or m.first_syn_ns is None:
+        return None, "no winning connection"
+    c = m.tls
+    if c is None:
+        return None, "the client sent no bytes on the winning connection"
+    if c.server_hello is None:
+        return None, "no ServerHello on the winning connection" + (f" ({'; '.join(c.problems)})" if c.problems else "")
+    if c.version != TLS13:
+        return None, f"the ServerHello selected {c.version}, not TLS 1.3: the definition does not apply"
+    if c.early_data:
+        return None, "the client sent an encrypted record before the ServerHello ended (early data?): not computed"
+    if c.first_client_encrypted_ns is None:
+        return None, "the client sent no encrypted record after the ServerHello"
+    note = "after a HelloRetryRequest (one extra round trip)" if c.hello_retry_request else None
+    return _ms(c.first_client_encrypted_ns - m.first_syn_ns), note
+
+
+TLS_EVIDENCE = ("packet-level (pcap): TCP payload reassembled per direction; TLS record headers (outer content "
+                "type, length) and the plaintext ClientHello and ServerHello. Which encrypted record is which "
+                "message (for example that the client's first encrypted record is its Finished) is interpretation.")
+TLS_HIDDEN = ("TLS 1.3 encrypts everything after the ServerHello: EncryptedExtensions (so the ALPN result), the "
+              "server's Certificate, CertificateVerify and Finished, the client's Finished, the HTTP request and "
+              "response (so the HTTP status), post-handshake messages and alerts. Their real record types are "
+              "hidden too (all are outer type application_data). The capture cannot confirm the HTTP status.")
+
+
+def tls_fields(m: RunMetrics) -> tuple[dict, dict]:
+    """(time_to_secure_connection_ms field, packet-level part of the record's tls block) for an HTTPS run."""
+    if m.ambiguous:
+        pending = _wrapped(None, "not_yet_computed", "; ".join(m.notes))
+        ttsc = pending
+    elif m.time_to_secure_connection_ms is not None:
+        ttsc = _wrapped(m.time_to_secure_connection_ms, note=m.tls_note)
+    else:
+        ttsc = _wrapped(None, "not_observed", m.tls_note)
+    c = m.tls
+    none = _wrapped(None, "not_observed", m.tls_note or "no TLS on the winning connection")
+
+    def of(value):
+        return none if c is None or value is None else _wrapped(value)
+    sh = (c.server_hello or {}) if c else {}
+    ch = (c.client_hello_info or {}) if c else {}
+    conn = None
+    if c is not None:
+        conn = {"client_hello_ns": c.client_hello_ns, "server_hello_ns": c.server_hello_ns,
+                "server_flight_last_byte_ns": c.server_flight_last_byte_ns,
+                "client_first_encrypted_record_ns": c.first_client_encrypted_ns,
+                "client_records": [[r.type_name, r.length, r.start_ns] for r in c.client_records],
+                "server_records": [[r.type_name, r.length, r.start_ns] for r in c.server_records],
+                "offered_key_share_groups": ch.get("key_share_groups"),
+                "server_name": ch.get("server_name"),
+                "plaintext_alerts": [list(x) for x in c.plaintext_alerts],
+                "early_data": c.early_data, "problems": c.problems}
+    block = {
+        "version": of(sh.get("version")),
+        "cipher_suite": of(sh.get("cipher_suite")),
+        "key_exchange_group": of(sh.get("key_exchange_group")),
+        "hello_retry_request": none if c is None or c.server_hello is None else _wrapped(c.hello_retry_request),
+        "client_hello_bytes": of(c.client_hello_bytes if c else None),
+        "client_hello_segments": of(c.client_hello_segments if c else None),
+        "connections_with_client_hello": _wrapped(sum(1 for x in m.tls_connections if x.client_hellos)),
+        "winning_connection": none if conn is None else _wrapped(conn),
+        "evidence": TLS_EVIDENCE,
+        "hidden_by_encryption": TLS_HIDDEN,
+    }
+    return ttsc, block
 
 
 def record_fields(m: RunMetrics, tl: Timeline) -> tuple[dict, dict]:
@@ -464,16 +572,27 @@ def cross_check(outcome: dict, client_report: dict | None, m: RunMetrics) -> dic
     def conflict(fld, log_value, pcap_value, note):
         conflicts.append({"field": fld, "log_value": log_value, "pcap_value": pcap_value, "note": note})
 
-    pcap_success = m.winner is not None and m.winner.http_status is not None
+    if m.tls_mode:
+        # The HTTP status is encrypted: the capture can show only that the TLS handshake finished and
+        # that the server sent encrypted data after the client's second encrypted record (its request).
+        pcap_success = m.winner is not None and m.tls is not None and m.tls.server_answered_after_request
+        what = ("completed TLS connection on which the server sent encrypted data after the client's "
+                "request (the HTTP status itself is encrypted)")
+        no_note = f"client reports success but the capture has no {what}"
+        yes_note = f"client reports failure but the capture shows a {what}"
+    else:
+        pcap_success = m.winner is not None and m.winner.http_status is not None
+        no_note = ("client reports success but the capture has no "
+                   "completed connection with an HTTP response")
+        yes_note = "client reports failure but the capture shows an HTTP response"
     if m.ambiguous:
         conflict("winner", None, None, "capture is ambiguous (more than one connection carried data)")
     elif outcome.get("success") and not pcap_success:
-        conflict("success", True, False, "client reports success but the capture has no "
-                 "completed connection with an HTTP response")
+        conflict("success", True, False, no_note)
     elif outcome.get("success") is False and pcap_success:
-        conflict("success", False, True, "client reports failure but the capture shows an HTTP response")
+        conflict("success", False, True, yes_note)
 
-    pcap_status = m.winner.http_status if m.winner else None
+    pcap_status = m.winner.http_status if m.winner and not m.tls_mode else None
     log_status = outcome.get("http_status")
     if log_status is not None and pcap_status is not None and log_status != pcap_status:
         conflict("http_status", log_status, pcap_status, "HTTP status differs")
