@@ -22,6 +22,7 @@ reps: 20                               # required, repetitions per session (at l
 # or, for sessions run with --reps-adaptive MIN MAX --ci-width-ms W:
 # reps: {min: 10, max: 20, ci_width_ms: 0.5}
 # absent_cells: [chromium:X1]          # optional: client x scenario cells deliberately not run
+# scheme: https                         # optional: http (default) or https; every run must be that scheme
 ---
 # Example extra scenario
 
@@ -42,7 +43,10 @@ reps: 20                               # required, repetitions per session (at l
 The manifest is checked against its own declared shape, and its runs against the manifest:
 
 - The header must exist and have `clients`, `scenarios` and `reps`, with no other keys apart from
-  `title` and `description`.
+  `title`, `description`, `absent_cells` and `scheme`.
+- `scheme` (optional, default `http`): `https` for a dataset of HTTPS runs (`--scheme https`,
+  schema 0.6). Every record must be of that scheme: an HTTPS record never enters an HTTP dataset,
+  and the other way round. Curl variants are measured over plain HTTP only.
 - Every client must be one the analysis knows: `curl`, `chromium`, or a curl variant `curl@he<N>`
   (`analysis.names.parse_client`). A variant is listed as its own client column in the table, but
   summaries and the dashboard group it under curl; its scenario penalty uses its own C0.

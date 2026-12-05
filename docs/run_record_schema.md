@@ -1,5 +1,9 @@
-# Run-record schema (version 0.5)
+# Run-record schema (version 0.6)
 
+Version 0.6 adds HTTPS runs (`orchestrate.py --scheme https`): the top-level `tls` block and
+`metrics.time_to_secure_connection_ms`, required together and only in a run whose URL is
+`https://` (see [HTTPS runs](#https-runs-06)). Plain-HTTP runs are still written as 0.5, exactly as
+before; every 0.5 rule also applies to 0.6. Earlier records remain valid and contain neither.
 Version 0.5 adds `scenario.verify_observed` (what the pre-run verify measured, per family, in point
 or band mode; see [Verify modes](#verify-modes-point-and-band)) and the optional win-fraction parts
 of the `adaptive` block (`win_ci_width`, `after_this_run.win`). Earlier records remain valid and
@@ -58,7 +62,7 @@ So a null always says *why* it is null, and "not observed" is never confused wit
 
 | Key | Type | Notes |
 |---|---|---|
-| `schema_version` | string | `"0.4"` (`"0.3"`, `"0.2"` and `"0.1"` accepted for old records) |
+| `schema_version` | string | `"0.5"` for plain-HTTP runs, `"0.6"` for HTTPS runs (`"0.4"`, `"0.3"`, `"0.2"` and `"0.1"` accepted for old records) |
 | `run_id` | string | `<UTC yyyymmddThhmmssZ>_<scenario>_<client>_r<NN>`, e.g. `20261026T101500Z_C0_curl_r01`. `<client>` is the client label in its file-name form (`@` written as `-`), e.g. `20261121T101500Z_S1_curl-he200_r01` |
 | `scenario` | object | see below |
 | `client` | object | see below |
@@ -71,6 +75,7 @@ So a null always says *why* it is null, and "not observed" is never confused wit
 | `cross_checks` | object | 0.2 and later: client/runner log versus pcap, see below |
 | `profile` | object | 0.3 and later, optional: measurement cost of this run, see below |
 | `adaptive` | object | 0.3 and later, optional: present only in adaptive sessions, see below |
+| `tls` | object | 0.6 only, required for an `https://` run and absent otherwise, see [HTTPS runs](#https-runs-06) |
 
 ### `scenario`
 
@@ -181,7 +186,8 @@ Fixed definitions (from CLAUDE.md; do not redefine):
 These are project rules applied to packet-level facts from `src/analysis/parse_pcap.py`:
 
 - An **attempt** is one client SYN (plus its retransmissions on the same 4-tuple) **to the target
-  port (80)**. SYNs to any other port are not attempts; they are reported as unexpected traffic.
+  port (80; 443 in an HTTPS run)**. SYNs to any other port are not attempts; they are reported as
+  unexpected traffic, as is any UDP on port 443 (QUIC).
 - The **winning attempt** is the completed handshake on which the client sent data.
   If more than one connection carried data, the run is **ambiguous**: nothing is picked,
   winner-dependent fields stay `not_yet_computed` with a note, and `cross_checks` reports a conflict.
@@ -292,4 +298,79 @@ orchestrator prints a NOTE and writes it into the session's `_adaptive.json` ent
 The rule (`analysis.metrics.adaptive_decision`) never looks at the median's value or the win
 fraction itself, only at interval widths and the run count. `summarise.py` recomputes it from the setup times and refuses a session
 whose recorded decisions do not replay identically.
+
+## HTTPS runs (0.6)
+
+An HTTPS run fetches the same page as a plain-HTTP run, over TLS 1.3 on port 443
+(`src/config/nginx_https.conf`; lab CA and certificate from `src/lab/tls.sh`). curl trusts the lab
+CA with `--cacert`; Chromium trusts it through the NSS store under the `HOME` the runner gives its
+browser process. Neither client is told to ignore certificate errors. Every fixed metric is computed
+exactly as for HTTP, on port 443: **TCP setup time still ends at the ACK completing the winning TCP
+handshake** and contains no TLS.
+
+### What the capture shows of TLS 1.3, and what it hides
+
+- **Visible (packet-level):** each record's 5-byte header (outer content type, legacy version,
+  length), so record boundaries and sizes. The ClientHello and ServerHello in full: offered and
+  selected version, cipher suite, key-exchange group, and a HelloRetryRequest. Plaintext alerts
+  sent before encryption starts.
+- **Hidden (encrypted):** everything after the ServerHello. That covers EncryptedExtensions (so the
+  ALPN result), the server's Certificate, CertificateVerify and Finished, and the client's Finished.
+  It also covers the HTTP request and response, so **the pcap cannot show the HTTP status**, plus
+  post-handshake messages and alerts. TLS 1.3 sends all of these as records of outer type
+  `application_data` (23), so their real types are hidden too.
+- **Interpretation:** which encrypted record is which message, for example that the client's first
+  encrypted record is its Finished. The pcap never states this.
+
+Each direction's TCP payload is reassembled from its ISN + 1. A byte's time is the capture time of
+the first segment that carried it, so a retransmission never moves a record later. Reassembly stops
+at the first missing byte (`src/analysis/tls_records.py`).
+
+### `metrics.time_to_secure_connection_ms` (project metric, new name)
+
+**Time to secure connection** runs from the run's first SYN to the first byte of the first TLS
+record that meets all of these conditions:
+- its outer type is `application_data` (23);
+- the client sent it on the winning connection;
+- the client sent it after the server's (final) ServerHello.
+
+It starts at the same point as TCP setup time. Both ends are packet-level, read from the record
+headers.
+
+- It is computed only when the ServerHello selects TLS 1.3 and the client sent no encrypted record
+  before the ServerHello ended (no early data). Otherwise it is `not_observed`, with the reason. A
+  HelloRetryRequest is noted, and its extra round trip is included.
+- Without early data, a TLS 1.3 client cannot send an encrypted record until it has processed the
+  server's whole first flight. That record is therefore the earliest packet-level sign, on the
+  client side, that the handshake is complete (interpretation: it is the client's Finished).
+- The client's ChangeCipherSpec (type 20, middlebox compatibility) is not counted.
+- RFC 8446 defines the messages, not their timing. Nothing here claims a standard completion time.
+
+### `tls` block
+
+| Key | Type | Notes |
+|---|---|---|
+| `scheme`, `port` | string, int | `"https"`, `443` |
+| `version` | wrapped string | selected version from the ServerHello (`supported_versions`), e.g. `"TLS 1.3"`. Packet-level |
+| `cipher_suite`, `key_exchange_group` | wrapped string | from the ServerHello. Packet-level |
+| `hello_retry_request` | wrapped bool | a HelloRetryRequest was seen on the winning connection |
+| `client_hello_bytes`, `client_hello_segments` | wrapped int | size of the ClientHello message, and how many TCP segments first carried it |
+| `connections_with_client_hello` | wrapped int | connections in the run on which the client sent a ClientHello |
+| `winning_connection` | wrapped object | times (epoch ns) of the ClientHello, the ServerHello, the server's last byte before the client's first encrypted record, and that record; every record as `[type, length, start_ns]` per direction; offered key-share groups; SNI; plaintext alerts; reassembly problems |
+| `evidence`, `hidden_by_encryption` | string | what is packet-level and what the capture cannot show |
+| `trust` | object | `ca_sha256` and `server_cert_sha256` (DER SHA-256 of the lab CA and leaf the run used), `client_trust` (how this client trusted the CA) |
+| `server_config` | object | the nginx template and the SHA-256 of the config rendered for the session |
+
+### Winner, cross-checks and the client report
+
+- **Winner:** the rule is unchanged (the completed handshake on which the client sent data). There
+  is one addition. If several connections carried client data (each with a ClientHello, for
+  example), the winner is the only one on which the client sent encrypted records after the
+  ServerHello. If there is no single such connection, the run is ambiguous as before.
+- **Cross-check of success:** the HTTP status is encrypted. So the pcap side of the success check
+  is a completed TLS connection on which the server sent encrypted data after the client's second
+  encrypted record (its request). The `http_status` comparison is skipped. The remote-address
+  check is unchanged.
+- **curl's report:** an HTTPS run also reports `time_appconnect_s` and `ssl_verify_result`
+  (0 = certificate verified). Both are client-reported.
 

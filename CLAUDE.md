@@ -78,6 +78,11 @@ TCP setup time excludes DNS, so S6's delay shows only in dns_time_ms; always rep
   hl-client interface map. Don't trust interface names shown when reading the pcap on the host.
 - Test fixture pcaps live only in `src/tests/fixtures/` (small, lab-only traffic). `captures/` and
   `data/generated/` are gitignored and are never committed.
+- HTTPS runs (`--scheme https`) need `src/lab/tls.sh setup` first, run as the user and never with
+  sudo (it refuses root, so the keys and Chromium's NSS store stay the user's). Keys live only in
+  `data/generated/tls/`. Chromium trusts the lab CA through `HOME=data/generated/tls/chromium-home`
+  for the browser process only. Never use `--ignore-certificate-errors`, `ignoreHTTPSErrors` or
+  `curl -k`. Plain-HTTP records stay schema 0.5; HTTPS records are 0.6.
 - `gh pr edit` fails on this repo (classic Projects deprecation error). Edit PR bodies with
   `gh api -X PATCH repos/aiori-hackathon/A3-PS028-TC278/pulls/<n> -F body=@file`.
 
@@ -100,7 +105,8 @@ TCP setup time excludes DNS, so S6's delay shows only in dns_time_ms; always rep
 - Never state what a client implements, decides or intends. Where prior work makes such a claim,
   attribute it to its authors.
 - Do not redefine existing metrics: TCP setup time, inter-family attempt delay, scenario penalty,
-  oracle, cost of racing. New metrics get new names.
+  oracle, cost of racing, time to secure connection (docs/run_record_schema.md, 0.6).
+  New metrics get new names.
 
 ### Wording traps
 - The jitter model was committed together with its results. It was not "predicted before the data".
