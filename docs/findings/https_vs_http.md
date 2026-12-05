@@ -123,7 +123,8 @@ Data: [`figures/https_vs_http_data.json`](../figures/https_vs_http_data.json).
 Every one of the 14 cells has the same winner counts over HTTPS as over plain HTTP: IPv6 20/20 in
 C0, S3, S4, S5 and S6, and IPv4 20/20 in S1 and S2 (Packet-level (pcap)). This was expected,
 because the race ends at the TCP handshake and TLS starts after it. In S6, as over HTTP, no run of
-either client sent an IPv4 SYN.
+either client sent an IPv4 SYN, and the first SYN (IPv6) followed the delayed AAAA answer by under
+1.2 ms (see [DNS and S6](#dns-and-s6)).
 
 ## Finding 2: TCP setup is within the expectation; the shift is mostly the kernel
 
@@ -148,8 +149,10 @@ campaign's kernel on the same day. Its TCP setup medians, in ms, with Δ given a
 
 - **Kernel step:** in three of the four cells it is larger than the TLS step, and its CIs do not
   overlap.
-- **TLS step:** −0.116 to +0.163 ms. In C0 its CIs are disjoint, but the differences are under
-  0.08 ms.
+- **TLS step:** −0.116 to +0.163 ms. In S1 the CIs overlap. In C0 (−0.077 ms curl, −0.066 ms
+  Chromium) the CIs are disjoint, so the difference is statistically distinguishable, but it is
+  well below the 1 ms threshold of the expectation. It is a measured difference, not "no
+  difference".
 - **Winners:** the control's winner counts match HTTPS in all four cells.
 - **Comparison with variant-control:** the control's curl S1 median, 221.366 ms, sits next to the
   221.603 ms that variant-control measured on the same kernel on 21 November.
@@ -219,6 +222,19 @@ unchanged.
 - **S6 DNS time (Packet-level (pcap)):** curl 302.070 ms over HTTP and 301.919 ms over HTTPS;
   Chromium 301.851 ms and 301.318 ms.
 - **S6 TCP setup, same order:** 20.812 / 20.712 ms (curl) and 21.317 / 21.021 ms (Chromium).
+- **S6 packet timing (Packet-level (pcap), 20 runs per cell, ms):**
+
+  | Client | Scheme | Query order | First SYN − AAAA answer, median [min, max] | First SYN − A answer, median | IPv4 SYNs |
+  |---|---|---|---|---|---|
+  | curl | HTTP (core) | A, AAAA | 0.694 [0.559, 0.837] | 301.774 | 0 |
+  | curl | HTTPS | A, AAAA | 0.724 [0.464, 0.929] | 301.786 | 0 |
+  | Chromium | HTTP (core) | HTTPS, AAAA, A | 0.787 [0.502, 1.020] | 301.785 | 0 |
+  | Chromium | HTTPS | HTTPS, AAAA, A | 0.594 [0.324, 1.115] | 301.263 | 0 |
+
+  In every S6 run of both schemes, the first SYN (IPv6) is sent 0.32–1.12 ms after the AAAA
+  answer and about 301 ms after the A answer, and no IPv4 SYN appears. The 3-run pilot gave
+  0.7–1.0 ms; over 20 runs per cell the range is wider. These are packet times only; nothing here
+  states why the client sends its first SYN when it does.
 - **Query types (Packet-level (pcap), matching hl_dns's log count for count):** HTTPS adds no DNS
   query type for either client.
   - curl sends A and AAAA.

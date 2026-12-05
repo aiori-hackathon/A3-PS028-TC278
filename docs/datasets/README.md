@@ -95,7 +95,8 @@ On 2026-12-05, after the HTTPS campaign, `data/generated/runs/` holds 1,803 run 
   variant-control 40, jitter-loss 558, latency-sweep 180, he-sweep 270). That is the total reported
   in those places.
 - 360 belong to the two datasets added on 2026-12-05: https-core (280) and veth-control-43 (80).
-  Whether the reported total includes them has not been decided; until then it stays 1,328.
+  Decided 2026-12-05: the reported total will count all certified datasets. The README, deck and
+  web numbers are updated once, in Step 7 (after wifi-sim); until then they stay 1,328.
 - The other 115 are kept on disk, are in no manifest, and are never summarised or counted:
 
 | Records | Sessions | What they are | Documented in |
