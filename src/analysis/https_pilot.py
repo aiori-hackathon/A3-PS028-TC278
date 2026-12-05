@@ -54,6 +54,29 @@ def dns_queries(tl) -> list[dict]:
             for d in sorted(tl.dns, key=lambda d: d.query_ns)]
 
 
+def dns_timing(tl, port: int, target: str = TARGET) -> dict:
+    """Packet-level: queries for the target name in send order, with send and answer times from the first
+    target query; whether any IPv4 SYN to the port appears; first SYN minus the first A answer (raw ns)."""
+    name = target.rstrip(".") + "."
+    ex = sorted((d for d in tl.dns if d.qname == name), key=lambda d: d.query_ns)
+    syns = sorted((a for a in tl.attempts if a.dport == port), key=lambda a: a.first_syn_ns)
+    out = {"order": [d.qtype for d in ex], "queries": [], "ipv4_syn": any(a.family == "v4" for a in syns),
+           "first_syn_family": syns[0].family if syns else None, "first_syn_minus_a_answer_ms": None,
+           "first_syn_minus_aaaa_answer_ms": None}
+    if not ex:
+        return out
+    t0 = ex[0].query_ns
+    ms = lambda ns: None if ns is None else round((ns - t0) / 1e6, 3)   # noqa: E731
+    out["queries"] = [{"qtype": d.qtype, "sent_ms": ms(d.query_ns), "answer_ms": ms(d.response_ns),
+                       "rcode": d.rcode, "answers": len(d.answers)} for d in ex]
+    if syns:
+        for qt, key in (("A", "first_syn_minus_a_answer_ms"), ("AAAA", "first_syn_minus_aaaa_answer_ms")):
+            ans = [d.response_ns for d in ex if d.qtype == qt and d.response_ns is not None]
+            if ans:
+                out[key] = round((syns[0].first_syn_ns - min(ans)) / 1e6, 3)
+    return out
+
+
 def client_record_sequence(tc, first_syn_ns: int) -> list[dict]:
     """The client's records on one connection, each marked by its role in time to secure connection."""
     rows, ended = [], False
@@ -76,7 +99,9 @@ def client_record_sequence(tc, first_syn_ns: int) -> list[dict]:
 def run_report(rec: dict, repo: Path = REPO) -> dict:
     scheme = record_scheme(rec)
     tl = parse(repo / rec["evidence"]["pcap_path"], _window(rec))
-    out = {"run_id": rec["run_id"], "client": rec["client"]["name"], "scheme": scheme, "dns": dns_queries(tl)}
+    out = {"run_id": rec["run_id"], "client": rec["client"]["name"], "scheme": scheme, "dns": dns_queries(tl),
+           "scenario": rec["scenario"]["id"],
+           "dns_timing": dns_timing(tl, TLS_PORT if scheme == "https" else 80)}
     if scheme != "https":
         return out
     m = compute(tl, TLS_PORT, TARGET, tls=True)
@@ -141,13 +166,38 @@ def print_session(session: str, runs_only: bool = False) -> list[dict]:
     return reports
 
 
+def s6_table(reports: list[dict]) -> str:
+    """S6 runs side by side (http and https): target-name query order and times, IPv4 SYN, first SYN - A answer.
+    All Packet-level (pcap); times in ms from the first query for www.hl.test."""
+    rows = sorted((r for r in reports if r["scenario"] == "S6"), key=lambda r: (r["client"], r["scheme"], r["run_id"]))
+    if not rows:
+        return ""
+    lines = ["S6 (AAAA answer delayed): DNS for www.hl.test and the first SYN, Packet-level (pcap). "
+             "ms from the first query for www.hl.test; sent/answered.",
+             f"  {'client':8} {'scheme':6} {'run':>4}  {'order':16} {'A':>15} {'AAAA':>15} {'HTTPS (65)':>15}  "
+             f"{'IPv4 SYN':8} {'1st SYN':7} {'SYN - A ans':>11} {'SYN - AAAA ans':>14}"]
+    for r in rows:
+        dt = r["dns_timing"]
+        q = {x["qtype"]: x for x in dt["queries"]}
+        cell = lambda k: "-" if k not in q else f"{q[k]['sent_ms']}/{q[k]['answer_ms']}"   # noqa: E731
+        lines.append(f"  {r['client']:8} {r['scheme']:6} {r['run_id'][-3:]:>4}  {','.join(dt['order']):16} "
+                     f"{cell('A'):>15} {cell('AAAA'):>15} {cell('HTTPS'):>15}  {'yes' if dt['ipv4_syn'] else 'no':8} "
+                     f"{str(dt['first_syn_family']):7} {str(dt['first_syn_minus_a_answer_ms']):>11} "
+                     f"{str(dt['first_syn_minus_aaaa_answer_ms']):>14}")
+    return "\n".join(lines)
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("sessions", nargs="+")
     p.add_argument("--runs-only", action="store_true", help="per-run lines only, no session tallies")
     a = p.parse_args(argv)
+    reports = []
     for s in a.sessions:
-        print_session(s, a.runs_only)
+        reports += print_session(s, a.runs_only)
+    table = s6_table(reports)
+    if table:
+        print(table)
     return 0
 
 

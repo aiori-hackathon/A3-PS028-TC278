@@ -90,9 +90,9 @@ Any failure stops the run with an error. Nothing is skipped or filled in.
 
 ## Records outside the certified datasets
 
-On 2026-12-05, `data/generated/runs/` holds 1,419 run records. 1,328 of them belong to the five
+On 2026-12-05, `data/generated/runs/` holds 1,443 run records. 1,328 of them belong to the five
 certified datasets (core 280, variant-control 40, jitter-loss 558, latency-sweep 180, he-sweep 270),
-and only that number is ever reported as a total. The other 91 are kept on disk, are in no
+and only that number is ever reported as a total. The other 115 are kept on disk, are in no
 manifest, and are never summarised or counted:
 
 | Records | Sessions | What they are | Documented in |
@@ -104,6 +104,7 @@ manifest, and are never summarised or counted:
 | 7 | Chromium Gv6d200 `20261121T204637Z` | excluded: stopped after r07 | `docs/datasets/jitter-loss.md` |
 | 9 | curl@he400 C0 `20261122T083500Z` | excluded: host suspended mid-session | `docs/datasets/he-sweep.md` |
 | 2 | none (`harness-test`, schema 0.1) | Milestone 1 harness records, no pcap | here only |
+| 24 | 2026-12-05: curl HTTPS `20261205T073652Z` (9), Chromium HTTPS `20261205T073856Z` (9), Chromium HTTP `20261205T074109Z` (6); C0, S1, S6 (HTTP: C0, S6), 3 reps | pilots for https-core at `894a681`, checked with `src/analysis/https_pilot.py` | here only |
 
 The 11 `make demo` records live in `data/demo/runs/`, outside `data/generated/`, and are not part of
 these counts either.

@@ -354,7 +354,7 @@ headers.
 | `version` | wrapped string | selected version from the ServerHello (`supported_versions`), e.g. `"TLS 1.3"`. Packet-level |
 | `cipher_suite`, `key_exchange_group` | wrapped string | from the ServerHello. Packet-level |
 | `hello_retry_request` | wrapped bool | a HelloRetryRequest was seen on the winning connection |
-| `client_hello_bytes`, `client_hello_segments` | wrapped int | size of the ClientHello message, and how many TCP segments first carried it |
+| `client_hello_bytes`, `client_hello_segments` | wrapped int | size of the ClientHello message, and how many captured TCP segments first carried it. The count is as tcpdump saw it in hl-client: segmentation offload (GSO) on the veth can hand tcpdump one segment larger than the MSS (the pilot's ~1.9-2.0 kB Chromium ClientHellos were captured as one), so this is not the number of packets on a real wire |
 | `connections_with_client_hello` | wrapped int | connections in the run on which the client sent a ClientHello |
 | `winning_connection` | wrapped object | times (epoch ns) of the ClientHello, the ServerHello, the server's last byte before the client's first encrypted record, and that record; every record as `[type, length, start_ns]` per direction; offered key-share groups; SNI; plaintext alerts; reassembly problems |
 | `evidence`, `hidden_by_encryption` | string | what is packet-level and what the capture cannot show |

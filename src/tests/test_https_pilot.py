@@ -51,3 +51,29 @@ def test_dns_queries_lists_type_rcode_and_answer_count_in_send_order(tmp_path):
         {"qname": "www.hl.test.", "qtype": "A", "rcode": "NOERROR", "answers": 1, "answered_ms": 1.0},
         {"qname": "www.hl.test.", "qtype": "AAAA", "rcode": "NOERROR", "answers": 1, "answered_ms": 1.0},
         {"qname": "www.hl.test.", "qtype": "HTTPS", "rcode": "NOERROR", "answers": 0, "answered_ms": 1.0}]
+
+
+def test_dns_timing_and_s6_table(tmp_path):
+    """Query order, times from the first target query, IPv4 SYN presence and first SYN minus each answer."""
+    frames = []
+    for i, (qtype, answer, ans_ms) in enumerate((("HTTPS", None, 0.5), ("AAAA", "2001:db8:28:6::2", 300.0),
+                                                  ("A", "192.0.2.2", 0.8))):
+        q = g.dns_query(10 + i, "www.hl.test", qtype)
+        t = T0 - 302 * g.MS + i * 100_000
+        frames += [(t, g.ip_udp(CTL_C, CTL_S, 50000 + i, 53, q)),
+                   (t + int(ans_ms * g.MS), g.ip_udp(CTL_S, CTL_C, 53, 50000 + i, g.dns_reply(q, answer)))]
+    frames += g.tls_exchange(T0, C6, S6, 40000, real_chunks())
+    tl, _ = run(frames, tmp_path)
+    dt = hp.dns_timing(tl, 443)
+    assert dt["order"] == ["HTTPS", "AAAA", "A"]
+    assert [(q["qtype"], q["sent_ms"], q["answer_ms"]) for q in dt["queries"]] == [
+        ("HTTPS", 0.0, 0.5), ("AAAA", 0.1, 300.1), ("A", 0.2, 1.0)]
+    assert dt["ipv4_syn"] is False and dt["first_syn_family"] == "v6"
+    assert dt["first_syn_minus_a_answer_ms"] == 301.0 and dt["first_syn_minus_aaaa_answer_ms"] == 1.9
+    rows = [{"run_id": "x_S6_chromium_r01", "client": "chromium", "scheme": s, "scenario": "S6", "dns_timing": dt}
+            for s in ("https", "http")] + [{"run_id": "y", "client": "curl", "scheme": "http", "scenario": "C0",
+                                             "dns_timing": dt}]
+    table = hp.s6_table(rows).splitlines()
+    assert len(table) == 4                                     # title, header, two S6 rows; C0 left out
+    assert " http " in table[2] and " https " in table[3]       # http before https for the same client
+    assert hp.s6_table(rows[2:]) == ""
