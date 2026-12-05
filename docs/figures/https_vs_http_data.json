@@ -1,0 +1,2890 @@
+{
+ "expectations": {
+  "winning_family": "identical counts of IPv6 wins, IPv4 wins and runs without a winner",
+  "tcp_setup_ms": {
+   "max_abs_median_difference": 1.0,
+   "and_cis_disjoint": true
+  },
+  "secure_excess_ms": {
+   "window": [
+    -2.0,
+    5.0
+   ],
+   "of": "median over runs of (time to secure connection - TCP setup - winning family's ping RTT)"
+  }
+ },
+ "evidence_tags": {
+  "winning_family": "Packet-level (pcap)",
+  "tcp_setup": "Packet-level (pcap)",
+  "secure": "Packet-level (pcap)",
+  "excess": "Derived (pcap − lab RTT)",
+  "dns": "Packet-level (pcap)",
+  "netlog": "Client log"
+ },
+ "cells": [
+  {
+   "client": "curl",
+   "scenario": "C0",
+   "label": "Healthy baseline (control)",
+   "http": {
+    "n": 20,
+    "winners": {
+     "v6": 20,
+     "v4": 0,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 20.697,
+      "q1": 20.676,
+      "q3": 20.878,
+      "min": 20.224,
+      "max": 21.445
+     },
+     "ci95": [
+      20.683,
+      20.819
+     ]
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 1.198,
+     "q1": 1.109,
+     "q3": 1.22,
+     "min": 0.844,
+     "max": 1.37
+    }
+   },
+   "https": {
+    "n": 20,
+    "winners": {
+     "v6": 20,
+     "v4": 0,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 20.126,
+      "q1": 20.104,
+      "q3": 20.178,
+      "min": 20.05,
+      "max": 21.057
+     },
+     "ci95": [
+      20.111,
+      20.165
+     ]
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 0.825,
+     "q1": 0.581,
+     "q3": 1.062,
+     "min": 0.555,
+     "max": 1.117
+    },
+    "secure": {
+     "ttsc_ms": {
+      "n": 20,
+      "median": 44.859,
+      "q1": 44.471,
+      "q3": 45.39,
+      "min": 43.742,
+      "max": 46.319
+     },
+     "secure_minus_setup_ms": {
+      "n": 20,
+      "median": 24.664,
+      "q1": 24.339,
+      "q3": 25.005,
+      "min": 23.678,
+      "max": 25.896
+     },
+     "rtt_win_ms": {
+      "n": 20,
+      "median": 20.325,
+      "q1": 20.1,
+      "q3": 20.6,
+      "min": 20.1,
+      "max": 20.95
+     },
+     "excess_ms": {
+      "n": 20,
+      "median": 4.226,
+      "q1": 3.877,
+      "q3": 4.764,
+      "min": 3.027,
+      "max": 5.796
+     },
+     "parts_ms": {
+      "ack_to_client_hello": {
+       "n": 20,
+       "median": 2.366,
+       "q1": 2.12,
+       "q3": 2.671,
+       "min": 1.635,
+       "max": 2.876
+      },
+      "client_hello_to_server_last_byte": {
+       "n": 20,
+       "median": 20.869,
+       "q1": 20.559,
+       "q3": 21.14,
+       "min": 20.479,
+       "max": 21.539
+      },
+      "server_last_byte_to_client_encrypted": {
+       "n": 20,
+       "median": 1.402,
+       "q1": 1.2,
+       "q3": 1.774,
+       "min": 0.877,
+       "max": 2.073
+      }
+     },
+     "not_computed": 0
+    },
+    "tls": {
+     "versions": {
+      "TLS 1.3": 20
+     },
+     "hello_retry_requests": 0,
+     "key_exchange_groups": {
+      "x25519": 20
+     },
+     "client_hello_bytes": {
+      "n": 20,
+      "median": 512.0,
+      "q1": 512.0,
+      "q3": 512.0,
+      "min": 512,
+      "max": 512
+     },
+     "client_hello_segments": {
+      "1": 20
+     },
+     "connections_with_client_hello": {
+      "1": 20
+     }
+    }
+   },
+   "checks": {
+    "winning_family": {
+     "http": {
+      "v6": 20,
+      "v4": 0,
+      "none": 0
+     },
+     "https": {
+      "v6": 20,
+      "v4": 0,
+      "none": 0
+     },
+     "match": true
+    },
+    "tcp_setup": {
+     "delta_median_ms": -0.571,
+     "cis_overlap": false,
+     "match": true
+    },
+    "secure": {
+     "excess_median_ms": 4.226,
+     "match": true
+    }
+   },
+   "same_kernel_http": {
+    "n": 20,
+    "winners": {
+     "v6": 20,
+     "v4": 0,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 20.203,
+      "q1": 20.174,
+      "q3": 20.381,
+      "min": 20.124,
+      "max": 21.121
+     },
+     "ci95": [
+      20.177,
+      20.316
+     ]
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 1.211,
+     "q1": 0.935,
+     "q3": 1.251,
+     "min": 0.848,
+     "max": 1.707
+    }
+   },
+   "setup_steps": {
+    "kernel": {
+     "delta_median_ms": -0.494,
+     "cis_overlap": false
+    },
+    "tls": {
+     "delta_median_ms": -0.077,
+     "cis_overlap": false
+    },
+    "tls_within_expectation": true,
+    "winners_same_kernel_match": true,
+    "note": "kernel = same-kernel HTTP - frozen core; tls = HTTPS - same-kernel HTTP; the same rule as EXPECT applied to tls is shown for reading only and is not one of the pre-registered checks"
+   }
+  },
+  {
+   "client": "curl",
+   "scenario": "S1",
+   "label": "IPv6 blackhole",
+   "http": {
+    "n": 20,
+    "winners": {
+     "v6": 0,
+     "v4": 20,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 222.221,
+      "q1": 222.016,
+      "q3": 222.541,
+      "min": 221.09,
+      "max": 223.206
+     },
+     "ci95": [
+      222.099,
+      222.435
+     ]
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 1.131,
+     "q1": 1.043,
+     "q3": 1.166,
+     "min": 0.669,
+     "max": 1.301
+    }
+   },
+   "https": {
+    "n": 20,
+    "winners": {
+     "v6": 0,
+     "v4": 20,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 221.529,
+      "q1": 221.197,
+      "q3": 221.902,
+      "min": 220.419,
+      "max": 223.397
+     },
+     "ci95": [
+      221.261,
+      221.88
+     ]
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 1.011,
+     "q1": 0.885,
+     "q3": 1.05,
+     "min": 0.557,
+     "max": 1.245
+    },
+    "secure": {
+     "ttsc_ms": {
+      "n": 20,
+      "median": 246.363,
+      "q1": 245.714,
+      "q3": 247.403,
+      "min": 244.712,
+      "max": 248.348
+     },
+     "secure_minus_setup_ms": {
+      "n": 20,
+      "median": 24.894,
+      "q1": 24.414,
+      "q3": 25.108,
+      "min": 23.447,
+      "max": 27.095
+     },
+     "rtt_win_ms": {
+      "n": 20,
+      "median": 20.55,
+      "q1": 20.275,
+      "q3": 20.638,
+      "min": 20.1,
+      "max": 20.9
+     },
+     "excess_ms": {
+      "n": 20,
+      "median": 4.303,
+      "q1": 3.868,
+      "q3": 4.894,
+      "min": 2.897,
+      "max": 6.695
+     },
+     "parts_ms": {
+      "ack_to_client_hello": {
+       "n": 20,
+       "median": 2.359,
+       "q1": 2.222,
+       "q3": 2.664,
+       "min": 1.91,
+       "max": 3.067
+      },
+      "client_hello_to_server_last_byte": {
+       "n": 20,
+       "median": 20.779,
+       "q1": 20.567,
+       "q3": 21.195,
+       "min": 20.48,
+       "max": 22.714
+      },
+      "server_last_byte_to_client_encrypted": {
+       "n": 20,
+       "median": 1.443,
+       "q1": 1.248,
+       "q3": 1.742,
+       "min": 0.873,
+       "max": 2.073
+      }
+     },
+     "not_computed": 0
+    },
+    "tls": {
+     "versions": {
+      "TLS 1.3": 20
+     },
+     "hello_retry_requests": 0,
+     "key_exchange_groups": {
+      "x25519": 20
+     },
+     "client_hello_bytes": {
+      "n": 20,
+      "median": 512.0,
+      "q1": 512.0,
+      "q3": 512.0,
+      "min": 512,
+      "max": 512
+     },
+     "client_hello_segments": {
+      "1": 20
+     },
+     "connections_with_client_hello": {
+      "1": 20
+     }
+    }
+   },
+   "checks": {
+    "winning_family": {
+     "http": {
+      "v6": 0,
+      "v4": 20,
+      "none": 0
+     },
+     "https": {
+      "v6": 0,
+      "v4": 20,
+      "none": 0
+     },
+     "match": true
+    },
+    "tcp_setup": {
+     "delta_median_ms": -0.692,
+     "cis_overlap": false,
+     "match": true
+    },
+    "secure": {
+     "excess_median_ms": 4.303,
+     "match": true
+    }
+   },
+   "same_kernel_http": {
+    "n": 20,
+    "winners": {
+     "v6": 0,
+     "v4": 20,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 221.366,
+      "q1": 220.695,
+      "q3": 222.302,
+      "min": 220.508,
+      "max": 223.009
+     },
+     "ci95": [
+      220.706,
+      221.962
+     ]
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 1.046,
+     "q1": 0.9,
+     "q3": 1.238,
+     "min": 0.739,
+     "max": 1.574
+    }
+   },
+   "setup_steps": {
+    "kernel": {
+     "delta_median_ms": -0.855,
+     "cis_overlap": false
+    },
+    "tls": {
+     "delta_median_ms": 0.163,
+     "cis_overlap": true
+    },
+    "tls_within_expectation": true,
+    "winners_same_kernel_match": true,
+    "note": "kernel = same-kernel HTTP - frozen core; tls = HTTPS - same-kernel HTTP; the same rule as EXPECT applied to tls is shown for reading only and is not one of the pre-registered checks"
+   }
+  },
+  {
+   "client": "curl",
+   "scenario": "S2",
+   "label": "IPv6 +600 ms RTT",
+   "http": {
+    "n": 20,
+    "winners": {
+     "v6": 0,
+     "v4": 20,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 222.188,
+      "q1": 222.002,
+      "q3": 222.459,
+      "min": 220.839,
+      "max": 223.245
+     },
+     "ci95": [
+      222.089,
+      222.231
+     ]
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 1.105,
+     "q1": 1.01,
+     "q3": 1.144,
+     "min": 0.678,
+     "max": 1.191
+    }
+   },
+   "https": {
+    "n": 20,
+    "winners": {
+     "v6": 0,
+     "v4": 20,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 221.487,
+      "q1": 220.579,
+      "q3": 222.314,
+      "min": 220.347,
+      "max": 224.114
+     },
+     "ci95": [
+      220.596,
+      222.177
+     ]
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 0.924,
+     "q1": 0.746,
+     "q3": 1.032,
+     "min": 0.564,
+     "max": 1.091
+    },
+    "secure": {
+     "ttsc_ms": {
+      "n": 20,
+      "median": 247.267,
+      "q1": 245.981,
+      "q3": 247.913,
+      "min": 244.178,
+      "max": 249.731
+     },
+     "secure_minus_setup_ms": {
+      "n": 20,
+      "median": 25.431,
+      "q1": 24.826,
+      "q3": 26.072,
+      "min": 23.81,
+      "max": 27.047
+     },
+     "rtt_win_ms": {
+      "n": 20,
+      "median": 20.55,
+      "q1": 20.1,
+      "q3": 20.762,
+      "min": 20.1,
+      "max": 20.95
+     },
+     "excess_ms": {
+      "n": 20,
+      "median": 4.832,
+      "q1": 4.289,
+      "q3": 5.891,
+      "min": 3.51,
+      "max": 6.773
+     },
+     "parts_ms": {
+      "ack_to_client_hello": {
+       "n": 20,
+       "median": 2.479,
+       "q1": 2.263,
+       "q3": 3.073,
+       "min": 1.802,
+       "max": 3.709
+      },
+      "client_hello_to_server_last_byte": {
+       "n": 20,
+       "median": 21.057,
+       "q1": 20.884,
+       "q3": 21.323,
+       "min": 20.455,
+       "max": 23.691
+      },
+      "server_last_byte_to_client_encrypted": {
+       "n": 20,
+       "median": 1.75,
+       "q1": 1.333,
+       "q3": 1.896,
+       "min": 0.925,
+       "max": 2.003
+      }
+     },
+     "not_computed": 0
+    },
+    "tls": {
+     "versions": {
+      "TLS 1.3": 20
+     },
+     "hello_retry_requests": 0,
+     "key_exchange_groups": {
+      "x25519": 20
+     },
+     "client_hello_bytes": {
+      "n": 20,
+      "median": 512.0,
+      "q1": 512.0,
+      "q3": 512.0,
+      "min": 512,
+      "max": 512
+     },
+     "client_hello_segments": {
+      "1": 20
+     },
+     "connections_with_client_hello": {
+      "1": 20
+     }
+    }
+   },
+   "checks": {
+    "winning_family": {
+     "http": {
+      "v6": 0,
+      "v4": 20,
+      "none": 0
+     },
+     "https": {
+      "v6": 0,
+      "v4": 20,
+      "none": 0
+     },
+     "match": true
+    },
+    "tcp_setup": {
+     "delta_median_ms": -0.701,
+     "cis_overlap": true,
+     "match": true
+    },
+    "secure": {
+     "excess_median_ms": 4.832,
+     "match": true
+    }
+   }
+  },
+  {
+   "client": "curl",
+   "scenario": "S3",
+   "label": "IPv6 +150 ms RTT",
+   "http": {
+    "n": 20,
+    "winners": {
+     "v6": 20,
+     "v4": 0,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 171.171,
+      "q1": 170.757,
+      "q3": 171.214,
+      "min": 170.679,
+      "max": 171.305
+     },
+     "ci95": [
+      170.954,
+      171.205
+     ]
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 0.994,
+     "q1": 0.815,
+     "q3": 1.138,
+     "min": 0.664,
+     "max": 1.179
+    }
+   },
+   "https": {
+    "n": 20,
+    "winners": {
+     "v6": 20,
+     "v4": 0,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 170.745,
+      "q1": 170.183,
+      "q3": 171.221,
+      "min": 170.069,
+      "max": 172.79
+     },
+     "ci95": [
+      170.191,
+      171.081
+     ]
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 0.955,
+     "q1": 0.602,
+     "q3": 1.042,
+     "min": 0.547,
+     "max": 1.256
+    },
+    "secure": {
+     "ttsc_ms": {
+      "n": 20,
+      "median": 346.077,
+      "q1": 345.264,
+      "q3": 347.097,
+      "min": 343.992,
+      "max": 348.439
+     },
+     "secure_minus_setup_ms": {
+      "n": 20,
+      "median": 175.158,
+      "q1": 174.839,
+      "q3": 175.743,
+      "min": 173.733,
+      "max": 176.862
+     },
+     "rtt_win_ms": {
+      "n": 20,
+      "median": 171.0,
+      "q1": 170.0,
+      "q3": 171.0,
+      "min": 170.0,
+      "max": 171.0
+     },
+     "excess_ms": {
+      "n": 20,
+      "median": 4.623,
+      "q1": 4.097,
+      "q3": 5.394,
+      "min": 3.529,
+      "max": 6.862
+     },
+     "parts_ms": {
+      "ack_to_client_hello": {
+       "n": 20,
+       "median": 2.499,
+       "q1": 2.262,
+       "q3": 2.868,
+       "min": 1.805,
+       "max": 3.516
+      },
+      "client_hello_to_server_last_byte": {
+       "n": 20,
+       "median": 171.213,
+       "q1": 170.88,
+       "q3": 171.464,
+       "min": 170.422,
+       "max": 172.172
+      },
+      "server_last_byte_to_client_encrypted": {
+       "n": 20,
+       "median": 1.64,
+       "q1": 1.319,
+       "q3": 1.859,
+       "min": 0.922,
+       "max": 2.179
+      }
+     },
+     "not_computed": 0
+    },
+    "tls": {
+     "versions": {
+      "TLS 1.3": 20
+     },
+     "hello_retry_requests": 0,
+     "key_exchange_groups": {
+      "x25519": 20
+     },
+     "client_hello_bytes": {
+      "n": 20,
+      "median": 512.0,
+      "q1": 512.0,
+      "q3": 512.0,
+      "min": 512,
+      "max": 512
+     },
+     "client_hello_segments": {
+      "1": 20
+     },
+     "connections_with_client_hello": {
+      "1": 20
+     }
+    }
+   },
+   "checks": {
+    "winning_family": {
+     "http": {
+      "v6": 20,
+      "v4": 0,
+      "none": 0
+     },
+     "https": {
+      "v6": 20,
+      "v4": 0,
+      "none": 0
+     },
+     "match": true
+    },
+    "tcp_setup": {
+     "delta_median_ms": -0.426,
+     "cis_overlap": true,
+     "match": true
+    },
+    "secure": {
+     "excess_median_ms": 4.623,
+     "match": true
+    }
+   }
+  },
+  {
+   "client": "curl",
+   "scenario": "S4",
+   "label": "IPv4 blackhole",
+   "http": {
+    "n": 20,
+    "winners": {
+     "v6": 20,
+     "v4": 0,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 20.715,
+      "q1": 20.527,
+      "q3": 20.89,
+      "min": 20.226,
+      "max": 21.388
+     },
+     "ci95": [
+      20.611,
+      20.824
+     ]
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 1.171,
+     "q1": 1.097,
+     "q3": 1.2,
+     "min": 0.572,
+     "max": 1.325
+    }
+   },
+   "https": {
+    "n": 20,
+    "winners": {
+     "v6": 20,
+     "v4": 0,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 20.108,
+      "q1": 20.071,
+      "q3": 20.155,
+      "min": 20.06,
+      "max": 20.624
+     },
+     "ci95": [
+      20.071,
+      20.15
+     ]
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 0.912,
+     "q1": 0.676,
+     "q3": 1.047,
+     "min": 0.549,
+     "max": 1.158
+    },
+    "secure": {
+     "ttsc_ms": {
+      "n": 20,
+      "median": 44.846,
+      "q1": 44.27,
+      "q3": 45.446,
+      "min": 43.461,
+      "max": 46.74
+     },
+     "secure_minus_setup_ms": {
+      "n": 20,
+      "median": 24.69,
+      "q1": 24.172,
+      "q3": 25.299,
+      "min": 23.394,
+      "max": 26.323
+     },
+     "rtt_win_ms": {
+      "n": 20,
+      "median": 20.25,
+      "q1": 20.1,
+      "q3": 20.4,
+      "min": 20.1,
+      "max": 20.6
+     },
+     "excess_ms": {
+      "n": 20,
+      "median": 4.389,
+      "q1": 3.8,
+      "q3": 5.013,
+      "min": 3.294,
+      "max": 6.016
+     },
+     "parts_ms": {
+      "ack_to_client_hello": {
+       "n": 20,
+       "median": 2.183,
+       "q1": 2.02,
+       "q3": 2.386,
+       "min": 1.697,
+       "max": 3.163
+      },
+      "client_hello_to_server_last_byte": {
+       "n": 20,
+       "median": 20.829,
+       "q1": 20.757,
+       "q3": 21.29,
+       "min": 20.506,
+       "max": 21.987
+      },
+      "server_last_byte_to_client_encrypted": {
+       "n": 20,
+       "median": 1.406,
+       "q1": 1.231,
+       "q3": 1.581,
+       "min": 0.936,
+       "max": 2.116
+      }
+     },
+     "not_computed": 0
+    },
+    "tls": {
+     "versions": {
+      "TLS 1.3": 20
+     },
+     "hello_retry_requests": 0,
+     "key_exchange_groups": {
+      "x25519": 20
+     },
+     "client_hello_bytes": {
+      "n": 20,
+      "median": 512.0,
+      "q1": 512.0,
+      "q3": 512.0,
+      "min": 512,
+      "max": 512
+     },
+     "client_hello_segments": {
+      "1": 20
+     },
+     "connections_with_client_hello": {
+      "1": 20
+     }
+    }
+   },
+   "checks": {
+    "winning_family": {
+     "http": {
+      "v6": 20,
+      "v4": 0,
+      "none": 0
+     },
+     "https": {
+      "v6": 20,
+      "v4": 0,
+      "none": 0
+     },
+     "match": true
+    },
+    "tcp_setup": {
+     "delta_median_ms": -0.607,
+     "cis_overlap": false,
+     "match": true
+    },
+    "secure": {
+     "excess_median_ms": 4.389,
+     "match": true
+    }
+   }
+  },
+  {
+   "client": "curl",
+   "scenario": "S5",
+   "label": "IPv4 +600 ms RTT",
+   "http": {
+    "n": 20,
+    "winners": {
+     "v6": 20,
+     "v4": 0,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 20.697,
+      "q1": 20.474,
+      "q3": 21.032,
+      "min": 20.214,
+      "max": 21.832
+     },
+     "ci95": [
+      20.509,
+      20.879
+     ]
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 1.123,
+     "q1": 1.015,
+     "q3": 1.16,
+     "min": 0.654,
+     "max": 1.229
+    }
+   },
+   "https": {
+    "n": 20,
+    "winners": {
+     "v6": 20,
+     "v4": 0,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 20.099,
+      "q1": 20.072,
+      "q3": 20.198,
+      "min": 20.055,
+      "max": 21.576
+     },
+     "ci95": [
+      20.075,
+      20.164
+     ]
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 0.768,
+     "q1": 0.704,
+     "q3": 1.0,
+     "min": 0.486,
+     "max": 1.375
+    },
+    "secure": {
+     "ttsc_ms": {
+      "n": 20,
+      "median": 44.788,
+      "q1": 43.698,
+      "q3": 45.37,
+      "min": 42.924,
+      "max": 48.103
+     },
+     "secure_minus_setup_ms": {
+      "n": 20,
+      "median": 24.651,
+      "q1": 23.608,
+      "q3": 25.285,
+      "min": 22.844,
+      "max": 26.527
+     },
+     "rtt_win_ms": {
+      "n": 20,
+      "median": 20.1,
+      "q1": 20.1,
+      "q3": 20.15,
+      "min": 20.1,
+      "max": 20.5
+     },
+     "excess_ms": {
+      "n": 20,
+      "median": 4.55,
+      "q1": 3.472,
+      "q3": 5.155,
+      "min": 2.744,
+      "max": 6.177
+     },
+     "parts_ms": {
+      "ack_to_client_hello": {
+       "n": 20,
+       "median": 2.475,
+       "q1": 1.871,
+       "q3": 2.619,
+       "min": 1.652,
+       "max": 3.148
+      },
+      "client_hello_to_server_last_byte": {
+       "n": 20,
+       "median": 20.706,
+       "q1": 20.551,
+       "q3": 21.12,
+       "min": 20.409,
+       "max": 21.925
+      },
+      "server_last_byte_to_client_encrypted": {
+       "n": 20,
+       "median": 1.353,
+       "q1": 1.185,
+       "q3": 1.553,
+       "min": 0.616,
+       "max": 1.805
+      }
+     },
+     "not_computed": 0
+    },
+    "tls": {
+     "versions": {
+      "TLS 1.3": 20
+     },
+     "hello_retry_requests": 0,
+     "key_exchange_groups": {
+      "x25519": 20
+     },
+     "client_hello_bytes": {
+      "n": 20,
+      "median": 512.0,
+      "q1": 512.0,
+      "q3": 512.0,
+      "min": 512,
+      "max": 512
+     },
+     "client_hello_segments": {
+      "1": 20
+     },
+     "connections_with_client_hello": {
+      "1": 20
+     }
+    }
+   },
+   "checks": {
+    "winning_family": {
+     "http": {
+      "v6": 20,
+      "v4": 0,
+      "none": 0
+     },
+     "https": {
+      "v6": 20,
+      "v4": 0,
+      "none": 0
+     },
+     "match": true
+    },
+    "tcp_setup": {
+     "delta_median_ms": -0.598,
+     "cis_overlap": false,
+     "match": true
+    },
+    "secure": {
+     "excess_median_ms": 4.55,
+     "match": true
+    }
+   }
+  },
+  {
+   "client": "curl",
+   "scenario": "S6",
+   "label": "AAAA answer delayed 300 ms",
+   "http": {
+    "n": 20,
+    "winners": {
+     "v6": 20,
+     "v4": 0,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 20.812,
+      "q1": 20.722,
+      "q3": 21.126,
+      "min": 20.234,
+      "max": 21.709
+     },
+     "ci95": [
+      20.729,
+      21.035
+     ]
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 302.07,
+     "q1": 302.06,
+     "q3": 302.104,
+     "min": 301.586,
+     "max": 302.915
+    }
+   },
+   "https": {
+    "n": 20,
+    "winners": {
+     "v6": 20,
+     "v4": 0,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 20.712,
+      "q1": 20.531,
+      "q3": 20.924,
+      "min": 20.18,
+      "max": 21.65
+     },
+     "ci95": [
+      20.598,
+      20.854
+     ]
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 301.919,
+     "q1": 301.542,
+     "q3": 302.091,
+     "min": 300.8,
+     "max": 302.626
+    },
+    "secure": {
+     "ttsc_ms": {
+      "n": 20,
+      "median": 46.199,
+      "q1": 45.699,
+      "q3": 46.462,
+      "min": 44.959,
+      "max": 47.373
+     },
+     "secure_minus_setup_ms": {
+      "n": 20,
+      "median": 25.415,
+      "q1": 25.124,
+      "q3": 25.601,
+      "min": 24.57,
+      "max": 26.162
+     },
+     "rtt_win_ms": {
+      "n": 20,
+      "median": 21.0,
+      "q1": 20.862,
+      "q3": 21.113,
+      "min": 20.55,
+      "max": 21.3
+     },
+     "excess_ms": {
+      "n": 20,
+      "median": 4.474,
+      "q1": 4.05,
+      "q3": 4.647,
+      "min": 3.576,
+      "max": 5.349
+     },
+     "parts_ms": {
+      "ack_to_client_hello": {
+       "n": 20,
+       "median": 2.575,
+       "q1": 2.28,
+       "q3": 2.668,
+       "min": 2.016,
+       "max": 3.216
+      },
+      "client_hello_to_server_last_byte": {
+       "n": 20,
+       "median": 21.508,
+       "q1": 21.181,
+       "q3": 21.543,
+       "min": 20.809,
+       "max": 22.067
+      },
+      "server_last_byte_to_client_encrypted": {
+       "n": 20,
+       "median": 1.456,
+       "q1": 1.388,
+       "q3": 1.478,
+       "min": 0.861,
+       "max": 1.777
+      }
+     },
+     "not_computed": 0
+    },
+    "tls": {
+     "versions": {
+      "TLS 1.3": 20
+     },
+     "hello_retry_requests": 0,
+     "key_exchange_groups": {
+      "x25519": 20
+     },
+     "client_hello_bytes": {
+      "n": 20,
+      "median": 512.0,
+      "q1": 512.0,
+      "q3": 512.0,
+      "min": 512,
+      "max": 512
+     },
+     "client_hello_segments": {
+      "1": 20
+     },
+     "connections_with_client_hello": {
+      "1": 20
+     }
+    }
+   },
+   "checks": {
+    "winning_family": {
+     "http": {
+      "v6": 20,
+      "v4": 0,
+      "none": 0
+     },
+     "https": {
+      "v6": 20,
+      "v4": 0,
+      "none": 0
+     },
+     "match": true
+    },
+    "tcp_setup": {
+     "delta_median_ms": -0.1,
+     "cis_overlap": true,
+     "match": true
+    },
+    "secure": {
+     "excess_median_ms": 4.474,
+     "match": true
+    }
+   }
+  },
+  {
+   "client": "chromium",
+   "scenario": "C0",
+   "label": "Healthy baseline (control)",
+   "http": {
+    "n": 20,
+    "winners": {
+     "v6": 20,
+     "v4": 0,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 20.135,
+      "q1": 20.128,
+      "q3": 20.148,
+      "min": 20.108,
+      "max": 20.167
+     },
+     "ci95": [
+      20.13,
+      20.146
+     ]
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 0.894,
+     "q1": 0.783,
+     "q3": 1.026,
+     "min": 0.692,
+     "max": 1.877
+    }
+   },
+   "https": {
+    "n": 20,
+    "winners": {
+     "v6": 20,
+     "v4": 0,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 20.088,
+      "q1": 20.084,
+      "q3": 20.096,
+      "min": 20.074,
+      "max": 20.113
+     },
+     "ci95": [
+      20.085,
+      20.093
+     ]
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 0.764,
+     "q1": 0.703,
+     "q3": 0.891,
+     "min": 0.565,
+     "max": 1.135
+    },
+    "secure": {
+     "ttsc_ms": {
+      "n": 20,
+      "median": 46.615,
+      "q1": 46.255,
+      "q3": 47.294,
+      "min": 45.836,
+      "max": 48.598
+     },
+     "secure_minus_setup_ms": {
+      "n": 20,
+      "median": 26.532,
+      "q1": 26.17,
+      "q3": 27.192,
+      "min": 25.762,
+      "max": 28.507
+     },
+     "rtt_win_ms": {
+      "n": 20,
+      "median": 20.125,
+      "q1": 20.1,
+      "q3": 20.425,
+      "min": 20.1,
+      "max": 20.8
+     },
+     "excess_ms": {
+      "n": 20,
+      "median": 6.431,
+      "q1": 5.995,
+      "q3": 6.808,
+      "min": 5.659,
+      "max": 7.807
+     },
+     "parts_ms": {
+      "ack_to_client_hello": {
+       "n": 20,
+       "median": 0.616,
+       "q1": 0.507,
+       "q3": 0.635,
+       "min": 0.345,
+       "max": 0.833
+      },
+      "client_hello_to_server_last_byte": {
+       "n": 20,
+       "median": 20.538,
+       "q1": 20.509,
+       "q3": 20.565,
+       "min": 20.312,
+       "max": 21.068
+      },
+      "server_last_byte_to_client_encrypted": {
+       "n": 20,
+       "median": 5.394,
+       "q1": 5.074,
+       "q3": 6.022,
+       "min": 4.763,
+       "max": 7.452
+      }
+     },
+     "not_computed": 0,
+     "netlog_ms": {
+      "cert_verifier_job": {
+       "n": 20,
+       "median": 5.0,
+       "q1": 4.0,
+       "q3": 5.25,
+       "min": 4,
+       "max": 7
+      },
+      "ssl_connect": {
+       "n": 20,
+       "median": 26.0,
+       "q1": 26.0,
+       "q3": 27.25,
+       "min": 25,
+       "max": 29
+      },
+      "runs": 20
+     }
+    },
+    "tls": {
+     "versions": {
+      "TLS 1.3": 20
+     },
+     "hello_retry_requests": 0,
+     "key_exchange_groups": {
+      "x25519": 20
+     },
+     "client_hello_bytes": {
+      "n": 20,
+      "median": 1978.0,
+      "q1": 1970.0,
+      "q3": 2010.0,
+      "min": 1914,
+      "max": 2010
+     },
+     "client_hello_segments": {
+      "1": 20
+     },
+     "connections_with_client_hello": {
+      "1": 20
+     }
+    }
+   },
+   "checks": {
+    "winning_family": {
+     "http": {
+      "v6": 20,
+      "v4": 0,
+      "none": 0
+     },
+     "https": {
+      "v6": 20,
+      "v4": 0,
+      "none": 0
+     },
+     "match": true
+    },
+    "tcp_setup": {
+     "delta_median_ms": -0.047,
+     "cis_overlap": false,
+     "match": true
+    },
+    "secure": {
+     "excess_median_ms": 6.431,
+     "match": false
+    }
+   },
+   "same_kernel_http": {
+    "n": 20,
+    "winners": {
+     "v6": 20,
+     "v4": 0,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 20.154,
+      "q1": 20.128,
+      "q3": 20.18,
+      "min": 20.083,
+      "max": 20.249
+     },
+     "ci95": [
+      20.13,
+      20.175
+     ]
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 1.315,
+     "q1": 1.12,
+     "q3": 1.555,
+     "min": 0.75,
+     "max": 1.972
+    }
+   },
+   "setup_steps": {
+    "kernel": {
+     "delta_median_ms": 0.019,
+     "cis_overlap": true
+    },
+    "tls": {
+     "delta_median_ms": -0.066,
+     "cis_overlap": false
+    },
+    "tls_within_expectation": true,
+    "winners_same_kernel_match": true,
+    "note": "kernel = same-kernel HTTP - frozen core; tls = HTTPS - same-kernel HTTP; the same rule as EXPECT applied to tls is shown for reading only and is not one of the pre-registered checks"
+   }
+  },
+  {
+   "client": "chromium",
+   "scenario": "S1",
+   "label": "IPv6 blackhole",
+   "http": {
+    "n": 20,
+    "winners": {
+     "v6": 0,
+     "v4": 20,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 322.392,
+      "q1": 322.115,
+      "q3": 323.402,
+      "min": 321.231,
+      "max": 324.766
+     },
+     "ci95": [
+      322.131,
+      323.289
+     ]
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 0.957,
+     "q1": 0.727,
+     "q3": 1.097,
+     "min": 0.503,
+     "max": 1.306
+    }
+   },
+   "https": {
+    "n": 20,
+    "winners": {
+     "v6": 0,
+     "v4": 20,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 321.568,
+      "q1": 321.001,
+      "q3": 322.112,
+      "min": 320.339,
+      "max": 324.226
+     },
+     "ci95": [
+      321.065,
+      321.926
+     ]
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 0.839,
+     "q1": 0.722,
+     "q3": 0.988,
+     "min": 0.567,
+     "max": 1.19
+    },
+    "secure": {
+     "ttsc_ms": {
+      "n": 20,
+      "median": 350.093,
+      "q1": 348.274,
+      "q3": 351.568,
+      "min": 346.544,
+      "max": 354.673
+     },
+     "secure_minus_setup_ms": {
+      "n": 20,
+      "median": 28.345,
+      "q1": 27.308,
+      "q3": 29.339,
+      "min": 25.974,
+      "max": 30.965
+     },
+     "rtt_win_ms": {
+      "n": 20,
+      "median": 20.4,
+      "q1": 20.137,
+      "q3": 20.662,
+      "min": 20.1,
+      "max": 20.95
+     },
+     "excess_ms": {
+      "n": 20,
+      "median": 8.122,
+      "q1": 7.096,
+      "q3": 8.747,
+      "min": 5.224,
+      "max": 10.147
+     },
+     "parts_ms": {
+      "ack_to_client_hello": {
+       "n": 20,
+       "median": 1.006,
+       "q1": 0.849,
+       "q3": 1.129,
+       "min": 0.637,
+       "max": 1.371
+      },
+      "client_hello_to_server_last_byte": {
+       "n": 20,
+       "median": 20.88,
+       "q1": 20.704,
+       "q3": 21.182,
+       "min": 20.314,
+       "max": 23.295
+      },
+      "server_last_byte_to_client_encrypted": {
+       "n": 20,
+       "median": 6.134,
+       "q1": 5.373,
+       "q3": 7.093,
+       "min": 4.617,
+       "max": 7.946
+      }
+     },
+     "not_computed": 0,
+     "netlog_ms": {
+      "cert_verifier_job": {
+       "n": 20,
+       "median": 5.0,
+       "q1": 5.0,
+       "q3": 6.0,
+       "min": 4,
+       "max": 7
+      },
+      "ssl_connect": {
+       "n": 20,
+       "median": 28.0,
+       "q1": 27.0,
+       "q3": 29.0,
+       "min": 25,
+       "max": 31
+      },
+      "runs": 20
+     }
+    },
+    "tls": {
+     "versions": {
+      "TLS 1.3": 20
+     },
+     "hello_retry_requests": 0,
+     "key_exchange_groups": {
+      "x25519": 20
+     },
+     "client_hello_bytes": {
+      "n": 20,
+      "median": 1978.0,
+      "q1": 1938.0,
+      "q3": 2010.0,
+      "min": 1914,
+      "max": 2010
+     },
+     "client_hello_segments": {
+      "1": 20
+     },
+     "connections_with_client_hello": {
+      "1": 20
+     }
+    }
+   },
+   "checks": {
+    "winning_family": {
+     "http": {
+      "v6": 0,
+      "v4": 20,
+      "none": 0
+     },
+     "https": {
+      "v6": 0,
+      "v4": 20,
+      "none": 0
+     },
+     "match": true
+    },
+    "tcp_setup": {
+     "delta_median_ms": -0.824,
+     "cis_overlap": false,
+     "match": true
+    },
+    "secure": {
+     "excess_median_ms": 8.122,
+     "match": false
+    }
+   },
+   "same_kernel_http": {
+    "n": 20,
+    "winners": {
+     "v6": 0,
+     "v4": 20,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 321.684,
+      "q1": 321.111,
+      "q3": 322.079,
+      "min": 320.459,
+      "max": 323.515
+     },
+     "ci95": [
+      321.188,
+      321.852
+     ]
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 1.179,
+     "q1": 1.019,
+     "q3": 1.361,
+     "min": 0.49,
+     "max": 1.699
+    }
+   },
+   "setup_steps": {
+    "kernel": {
+     "delta_median_ms": -0.708,
+     "cis_overlap": false
+    },
+    "tls": {
+     "delta_median_ms": -0.116,
+     "cis_overlap": true
+    },
+    "tls_within_expectation": true,
+    "winners_same_kernel_match": true,
+    "note": "kernel = same-kernel HTTP - frozen core; tls = HTTPS - same-kernel HTTP; the same rule as EXPECT applied to tls is shown for reading only and is not one of the pre-registered checks"
+   }
+  },
+  {
+   "client": "chromium",
+   "scenario": "S2",
+   "label": "IPv6 +600 ms RTT",
+   "http": {
+    "n": 20,
+    "winners": {
+     "v6": 0,
+     "v4": 20,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 321.986,
+      "q1": 321.593,
+      "q3": 322.708,
+      "min": 320.474,
+      "max": 323.948
+     },
+     "ci95": [
+      321.642,
+      322.577
+     ]
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 0.887,
+     "q1": 0.698,
+     "q3": 1.102,
+     "min": 0.52,
+     "max": 1.29
+    }
+   },
+   "https": {
+    "n": 20,
+    "winners": {
+     "v6": 0,
+     "v4": 20,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 321.162,
+      "q1": 320.632,
+      "q3": 322.026,
+      "min": 320.196,
+      "max": 323.187
+     },
+     "ci95": [
+      320.657,
+      321.826
+     ]
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 0.792,
+     "q1": 0.726,
+     "q3": 0.919,
+     "min": 0.599,
+     "max": 1.364
+    },
+    "secure": {
+     "ttsc_ms": {
+      "n": 20,
+      "median": 348.763,
+      "q1": 347.535,
+      "q3": 351.519,
+      "min": 346.707,
+      "max": 353.585
+     },
+     "secure_minus_setup_ms": {
+      "n": 20,
+      "median": 27.854,
+      "q1": 26.955,
+      "q3": 29.123,
+      "min": 26.116,
+      "max": 31.015
+     },
+     "rtt_win_ms": {
+      "n": 20,
+      "median": 20.55,
+      "q1": 20.15,
+      "q3": 20.912,
+      "min": 20.1,
+      "max": 21.15
+     },
+     "excess_ms": {
+      "n": 20,
+      "median": 7.568,
+      "q1": 6.542,
+      "q3": 8.479,
+      "min": 5.966,
+      "max": 9.865
+     },
+     "parts_ms": {
+      "ack_to_client_hello": {
+       "n": 20,
+       "median": 0.97,
+       "q1": 0.874,
+       "q3": 1.097,
+       "min": 0.316,
+       "max": 1.219
+      },
+      "client_hello_to_server_last_byte": {
+       "n": 20,
+       "median": 20.924,
+       "q1": 20.668,
+       "q3": 21.292,
+       "min": 20.371,
+       "max": 22.524
+      },
+      "server_last_byte_to_client_encrypted": {
+       "n": 20,
+       "median": 5.78,
+       "q1": 5.407,
+       "q3": 6.925,
+       "min": 4.954,
+       "max": 7.825
+      }
+     },
+     "not_computed": 0,
+     "netlog_ms": {
+      "cert_verifier_job": {
+       "n": 20,
+       "median": 5.0,
+       "q1": 5.0,
+       "q3": 6.0,
+       "min": 4,
+       "max": 7
+      },
+      "ssl_connect": {
+       "n": 20,
+       "median": 28.0,
+       "q1": 27.0,
+       "q3": 29.0,
+       "min": 26,
+       "max": 31
+      },
+      "runs": 20
+     }
+    },
+    "tls": {
+     "versions": {
+      "TLS 1.3": 20
+     },
+     "hello_retry_requests": 0,
+     "key_exchange_groups": {
+      "x25519": 20
+     },
+     "client_hello_bytes": {
+      "n": 20,
+      "median": 1946.0,
+      "q1": 1914.0,
+      "q3": 2010.0,
+      "min": 1914,
+      "max": 2010
+     },
+     "client_hello_segments": {
+      "1": 20
+     },
+     "connections_with_client_hello": {
+      "1": 20
+     }
+    }
+   },
+   "checks": {
+    "winning_family": {
+     "http": {
+      "v6": 0,
+      "v4": 20,
+      "none": 0
+     },
+     "https": {
+      "v6": 0,
+      "v4": 20,
+      "none": 0
+     },
+     "match": true
+    },
+    "tcp_setup": {
+     "delta_median_ms": -0.824,
+     "cis_overlap": true,
+     "match": true
+    },
+    "secure": {
+     "excess_median_ms": 7.568,
+     "match": false
+    }
+   }
+  },
+  {
+   "client": "chromium",
+   "scenario": "S3",
+   "label": "IPv6 +150 ms RTT",
+   "http": {
+    "n": 20,
+    "winners": {
+     "v6": 20,
+     "v4": 0,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 171.109,
+      "q1": 170.672,
+      "q3": 172.36,
+      "min": 170.145,
+      "max": 172.785
+     },
+     "ci95": [
+      170.678,
+      172.148
+     ]
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 0.844,
+     "q1": 0.748,
+     "q3": 1.018,
+     "min": 0.472,
+     "max": 1.195
+    }
+   },
+   "https": {
+    "n": 20,
+    "winners": {
+     "v6": 20,
+     "v4": 0,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 170.182,
+      "q1": 170.128,
+      "q3": 171.362,
+      "min": 170.091,
+      "max": 172.184
+     },
+     "ci95": [
+      170.138,
+      171.309
+     ]
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 0.915,
+     "q1": 0.821,
+     "q3": 1.014,
+     "min": 0.571,
+     "max": 1.216
+    },
+    "secure": {
+     "ttsc_ms": {
+      "n": 20,
+      "median": 348.525,
+      "q1": 347.954,
+      "q3": 349.779,
+      "min": 346.532,
+      "max": 351.824
+     },
+     "secure_minus_setup_ms": {
+      "n": 20,
+      "median": 177.933,
+      "q1": 177.323,
+      "q3": 178.364,
+      "min": 176.077,
+      "max": 181.647
+     },
+     "rtt_win_ms": {
+      "n": 20,
+      "median": 171.0,
+      "q1": 170.0,
+      "q3": 171.0,
+      "min": 170.0,
+      "max": 171.0
+     },
+     "excess_ms": {
+      "n": 20,
+      "median": 7.26,
+      "q1": 6.931,
+      "q3": 7.522,
+      "min": 5.077,
+      "max": 10.647
+     },
+     "parts_ms": {
+      "ack_to_client_hello": {
+       "n": 20,
+       "median": 0.964,
+       "q1": 0.719,
+       "q3": 1.105,
+       "min": 0.677,
+       "max": 1.242
+      },
+      "client_hello_to_server_last_byte": {
+       "n": 20,
+       "median": 171.1,
+       "q1": 170.887,
+       "q3": 171.528,
+       "min": 170.309,
+       "max": 172.792
+      },
+      "server_last_byte_to_client_encrypted": {
+       "n": 20,
+       "median": 5.85,
+       "q1": 5.248,
+       "q3": 6.245,
+       "min": 4.814,
+       "max": 8.599
+      }
+     },
+     "not_computed": 0,
+     "netlog_ms": {
+      "cert_verifier_job": {
+       "n": 20,
+       "median": 5.0,
+       "q1": 4.75,
+       "q3": 6.0,
+       "min": 4,
+       "max": 8
+      },
+      "ssl_connect": {
+       "n": 20,
+       "median": 177.0,
+       "q1": 177.0,
+       "q3": 178.0,
+       "min": 176,
+       "max": 182
+      },
+      "runs": 20
+     }
+    },
+    "tls": {
+     "versions": {
+      "TLS 1.3": 20
+     },
+     "hello_retry_requests": 0,
+     "key_exchange_groups": {
+      "x25519": 20
+     },
+     "client_hello_bytes": {
+      "n": 20,
+      "median": 1978.0,
+      "q1": 1946.0,
+      "q3": 2010.0,
+      "min": 1914,
+      "max": 2010
+     },
+     "client_hello_segments": {
+      "1": 20
+     },
+     "connections_with_client_hello": {
+      "1": 20
+     }
+    }
+   },
+   "checks": {
+    "winning_family": {
+     "http": {
+      "v6": 20,
+      "v4": 0,
+      "none": 0
+     },
+     "https": {
+      "v6": 20,
+      "v4": 0,
+      "none": 0
+     },
+     "match": true
+    },
+    "tcp_setup": {
+     "delta_median_ms": -0.927,
+     "cis_overlap": true,
+     "match": true
+    },
+    "secure": {
+     "excess_median_ms": 7.26,
+     "match": false
+    }
+   }
+  },
+  {
+   "client": "chromium",
+   "scenario": "S4",
+   "label": "IPv4 blackhole",
+   "http": {
+    "n": 20,
+    "winners": {
+     "v6": 20,
+     "v4": 0,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 20.139,
+      "q1": 20.124,
+      "q3": 20.147,
+      "min": 20.104,
+      "max": 20.176
+     },
+     "ci95": [
+      20.124,
+      20.145
+     ]
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 0.966,
+     "q1": 0.719,
+     "q3": 1.035,
+     "min": 0.436,
+     "max": 1.232
+    }
+   },
+   "https": {
+    "n": 20,
+    "winners": {
+     "v6": 20,
+     "v4": 0,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 20.091,
+      "q1": 20.088,
+      "q3": 20.099,
+      "min": 20.065,
+      "max": 20.115
+     },
+     "ci95": [
+      20.089,
+      20.098
+     ]
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 0.734,
+     "q1": 0.641,
+     "q3": 0.858,
+     "min": 0.425,
+     "max": 1.157
+    },
+    "secure": {
+     "ttsc_ms": {
+      "n": 20,
+      "median": 46.095,
+      "q1": 45.954,
+      "q3": 46.775,
+      "min": 45.478,
+      "max": 47.555
+     },
+     "secure_minus_setup_ms": {
+      "n": 20,
+      "median": 26.024,
+      "q1": 25.845,
+      "q3": 26.699,
+      "min": 25.38,
+      "max": 27.44
+     },
+     "rtt_win_ms": {
+      "n": 20,
+      "median": 20.1,
+      "q1": 20.1,
+      "q3": 20.1,
+      "min": 20.1,
+      "max": 20.25
+     },
+     "excess_ms": {
+      "n": 20,
+      "median": 5.924,
+      "q1": 5.716,
+      "q3": 6.574,
+      "min": 5.28,
+      "max": 7.34
+     },
+     "parts_ms": {
+      "ack_to_client_hello": {
+       "n": 20,
+       "median": 0.611,
+       "q1": 0.424,
+       "q3": 0.647,
+       "min": 0.372,
+       "max": 0.72
+      },
+      "client_hello_to_server_last_byte": {
+       "n": 20,
+       "median": 20.471,
+       "q1": 20.38,
+       "q3": 20.523,
+       "min": 20.316,
+       "max": 20.958
+      },
+      "server_last_byte_to_client_encrypted": {
+       "n": 20,
+       "median": 5.013,
+       "q1": 4.838,
+       "q3": 5.551,
+       "min": 4.403,
+       "max": 6.426
+      }
+     },
+     "not_computed": 0,
+     "netlog_ms": {
+      "cert_verifier_job": {
+       "n": 20,
+       "median": 5.0,
+       "q1": 4.0,
+       "q3": 5.0,
+       "min": 4,
+       "max": 6
+      },
+      "ssl_connect": {
+       "n": 20,
+       "median": 26.0,
+       "q1": 26.0,
+       "q3": 26.25,
+       "min": 25,
+       "max": 27
+      },
+      "runs": 20
+     }
+    },
+    "tls": {
+     "versions": {
+      "TLS 1.3": 20
+     },
+     "hello_retry_requests": 0,
+     "key_exchange_groups": {
+      "x25519": 20
+     },
+     "client_hello_bytes": {
+      "n": 20,
+      "median": 1946.0,
+      "q1": 1914.0,
+      "q3": 1978.0,
+      "min": 1914,
+      "max": 2010
+     },
+     "client_hello_segments": {
+      "1": 20
+     },
+     "connections_with_client_hello": {
+      "1": 20
+     }
+    }
+   },
+   "checks": {
+    "winning_family": {
+     "http": {
+      "v6": 20,
+      "v4": 0,
+      "none": 0
+     },
+     "https": {
+      "v6": 20,
+      "v4": 0,
+      "none": 0
+     },
+     "match": true
+    },
+    "tcp_setup": {
+     "delta_median_ms": -0.048,
+     "cis_overlap": false,
+     "match": true
+    },
+    "secure": {
+     "excess_median_ms": 5.924,
+     "match": false
+    }
+   }
+  },
+  {
+   "client": "chromium",
+   "scenario": "S5",
+   "label": "IPv4 +600 ms RTT",
+   "http": {
+    "n": 20,
+    "winners": {
+     "v6": 20,
+     "v4": 0,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 20.139,
+      "q1": 20.13,
+      "q3": 20.146,
+      "min": 20.115,
+      "max": 20.159
+     },
+     "ci95": [
+      20.133,
+      20.143
+     ]
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 0.939,
+     "q1": 0.736,
+     "q3": 1.125,
+     "min": 0.606,
+     "max": 1.322
+    }
+   },
+   "https": {
+    "n": 20,
+    "winners": {
+     "v6": 20,
+     "v4": 0,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 20.129,
+      "q1": 20.094,
+      "q3": 20.143,
+      "min": 20.068,
+      "max": 20.199
+     },
+     "ci95": [
+      20.097,
+      20.142
+     ]
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 0.817,
+     "q1": 0.725,
+     "q3": 0.919,
+     "min": 0.629,
+     "max": 1.128
+    },
+    "secure": {
+     "ttsc_ms": {
+      "n": 20,
+      "median": 47.128,
+      "q1": 46.68,
+      "q3": 47.588,
+      "min": 45.732,
+      "max": 48.288
+     },
+     "secure_minus_setup_ms": {
+      "n": 20,
+      "median": 26.98,
+      "q1": 26.572,
+      "q3": 27.438,
+      "min": 25.644,
+      "max": 28.153
+     },
+     "rtt_win_ms": {
+      "n": 20,
+      "median": 20.8,
+      "q1": 20.488,
+      "q3": 21.062,
+      "min": 20.1,
+      "max": 21.2
+     },
+     "excess_ms": {
+      "n": 20,
+      "median": 6.337,
+      "q1": 5.864,
+      "q3": 6.617,
+      "min": 4.644,
+      "max": 7.452
+     },
+     "parts_ms": {
+      "ack_to_client_hello": {
+       "n": 20,
+       "median": 0.734,
+       "q1": 0.618,
+       "q3": 0.756,
+       "min": 0.462,
+       "max": 0.84
+      },
+      "client_hello_to_server_last_byte": {
+       "n": 20,
+       "median": 20.644,
+       "q1": 20.581,
+       "q3": 20.675,
+       "min": 20.427,
+       "max": 21.064
+      },
+      "server_last_byte_to_client_encrypted": {
+       "n": 20,
+       "median": 5.539,
+       "q1": 5.215,
+       "q3": 6.199,
+       "min": 4.426,
+       "max": 6.67
+      }
+     },
+     "not_computed": 0,
+     "netlog_ms": {
+      "cert_verifier_job": {
+       "n": 20,
+       "median": 5.0,
+       "q1": 5.0,
+       "q3": 6.0,
+       "min": 4,
+       "max": 6
+      },
+      "ssl_connect": {
+       "n": 20,
+       "median": 27.0,
+       "q1": 26.75,
+       "q3": 27.0,
+       "min": 26,
+       "max": 28
+      },
+      "runs": 20
+     }
+    },
+    "tls": {
+     "versions": {
+      "TLS 1.3": 20
+     },
+     "hello_retry_requests": 0,
+     "key_exchange_groups": {
+      "x25519": 20
+     },
+     "client_hello_bytes": {
+      "n": 20,
+      "median": 1962.0,
+      "q1": 1946.0,
+      "q3": 1986.0,
+      "min": 1914,
+      "max": 2010
+     },
+     "client_hello_segments": {
+      "1": 20
+     },
+     "connections_with_client_hello": {
+      "1": 20
+     }
+    }
+   },
+   "checks": {
+    "winning_family": {
+     "http": {
+      "v6": 20,
+      "v4": 0,
+      "none": 0
+     },
+     "https": {
+      "v6": 20,
+      "v4": 0,
+      "none": 0
+     },
+     "match": true
+    },
+    "tcp_setup": {
+     "delta_median_ms": -0.01,
+     "cis_overlap": true,
+     "match": true
+    },
+    "secure": {
+     "excess_median_ms": 6.337,
+     "match": false
+    }
+   }
+  },
+  {
+   "client": "chromium",
+   "scenario": "S6",
+   "label": "AAAA answer delayed 300 ms",
+   "http": {
+    "n": 20,
+    "winners": {
+     "v6": 20,
+     "v4": 0,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 21.317,
+      "q1": 20.701,
+      "q3": 22.179,
+      "min": 20.166,
+      "max": 22.739
+     },
+     "ci95": [
+      20.812,
+      22.154
+     ]
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 301.851,
+     "q1": 301.507,
+     "q3": 302.389,
+     "min": 300.577,
+     "max": 304.467
+    }
+   },
+   "https": {
+    "n": 20,
+    "winners": {
+     "v6": 20,
+     "v4": 0,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 21.021,
+      "q1": 20.582,
+      "q3": 22.285,
+      "min": 20.064,
+      "max": 24.452
+     },
+     "ci95": [
+      20.632,
+      22.243
+     ]
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 301.318,
+     "q1": 300.928,
+     "q3": 301.788,
+     "min": 300.527,
+     "max": 303.198
+    },
+    "secure": {
+     "ttsc_ms": {
+      "n": 20,
+      "median": 48.876,
+      "q1": 48.393,
+      "q3": 50.549,
+      "min": 47.006,
+      "max": 52.644
+     },
+     "secure_minus_setup_ms": {
+      "n": 20,
+      "median": 27.876,
+      "q1": 27.545,
+      "q3": 28.304,
+      "min": 26.528,
+      "max": 30.656
+     },
+     "rtt_win_ms": {
+      "n": 20,
+      "median": 21.05,
+      "q1": 20.887,
+      "q3": 21.113,
+      "min": 20.7,
+      "max": 21.25
+     },
+     "excess_ms": {
+      "n": 20,
+      "median": 6.851,
+      "q1": 6.37,
+      "q3": 7.272,
+      "min": 5.378,
+      "max": 9.806
+     },
+     "parts_ms": {
+      "ack_to_client_hello": {
+       "n": 20,
+       "median": 0.7,
+       "q1": 0.565,
+       "q3": 1.041,
+       "min": 0.497,
+       "max": 1.282
+      },
+      "client_hello_to_server_last_byte": {
+       "n": 20,
+       "median": 21.206,
+       "q1": 20.944,
+       "q3": 22.192,
+       "min": 20.618,
+       "max": 22.86
+      },
+      "server_last_byte_to_client_encrypted": {
+       "n": 20,
+       "median": 5.659,
+       "q1": 5.45,
+       "q3": 5.974,
+       "min": 4.809,
+       "max": 6.77
+      }
+     },
+     "not_computed": 0,
+     "netlog_ms": {
+      "cert_verifier_job": {
+       "n": 20,
+       "median": 5.0,
+       "q1": 5.0,
+       "q3": 5.0,
+       "min": 4,
+       "max": 6
+      },
+      "ssl_connect": {
+       "n": 20,
+       "median": 27.5,
+       "q1": 27.0,
+       "q3": 28.0,
+       "min": 27,
+       "max": 30
+      },
+      "runs": 20
+     }
+    },
+    "tls": {
+     "versions": {
+      "TLS 1.3": 20
+     },
+     "hello_retry_requests": 0,
+     "key_exchange_groups": {
+      "x25519": 20
+     },
+     "client_hello_bytes": {
+      "n": 20,
+      "median": 1946.0,
+      "q1": 1914.0,
+      "q3": 1986.0,
+      "min": 1914,
+      "max": 2010
+     },
+     "client_hello_segments": {
+      "1": 20
+     },
+     "connections_with_client_hello": {
+      "1": 20
+     }
+    }
+   },
+   "checks": {
+    "winning_family": {
+     "http": {
+      "v6": 20,
+      "v4": 0,
+      "none": 0
+     },
+     "https": {
+      "v6": 20,
+      "v4": 0,
+      "none": 0
+     },
+     "match": true
+    },
+    "tcp_setup": {
+     "delta_median_ms": -0.296,
+     "cis_overlap": true,
+     "match": true
+    },
+    "secure": {
+     "excess_median_ms": 6.851,
+     "match": false
+    }
+   }
+  }
+ ],
+ "mismatches": [
+  {
+   "client": "chromium",
+   "scenario": "C0",
+   "check": "secure",
+   "excess_median_ms": 6.431
+  },
+  {
+   "client": "chromium",
+   "scenario": "S1",
+   "check": "secure",
+   "excess_median_ms": 8.122
+  },
+  {
+   "client": "chromium",
+   "scenario": "S2",
+   "check": "secure",
+   "excess_median_ms": 7.568
+  },
+  {
+   "client": "chromium",
+   "scenario": "S3",
+   "check": "secure",
+   "excess_median_ms": 7.26
+  },
+  {
+   "client": "chromium",
+   "scenario": "S4",
+   "check": "secure",
+   "excess_median_ms": 5.924
+  },
+  {
+   "client": "chromium",
+   "scenario": "S5",
+   "check": "secure",
+   "excess_median_ms": 6.337
+  },
+  {
+   "client": "chromium",
+   "scenario": "S6",
+   "check": "secure",
+   "excess_median_ms": 6.851
+  }
+ ],
+ "provenance": {
+  "http": {
+   "dataset": "docs/dataset.md",
+   "sessions": 14,
+   "client_versions": {
+    "curl": [
+     "curl 8.5.0 (x86_64-pc-linux-gnu) libcurl/8.5.0 OpenSSL/3.0.13 zlib/1.3 brotli/1.1.0 zstd/1.5.5 libidn2/2.3.7 libpsl/0.21.2 (+libidn2/2.3.7) libssh/0.10.6/openssl/zlib nghttp2/1.59.0 librtmp/2.3 OpenLDAP/2.6.10"
+    ],
+    "chromium": [
+     "Chromium 156.0.8078.4"
+    ]
+   },
+   "code_versions": [
+    "ecba28c"
+   ],
+   "server": [
+    "nginx version: nginx/1.24.0 (Ubuntu), src/config/nginx.conf (HTTP/1.1, keep-alive off)"
+   ],
+   "kernels": [
+    "7.0.0-38-generic"
+   ]
+  },
+  "https": {
+   "dataset": "docs/datasets/https-core.md",
+   "sessions": 14,
+   "client_versions": {
+    "curl": [
+     "curl 8.5.0 (x86_64-pc-linux-gnu) libcurl/8.5.0 OpenSSL/3.0.13 zlib/1.3 brotli/1.1.0 zstd/1.5.5 libidn2/2.3.7 libpsl/0.21.2 (+libidn2/2.3.7) libssh/0.10.6/openssl/zlib nghttp2/1.59.0 librtmp/2.3 OpenLDAP/2.6.10"
+    ],
+    "chromium": [
+     "Chromium 156.0.8078.4"
+    ]
+   },
+   "code_versions": [
+    "aa8eebf"
+   ],
+   "server": [
+    "nginx version: nginx/1.24.0 (Ubuntu), src/config/nginx_https.conf rendered per session (HTTP/1.1 over TLS 1.3 on port 443, keep-alive off, no session resumption)"
+   ],
+   "kernels": [
+    "7.0.0-43-generic"
+   ]
+  },
+  "control": {
+   "dataset": "docs/datasets/veth-control-43.md",
+   "sessions": 4,
+   "client_versions": {
+    "curl": [
+     "curl 8.5.0 (x86_64-pc-linux-gnu) libcurl/8.5.0 OpenSSL/3.0.13 zlib/1.3 brotli/1.1.0 zstd/1.5.5 libidn2/2.3.7 libpsl/0.21.2 (+libidn2/2.3.7) libssh/0.10.6/openssl/zlib nghttp2/1.59.0 librtmp/2.3 OpenLDAP/2.6.10"
+    ],
+    "chromium": [
+     "Chromium 156.0.8078.4"
+    ]
+   },
+   "code_versions": [
+    "aa8eebf"
+   ],
+   "server": [
+    "nginx version: nginx/1.24.0 (Ubuntu), src/config/nginx.conf (HTTP/1.1, keep-alive off)"
+   ],
+   "kernels": [
+    "7.0.0-43-generic"
+   ]
+  }
+ },
+ "kernel_confound": {
+  "kernels": {
+   "http": [
+    "7.0.0-38-generic"
+   ],
+   "https": [
+    "7.0.0-43-generic"
+   ]
+  },
+  "differ": true,
+  "known_shift": {
+   "cell": "curl S1, plain HTTP",
+   "delta_median_ms": -0.618,
+   "cis_overlap": false,
+   "kernels": [
+    "7.0.0-38-generic (core)",
+    "7.0.0-43-generic (variant-control)"
+   ],
+   "source": "docs/report.md L10; docs/datasets/variant-control.md"
+  },
+  "note": "The two datasets ran on different kernels, so every HTTPS - HTTP difference mixes TLS with the kernel change (and the time between campaigns).",
+  "same_kernel_control": {
+   "dataset": "docs/datasets/veth-control-43.md",
+   "kernels": [
+    "7.0.0-43-generic"
+   ]
+  }
+ }
+}

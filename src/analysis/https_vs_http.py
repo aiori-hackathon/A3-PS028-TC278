@@ -45,6 +45,10 @@ REPO = Path(__file__).resolve().parents[2]
 OUT = REPO / "docs" / "figures"
 DATA_FILE = "https_vs_http_data.json"
 HTTPS_DATASET = "https-core"
+# Same-kernel plain-HTTP control (docs/datasets/veth-control-43.md): C0 and S1, run on https-core's kernel on
+# the same day, after the HTTPS campaign and before this comparison was first run. It is shown NEXT TO the
+# frozen core, never instead of it: the checks against EXPECT stay against the frozen core.
+CONTROL_DATASET = "veth-control-43"
 CLIENTS = ("curl", "chromium")
 SCENARIOS = ("C0", "S1", "S2", "S3", "S4", "S5", "S6")
 EXPECT = {
@@ -65,13 +69,40 @@ SAME_KERNEL_CONTROL = {"scenarios": ["C0", "S1"], "clients": list(CLIENTS), "rep
                        "command": "sudo .venv/bin/python src/runner/run_matrix.py "
                                   "--only C0:curl,C0:chromium,S1:curl,S1:chromium"}
 TAGS = {"winning_family": "Packet-level (pcap)", "tcp_setup": "Packet-level (pcap)",
-        "secure": "Packet-level (pcap)", "excess": "Derived (pcap − lab RTT)", "dns": "Packet-level (pcap)"}
+        "secure": "Packet-level (pcap)", "excess": "Derived (pcap − lab RTT)", "dns": "Packet-level (pcap)",
+        "netlog": "Client log"}
 
 
 # --- per run (pure) -------------------------------------------------------------------------------
 
 def _val(f: dict | None):
     return f["value"] if f and f.get("status") == "computed" else None
+
+
+def netlog_tls(path: Path) -> dict | None:
+    """Client log (Chromium NetLog, whole-millisecond times): for the first SSL_CONNECT that completed, its
+    duration and the duration of the CERT_VERIFIER_JOB that ran on that socket. None if either is missing."""
+    d = json.loads(path.read_text(encoding="utf-8"))
+    ty = {v: k for k, v in d["constants"]["logEventTypes"].items()}
+    ph = {v: k for k, v in d["constants"]["logEventPhase"].items()}
+    begin, job_begin, job_ms = {}, {}, {}
+    for e in d["events"]:
+        n, p, sid, t = ty.get(e["type"]), ph.get(e["phase"]), e["source"]["id"], int(e["time"])
+        if n == "SSL_CONNECT" and p == "PHASE_BEGIN":
+            begin[sid] = t
+        elif n == "CERT_VERIFIER_REQUEST_BOUND_TO_JOB":     # logged on the socket, after the job began
+            job_begin.setdefault(e["params"]["source_dependency"]["id"], [None, None])[0] = sid
+        elif n == "CERT_VERIFIER_JOB" and p == "PHASE_BEGIN":
+            job_begin.setdefault(sid, [None, None])[1] = t
+        elif n == "CERT_VERIFIER_JOB" and p == "PHASE_END" and sid in job_begin:
+            sock, t0 = job_begin[sid]
+            if sock is not None and t0 is not None:
+                job_ms[sock] = t - t0
+        elif n == "SSL_CONNECT" and p == "PHASE_END" and "cipher_suite" in e.get("params", {}) and sid in begin:
+            if sid not in job_ms:
+                return None
+            return {"ssl_connect_ms": t - begin[sid], "cert_verifier_job_ms": job_ms[sid]}
+    return None
 
 
 def run_row(r: dict) -> dict:
@@ -91,6 +122,9 @@ def run_row(r: dict) -> dict:
                client_hello_bytes=_val(t["client_hello_bytes"]), client_hello_segments=_val(t["client_hello_segments"]),
                connections_with_client_hello=_val(t["connections_with_client_hello"]),
                key_exchange_group=_val(t["key_exchange_group"]))
+    nl = (r.get("outcome", {}).get("client_report") or {}).get("netlog_path")
+    if nl and (REPO / nl).is_file():
+        row["netlog"] = netlog_tls(REPO / nl)
     if ttsc is not None and setup is not None:
         row["secure_minus_setup_ms"] = round(ttsc - setup, 3)
         if rtt is not None:
@@ -138,6 +172,10 @@ def compare_cell(http: list[dict], https: list[dict]) -> dict:
                            for k in ("ack_to_client_hello", "client_hello_to_server_last_byte",
                                      "server_last_byte_to_client_encrypted")},
               "not_computed": sum(1 for r in https if r.get("ttsc_ms") is None)}
+    nls = [r["netlog"] for r in https if r.get("netlog")]
+    if nls:   # Chromium only: Client log, whole milliseconds
+        secure["netlog_ms"] = {"cert_verifier_job": _stats(x["cert_verifier_job_ms"] for x in nls),
+                               "ssl_connect": _stats(x["ssl_connect_ms"] for x in nls), "runs": len(nls)}
     tls = {"versions": dict(Counter(str(r.get("version")) for r in https)),
            "hello_retry_requests": sum(1 for r in https if r.get("hrr")),
            "key_exchange_groups": dict(Counter(str(r.get("key_exchange_group")) for r in https)),
@@ -187,6 +225,39 @@ def compare(http_cells: dict, https_cells: dict, labels: dict | None = None) -> 
     return {"expectations": EXPECT, "evidence_tags": TAGS, "cells": cells, "mismatches": mismatches}
 
 
+def _shift(a: dict, b: dict) -> dict | None:
+    """b - a for two _setup() results: median difference and whether the 95% CIs overlap."""
+    am, bm = (a["stats"] or {}).get("median"), (b["stats"] or {}).get("median")
+    if am is None or bm is None:
+        return None
+    x, y = a["ci95"], b["ci95"]
+    overlap = None if x is None or y is None else not (x[1] < y[0] or y[1] < x[0])
+    return {"delta_median_ms": round(bm - am, 3), "cis_overlap": overlap}
+
+
+def add_same_kernel(d: dict, control_cells: dict) -> dict:
+    """Put the same-kernel HTTP cells next to the frozen core and split HTTPS - core into two steps:
+    kernel (control - core, both plain HTTP) and TLS (HTTPS - control, same kernel). Both Packet-level (pcap).
+    The pre-registered checks and the mismatch list are not touched."""
+    lim = EXPECT["tcp_setup_ms"]["max_abs_median_difference"]
+    for cell in d["cells"]:
+        rows = control_cells.get((cell["client"], cell["scenario"]))
+        if not rows:
+            continue
+        ctl = _setup(rows)
+        kern, tls = _shift(cell["http"]["tcp_setup"], ctl), _shift(ctl, cell["https"]["tcp_setup"])
+        cell["same_kernel_http"] = {"n": len(rows), "winners": _winners(rows), "tcp_setup": ctl,
+                                    "dns_ms": _stats(r["dns_ms"] for r in rows)}
+        cell["setup_steps"] = {
+            "kernel": kern, "tls": tls,
+            "tls_within_expectation": None if tls is None else not (abs(tls["delta_median_ms"]) > lim
+                                                                     and tls["cis_overlap"] is False),
+            "winners_same_kernel_match": _winners(rows) == cell["https"]["winners"],
+            "note": "kernel = same-kernel HTTP - frozen core; tls = HTTPS - same-kernel HTTP; the same rule as "
+                    "EXPECT applied to tls is shown for reading only and is not one of the pre-registered checks"}
+    return d
+
+
 def kernel_confound(kernels: dict, mismatches: list[dict]) -> dict:
     """kernels: {"http": [...], "https": [...]} from the records. A difference is a confound for every
     HTTP/HTTPS difference; a TCP setup mismatch then calls for the same-kernel HTTP control first."""
@@ -216,11 +287,12 @@ def collect() -> dict:
     out = {}
     cells = {}
     provenance = {}
-    for scheme, name in (("http", "core"), ("https", HTTPS_DATASET)):
+    for scheme, name in (("http", "core"), ("https", HTTPS_DATASET), ("control", CONTROL_DATASET)):
         m = load_dataset(name)
-        if m.shape.scheme != scheme:
-            raise ValueError(f"dataset {name} is {m.shape.scheme}, expected {scheme}")
-        load_runs(m.sessions, expected=m.shape.reps, repo=None, adaptive=m.shape.adaptive, scheme=scheme)  # refusals
+        want = "http" if scheme == "control" else scheme
+        if m.shape.scheme != want:
+            raise ValueError(f"dataset {name} is {m.shape.scheme}, expected {want}")
+        load_runs(m.sessions, expected=m.shape.reps, repo=None, adaptive=m.shape.adaptive, scheme=want)  # refusals
         recs = load_records({sid for _, _, sid in m.sessions})
         cells[scheme] = {k: [run_row(r) for r in sorted(v, key=lambda r: r["scenario"]["repetition"])]
                          for k, v in recs.items()}
@@ -236,7 +308,9 @@ def collect() -> dict:
     out["provenance"] = provenance
     out["kernel_confound"] = kernel_confound({k: provenance[k]["kernels"] for k in ("http", "https")},
                                              out["mismatches"])
-    return out
+    out["kernel_confound"]["same_kernel_control"] = {"dataset": provenance["control"]["dataset"],
+                                                    "kernels": provenance["control"]["kernels"]}
+    return add_same_kernel(out, cells["control"])
 
 
 def text_report(d: dict) -> str:
@@ -268,6 +342,32 @@ def text_report(d: dict) -> str:
         lines.append(f"TCP setup mismatch in {', '.join(kc['tcp_setup_mismatches'])}: run the same-kernel HTTP control "
                      f"before explaining it by TLS: {', '.join(pc['scenarios'])} x {', '.join(pc['clients'])} x "
                      f"{pc['reps']} on {', '.join(pc['kernel'])}:\n  {pc['command']}")
+    lines.append("Where TTSC - setup goes, medians in ms (three pcap intervals; NetLog for Chromium is a Client log, "
+                 "whole ms):")
+    lines.append(f"  {'client':8} {'scn':3}  {'ACK->CH':>8} {'CH->srv last':>12} {'srv last->enc':>13}  "
+                 f"{'NetLog cert verifier job':>24}")
+    for c in d["cells"]:
+        sec = c["https"]["secure"]
+        pm = {k: ("-" if not v else f"{v['median']:.3f}") for k, v in sec["parts_ms"].items()}
+        nl = (sec.get("netlog_ms") or {}).get("cert_verifier_job")
+        nl_text = "-" if not nl else f"{nl['median']:g} [{nl['min']}-{nl['max']}]"
+        lines.append(f"  {c['client']:8} {c['scenario']:3}  {pm['ack_to_client_hello']:>8} "
+                     f"{pm['client_hello_to_server_last_byte']:>12} {pm['server_last_byte_to_client_encrypted']:>13}  "
+                     f"{nl_text:>24}")
+    sk = [c for c in d["cells"] if "same_kernel_http" in c]
+    if sk:
+        lines.append("Same-kernel plain-HTTP control (" + d["kernel_confound"]["same_kernel_control"]["dataset"]
+                     + "), next to the frozen core. TCP setup medians in ms; deltas with [CIs overlap?].")
+        lines.append(f"  {'client':8} {'scn':3}  {'core http':>9} {'ctl http':>9} {'https':>9}  "
+                     f"{'kernel (ctl-core)':>20} {'TLS (https-ctl)':>20}  {'win ctl':>8}")
+        for c in sk:
+            st = c["setup_steps"]
+            f = lambda s: "-" if s is None else f"{s['delta_median_ms']:+.3f} [{'yes' if s['cis_overlap'] else 'no'}]"  # noqa: E731
+            med = lambda s: "-" if not s else f"{s['median']:.3f}"   # noqa: E731
+            w = c["same_kernel_http"]["winners"]
+            lines.append(f"  {c['client']:8} {c['scenario']:3}  {med(c['http']['tcp_setup']['stats']):>9} "
+                         f"{med(c['same_kernel_http']['tcp_setup']['stats']):>9} {med(c['https']['tcp_setup']['stats']):>9}  "
+                         f"{f(st['kernel']):>20} {f(st['tls']):>20}  {w['v6']}/{w['v4']}/{w['none']:>2}")
     return "\n".join(lines)
 
 
@@ -296,7 +396,8 @@ def _band(fig, x0, x1, col: int, colour: str) -> None:
 
 
 def _panel_values(d: dict):
-    delta = [k["checks"]["tcp_setup"]["delta_median_ms"] for k in d["cells"]]
+    delta = [k["checks"]["tcp_setup"]["delta_median_ms"] for k in d["cells"]] + [
+        k["setup_steps"]["tls"]["delta_median_ms"] for k in d["cells"] if (k.get("setup_steps") or {}).get("tls")]
     ex = [v for k in d["cells"] for e in [k["https"]["secure"]["excess_ms"] or {}] for v in (e.get("q1"), e.get("q3"))]
     return delta, ex
 
@@ -330,7 +431,13 @@ def fig_report(d: dict):
         marker = {"size": F.MARK, "color": col, "symbol": sym, "line": {"color": F.INK, "width": 2}}
         fig.add_trace(go.Scatter(x=[k["checks"]["tcp_setup"]["delta_median_ms"] for k in cells],
                                  y=[ys[k["scenario"]] + off[c] for k in cells], mode="markers", marker=marker,
-                                 name=F.CLIENT[c]["name"], legendgroup=c, showlegend=True), row=1, col=1)
+                                 name=F.CLIENT[c]["name"], showlegend=False), row=1, col=1)
+        sk = [k for k in cells if (k.get("setup_steps") or {}).get("tls")]
+        fig.add_trace(go.Scatter(x=[k["setup_steps"]["tls"]["delta_median_ms"] for k in sk],
+                                 y=[ys[k["scenario"]] + off[c] for k in sk], mode="markers",
+                                 marker={**marker, "color": "rgba(0,0,0,0)", "line": {"color": col, "width": 3}},
+                                 name=f"{F.CLIENT[c]['name']}, against same-kernel HTTP", showlegend=False),
+                      row=1, col=1)
         ex = [k["https"]["secure"]["excess_ms"] or {} for k in cells]
         fig.add_trace(go.Scatter(x=[e.get("median") for e in ex], y=[ys[k["scenario"]] + off[c] for k in cells],
                                  mode="markers", marker=marker, showlegend=False,
@@ -340,9 +447,7 @@ def fig_report(d: dict):
                                           "arrayminus": [None if not e else e["median"] - e["q1"] for e in ex]}),
                       row=1, col=2)
     lay = F._base_layout(F.FULL, "HTTPS against the plain-HTTP core, per cell",
-                         margin={"l": 90, "r": 30, "t": 110, "b": 175})
-    lay["legend"].update({"orientation": "h", "x": 1, "xanchor": "right", "y": 1.24, "yanchor": "bottom",
-                          "borderwidth": 0, "bgcolor": "rgba(0,0,0,0)"})
+                         margin={"l": 90, "r": 30, "t": 110, "b": 290})
     lay["title"]["y"] = 0.985
     fig.update_layout(**lay)
     fig.update_yaxes(F._axis("", tickvals=[ys[s] for s in SCENARIOS], ticktext=list(SCENARIOS),
@@ -350,11 +455,14 @@ def fig_report(d: dict):
     delta, ex = _panel_values(d)
     fig.update_xaxes(F._axis("ms, Packet-level (pcap)", range=_xrange(delta, (-lim, lim))), row=1, col=1)
     fig.update_xaxes(F._axis("ms, Derived (pcap − lab RTT)", range=_xrange(ex, (lo, hi))), row=1, col=2)
-    fig.add_annotation(x=0, y=-0.27, xref="paper", yref="paper", xanchor="left", yanchor="top", showarrow=False,
+    fig.add_annotation(x=0, y=-0.4, xref="paper", yref="paper", xanchor="left", yanchor="top", showarrow=False,
                        align="left", font={"size": F.F_NOTE, "color": F.INK2},
-                       text=f"Shaded: the expectation fixed before the HTTPS runs (left |difference| ≤ {lim:g} ms; "
-                            f"right {lo:g} to +{hi:g} ms).<br>Winning family per cell: "
-                            "see the table in docs/findings/https_vs_http.md.")
+                       text="● curl   ▲ Chromium.   Filled: HTTPS against the frozen core (kernel 7.0.0-38).<br>"
+                            "Hollow (C0, S1 only): HTTPS against the same-kernel HTTP control veth-control-43 "
+                            "(7.0.0-43).<br>"
+                            f"Shaded: the expectation fixed before the HTTPS runs (left |difference| ≤ {lim:g} ms; "
+                            f"right {lo:g} to +{hi:g} ms).<br>"
+                            "Winning family per cell: docs/findings/https_vs_http.md.")
     return fig
 
 
@@ -381,6 +489,11 @@ def fig_slide(d: dict):
         y = [ys[k["scenario"]] + off[c] for k in cells]
         fig.add_trace(go.Scatter(x=[k["checks"]["tcp_setup"]["delta_median_ms"] for k in cells], y=y,
                                  mode="markers", marker=marker), row=1, col=1)
+        sk = [k for k in cells if (k.get("setup_steps") or {}).get("tls")]
+        fig.add_trace(go.Scatter(x=[k["setup_steps"]["tls"]["delta_median_ms"] for k in sk],
+                                 y=[ys[k["scenario"]] + off[c] for k in sk], mode="markers",
+                                 marker={**marker, "color": "rgba(0,0,0,0)", "line": {"color": col, "width": 2}}),
+                      row=1, col=1)
         fig.add_trace(go.Scatter(x=[(k["https"]["secure"]["excess_ms"] or {}).get("median") for k in cells], y=y,
                                  mode="markers", marker=marker), row=1, col=2)
     fig.update_layout(**SF._layout(SLIDE_NAME, margin={"l": 40, "r": 12, "t": 30, "b": 72}))
@@ -389,7 +502,8 @@ def fig_slide(d: dict):
     delta, ex = _panel_values(d)
     fig.update_xaxes(SF._axis("ms (pcap)", range=_xrange(delta, (-lim, lim))), row=1, col=1)
     fig.update_xaxes(SF._axis("ms (pcap − lab RTT)", range=_xrange([v for v in ex], (lo, hi))), row=1, col=2)
-    SF._label(fig, 0.0, 0.0, "● curl    ▲ Chromium    shaded: expected before the runs", xref="paper",
+    SF._label(fig, 0.0, 0.0, "● curl  ▲ Chromium  hollow: vs same-kernel HTTP  shaded: expected before the runs",
+              xref="paper",
               yref="paper", xanchor="left", yanchor="top", yshift=-50, font={"size": SF.LABEL, "color": SF.MUTED})
     return fig
 

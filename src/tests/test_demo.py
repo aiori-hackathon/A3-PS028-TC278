@@ -220,7 +220,9 @@ def test_fingerprint_leaves_out_the_demo_tree_and_covers_every_dataset():
     assert not any(t.startswith("data/demo") for t in fp.TREES)
     assert {"data/generated", "captures"} <= set(fp.TREES)
     names = fp.dataset_names()
-    assert names[0] == "core" and len(names) == 5 and "README" not in names
+    assert names[0] == "core" and "README" not in names
+    assert set(names) == {"core", "variant-control", "jitter-loss", "latency-sweep", "he-sweep",
+                          "https-core", "veth-control-43"}
 
 
 # --- the scripts ---------------------------------------------------------------------------------------

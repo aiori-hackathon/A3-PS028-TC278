@@ -123,6 +123,11 @@ TCP setup time excludes DNS, so S6's delay shows only in dns_time_ms; always rep
 - The kernel's connect give-up (~131 s with `tcp_syn_retries=6`, `tcp_syn_linear_timeouts=4`) is
   documented, not measured.
 
+### TODO
+- Step 7: restore the deck test to derive the total from all certified manifests (it was pinned to
+  the five original datasets in PR #36). Step 7 also updates the README, deck and web totals once,
+  after wifi-sim, to count all certified datasets.
+
 ### Git and lab process
 - Commit before any lab run, so no record is `-dirty`. Push the branch and merge with merge commits,
   not squash.
