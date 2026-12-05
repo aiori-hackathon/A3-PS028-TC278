@@ -16,8 +16,8 @@
 # The wifi-hwsim variant (setup.sh --link wifi) is detected, not chosen: verify up then prints
 # "INFO link=wifi-hwsim" and checks the 802.11 link instead of the v4/v6 veths (association, radios,
 # daemons, power save, per-family netem bands, the client qdisc), adds sd_ms to the RTT lines, an
-# isolation line (the unimpaired family stays within WIFI_ISOLATION_TOL_MS of the baseline while the
-# other family is impaired) and classification lines (each family's pings land only in its own netem
+# isolation line (while the other family is impaired, the unimpaired family's 50-ping median stays within
+# WIFI_ISOLATION_TOL_MS of its own C0 median from the start of the session, wifi_isoref.sh) and classification lines (each family's pings land only in its own netem
 # band, from the band counters). The veth checks and their output are unchanged.
 set -euo pipefail
 
@@ -265,16 +265,18 @@ verify_wifi_link() {
     done
 }
 
-# isolation FAMILY OTHER_TARGET STATS: while the other family is impaired, this (unimpaired) family
-# must stay within WIFI_ISOLATION_TOL_MS of the baseline RTT on the shared link.
+# isolation FAMILY FAMILY_NUMBER DST OTHER_TARGET: while the other family is impaired, this (unimpaired)
+# family's median over WIFI_ISOLATION_PINGS pings must stay within WIFI_ISOLATION_TOL_MS of its own C0
+# median from the start of the session (wifi_isoref.sh). Revised after the pilot of 5 Dec 2026, which
+# compared a 10-ping median with the nominal 20 ms (docs/findings/wifi_sim.md).
 isolation() {
-    local fam=$1 med
-    med=$(stat_of median_ms "$3")
-    if awk -v m="$med" -v b="$BASELINE_RTT_MS" -v t="$WIFI_ISOLATION_TOL_MS" \
-           'BEGIN { if (m == "" || m == "NA") exit 1; d = m - b; if (d < 0) d = -d; exit !(d <= t) }'; then
-        pass "isolation $fam unimpaired while the other family is at $2: median_ms=$med baseline_ms=$BASELINE_RTT_MS tol_ms=$WIFI_ISOLATION_TOL_MS"
+    local fam=$1 stats line
+    stats=$(hl_iso_ping "$2" "$3" || true)
+    if line=$(hl_iso_check "$fam" "$4" "$stats" "$(hl_isoref_get "$fam")" "$(hl_isoref_get measured_utc)" \
+                  "$WIFI_ISOLATION_TOL_MS"); then
+        pass "${line#PASS }"
     else
-        fail "isolation $fam unimpaired while the other family is at $2: median_ms=${med:-NA} baseline_ms=$BASELINE_RTT_MS tol_ms=$WIFI_ISOLATION_TOL_MS"
+        fail "${line#FAIL }"
     fi
 }
 
@@ -392,8 +394,8 @@ verify_up_wifi() {
     class_check "ifb" v6 "$(stat_of sent "$s6")" "$i1" "$i2"
     class_check "ap" v6 0 "$w1" "$w2"
 
-    if [[ $v4_target == "$BASELINE_RTT_MS" && $v6_target != "$BASELINE_RTT_MS" ]]; then isolation v4 "$v6_target" "$s4"; fi
-    if [[ $v6_target == "$BASELINE_RTT_MS" && $v4_target != "$BASELINE_RTT_MS" ]]; then isolation v6 "$v4_target" "$s6"; fi
+    if [[ $v4_target == "$BASELINE_RTT_MS" && $v6_target != "$BASELINE_RTT_MS" ]]; then isolation v4 4 "$V4_ADDR_S" "$v6_target"; fi
+    if [[ $v6_target == "$BASELINE_RTT_MS" && $v4_target != "$BASELINE_RTT_MS" ]]; then isolation v6 6 "$V6_ADDR_S" "$v4_target"; fi
 }
 
 verify_down() {

@@ -63,9 +63,11 @@ the metric definitions.
 
 ## Checks on the shared link
 
-- **Isolation.** In every scenario that impairs one family, verify checks that the other family's
-  ping median stays within 1 ms of the 20 ms baseline. This is stricter than the ±2 ms point check
-  that also applies. Verify fails if it does not.
+- **Isolation** (revised after the pilot, see below). At the start of every session, with both
+  families at C0, `src/lab/wifi_isoref.sh` measures each family's median RTT over 50 pings. In every
+  scenario that impairs one family, verify then pings the other family 50 times. Its median must be
+  within 1 ms of its own C0 median from the same session, or verify fails. The ±2 ms point check
+  against the nominal 20 ms also still applies.
 - **Classification.** Verify reads the per-band counters before and after each family's pings.
   During the IPv4 pings, the IPv6 band and the default band must not grow at all, and the ifb's IPv4
   band must take every echo request. The same applies the other way round for IPv6.
@@ -139,11 +141,50 @@ the characterisation, then `wifi_pilot.py` (C0 and S1–S6, three verifies each)
   few seconds after association, and the next verify, about 4 minutes later, was clean. It is set
   from the capture to at least twice the longest gap seen between such packets. The per-run band
   deltas stay strict: any packet in the default band during a capture fails that run.
+- **Isolation: 3 of 15 isolation checks failed** (S1, S2 and S3, one verify each: the unimpaired IPv4
+  median was 21.20 ms, 1.2 ms from the nominal 20 ms). See
+  [Isolation check: revised after the pilot](#isolation-check-revised-after-the-pilot).
 - **`verify down` skipped the wifi checks (a script bug).** They ran only if `lsmod | grep -q` found
   the module. Under `set -o pipefail` that pipeline fails (exit 141, measured on this host) when grep
   exits at its first match and lsmod is killed by SIGPIPE. The wifi checks now always run: no hwsim
   radio in any namespace, no `hl-phy*` phy, no `/run/hl-wifi`, no lab daemons, no hwsim phy in the
   host namespace, and the host's phys listed.
+
+## Isolation check: revised after the pilot
+
+The isolation gate committed in `7be3fd1` compared the unimpaired family's 10-ping median with the
+nominal 20 ms, within 1 ms. It was changed after the pilot data had been seen, in its own commit. The
+characterisation rule and the per-cell expectations were not changed.
+
+**Pilot numbers** (ping RTTs, lab measurements):
+- The 27 ten-ping medians at 20 ms target (every C0 and S6 family, and the unimpaired family of
+  S1–S5) ran from 20.30 to 21.20 ms, mean 20.78 ms. Their sd was 0.19 ms. The per-verify sd of the
+  pings was 0.21–0.55 ms (median 0.41 ms).
+- The three failures were all 21.20 ms. That is 1.2 ms from the nominal 20 ms but 0.42 ms from the
+  pilot's mean.
+- With nothing impaired, IPv4 measured 20.50 ms in the verify after setup and 21.05 ms in the verify
+  after the characterisation (10 pings each).
+- With 10 pings, the expected sampling spread of a median is about 1.25 × 0.41 / √10 ≈ 0.16 ms, close
+  to the 0.19 ms seen. So the spread fits sampling noise around a link baseline about 0.8 ms above
+  the nominal 20 ms (Interpretation).
+
+**Why the old gate was wrong for this question.** It tested two things at once: whether one family's
+impairment moves the other family (the question), and how far this link's C0 sits from the nominal
+value (not the question). It also used too few pings for a 1 ms window.
+
+**Revised gate:**
+- Reference: at the start of every session (orchestrator and pilot), at C0, 50 pings per family
+  every 0.1 s (`wifi_isoref.sh`). Each family must pass the C0 point check, and the medians are
+  recorded in the run's `link.static` (`isolation_ref_*`).
+- Check: in every scenario that impairs one family, verify pings the other family 50 times. The
+  median must be within 1 ms of that family's own reference. The tolerance is unchanged.
+- Why 50 pings: with the pilot's largest per-verify sd, 0.55 ms, the standard error of a 50-ping
+  median is about 1.25 × 0.55 / √50 ≈ 0.10 ms. The difference of two such medians then has about
+  0.14 ms, so the 1 ms window is about seven standard errors wide. A shift of 1 ms is still caught.
+  The 50 pings take 5 s per impaired verify.
+
+The dataset manifest (`docs/datasets/wifi-sim.md`) repeats this: it was revised after the pilot, the
+reasons, and these pilot numbers.
 
 ## Results
 

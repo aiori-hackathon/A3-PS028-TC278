@@ -405,10 +405,15 @@ how a real radio behaves. Their label is "Simulated 802.11 (mac80211_hwsim)".
 | `checks` | object | four booleans, all must be true for the run to be used: `default_band_quiet` (no packet in the unimpaired default band during the capture, so every packet went to its family's band), `client_qdisc_clean` (the client qdisc dropped nothing: a drop there would be invisible to tcpdump), `no_reassociation` (one station, its connected time grew), `power_save_off` |
 
 A failed link check stops the session (the record is kept), and `check_batch.py --link wifi` and
-the dataset loader refuse the run. Packet-level: the band counters and the station dump are kernel
+the dataset loader refuse the run. The band counters and the station dump are kernel
 counters, not captures; they are reported as lab state, like the ping RTTs.
 
-The verify step for this link also prints, per scenario, an isolation line (the unimpaired family's
-ping median within 1 ms of the 20 ms baseline while the other family is impaired) and four
+`link.static` also holds the session's C0 reference for the isolation check (`isolation_ref_v4_*`,
+`isolation_ref_v6_*`: median, sd, pings sent, loss; `isolation_ref_utc`), measured by
+`src/lab/wifi_isoref.sh` at the start of the session.
+
+The verify step for this link also prints, per scenario, an isolation line (while the other family is
+impaired, the unimpaired family's 50-ping median within 1 ms of its own C0 reference from the same
+session) and four
 classification lines (during each family's pings, only that family's band grew). See
 `src/lab/verify.sh`.

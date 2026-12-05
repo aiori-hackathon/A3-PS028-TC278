@@ -15,7 +15,7 @@ from runner.child_env import child_env
 
 REPO = Path(__file__).resolve().parents[2]
 LAB = REPO / "src" / "lab"
-WIFI_SCRIPTS = ["wifi_state.sh", "wifi_char.sh", "wifi_diag_capture.sh", "hwsim_netns_check.sh"]
+WIFI_SCRIPTS = ["wifi_state.sh", "wifi_char.sh", "wifi_diag_capture.sh", "hwsim_netns_check.sh", "wifi_isoref.sh"]
 
 
 def bash(snippet: str, stdin: str = "") -> subprocess.CompletedProcess:
@@ -512,3 +512,79 @@ def test_namespace_deletion_check_uses_scratch_names_and_cleans_up():
     assert "trap cleanup EXIT" in text and "ip -o monitor link" in text and "iw event -t" in text
     assert "journalctl -u NetworkManager" in text
     assert "radios=" not in text.replace("radios=0)", "")      # never creates module radios in the host
+
+
+# --- isolation check, revised after the pilot: own same-session C0 reference, 50 pings -------------
+
+NOW = "median_ms=20.80 min_ms=20.40 max_ms=21.60 loss_pct=0 sent=50 received=50 errors=0 sd_ms=0.31"
+REF = "median_ms=20.75 min_ms=20.30 max_ms=21.50 loss_pct=0 sent=50 received=50 errors=0 sd_ms=0.33"
+
+
+@pytest.mark.parametrize("now,ref,ok,needle", [
+    (NOW, REF, True, "diff_ms=+0.05 tol_ms=1"),
+    (NOW.replace("20.80", "21.75"), REF, True, "diff_ms=+1.00"),                 # exactly the tolerance
+    (NOW.replace("20.80", "21.80"), REF, False, "diff_ms=+1.05"),
+    (NOW.replace("20.80", "19.70"), REF, False, "diff_ms=-1.05"),
+    (NOW, "", False, "no same-session C0 reference"),
+    ("median_ms=NA min_ms=NA max_ms=NA loss_pct=100 sent=50 received=0 errors=0 sd_ms=NA", REF, False, "(no median)"),
+    ("error=no_ping_summary", REF, False, "(no median)"),
+])
+def test_isolation_compares_with_the_sessions_own_c0(now, ref, ok, needle):
+    out = call("hl_iso_check", "v4", "620", now, ref, "2026-12-05T18:00:00Z", "1")
+    assert (out.returncode == 0) == ok, out.stdout
+    line = out.stdout.strip()
+    assert line.startswith("PASS " if ok else "FAIL ") and needle in line
+    assert line.split(" ", 1)[1].startswith("isolation v4 unimpaired while the other family is at 620: ")
+    if ref:
+        assert "c0_ref_median_ms=20.75 c0_ref_n=50 c0_ref_utc=2026-12-05T18:00:00Z" in line
+
+
+def test_isolation_reference_file(tmp_path):
+    f = tmp_path / "isolation_ref"
+    f.write_text(f"label=20261205T180000Z\nmeasured_utc=2026-12-05T18:00:00Z\nv4 {REF}\nv6 {NOW}\n")
+    get = lambda k: call("hl_isoref_get", k, str(f)).stdout.strip()   # noqa: E731
+    assert get("v4") == REF and get("v6") == NOW
+    assert get("measured_utc") == "2026-12-05T18:00:00Z" and get("label") == "20261205T180000Z"
+    assert call("hl_isoref_get", "v4", str(tmp_path / "missing")).stdout == ""
+
+
+def test_isolation_pings_use_the_lab_env_count(tmp_path):
+    env = (LAB / "lab.env").read_text()
+    assert "WIFI_ISOLATION_PINGS=50" in env and "WIFI_ISOLATION_INTERVAL_S=0.1" in env and "WIFI_ISOLATION_TOL_MS=1" in env
+    ping_out = "".join(f"64 bytes from 192.0.2.2: icmp_seq={i} ttl=64 time=20.{i % 10} ms\n" for i in range(1, 51))
+    ping_out += "\n50 packets transmitted, 50 received, 0% packet loss, time 4950ms\n"
+    stub = f'echo "$*" > "$STUB_LOG"; cat <<"EOF"\n{ping_out}EOF'
+    out = stubbed(tmp_path, "hl_iso_ping 4 192.0.2.2", {"ip": stub}, extra_env={"STUB_LOG": str(tmp_path / "ip.log")})
+    assert out.returncode == 0, out.stderr
+    assert "sent=50 received=50" in out.stdout and "sd_ms=" in out.stdout
+    assert (tmp_path / "ip.log").read_text().strip() == "netns exec hl-client ping -4 -n -c 50 -i 0.1 -W 2 192.0.2.2"
+
+
+def test_verify_measures_isolation_separately_and_never_against_the_nominal_rtt():
+    text = (LAB / "verify.sh").read_text()
+    iso = text[text.index("isolation() {"):text.index("# class_check LABEL")]
+    assert "hl_iso_ping" in iso and "hl_isoref_get" in iso and "BASELINE_RTT_MS" not in iso
+    assert 'isolation v4 4 "$V4_ADDR_S" "$v6_target"' in text and 'isolation v6 6 "$V6_ADDR_S" "$v4_target"' in text
+
+
+def test_isoref_output_becomes_static_link_keys():
+    text = ("== wifi isolation reference (x) ==\n"
+            f"ISOREF v4 {REF} PASS\nISOREF v6 {NOW} PASS\nISOREF PASS label=x measured_utc=2026-12-05T18:00:00Z\n")
+    s = wifi_lab.parse_isoref(text)
+    assert s["isolation_ref_v4_median_ms"] == "20.75" and s["isolation_ref_v6_median_ms"] == "20.80"
+    assert s["isolation_ref_v4_sent"] == "50" and s["isolation_ref_utc"] == "2026-12-05T18:00:00Z"
+    with pytest.raises(ValueError):
+        wifi_lab.parse_isoref(text.replace("ISOREF PASS", "ISOREF FAIL"))
+    assert wifi_lab.cmd_isoref("20261205T180000Z")[-1] == "20261205T180000Z"
+
+
+def test_pilot_measures_its_reference_first():
+    from runner import orchestrate as o
+    from runner.wifi_pilot import plan
+    steps = plan(o.load_scenarios(["S1"], client="curl"), ["S1"], 1)
+    assert steps[0][:2] == ("baseline", "isoref") and steps[0][2][0].endswith("wifi_isoref.sh")
+
+
+def test_teardown_removes_the_isolation_reference():
+    files = bash('printf "%s\\n" "${HL_WIFI_FILES[@]}"').stdout.splitlines()
+    assert "/run/hl-wifi/isolation_ref" in files

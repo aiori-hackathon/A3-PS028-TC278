@@ -940,6 +940,8 @@ def dry_run(scenarios: dict, reps: int, user: str, lab: dict, client: str = "cur
         print(f"session start: {shlex.join(wifi_lab.cmd_link_probe(lab['NS_SERVER'], lab['WIFI_IF_S']))}  "
               "(the wifi lab must be up)")
         print(f"session start: {shlex.join(wifi_lab.cmd_state(static=True))}")
+        print(f"session start: {shlex.join(wifi_lab.cmd_isoref('<session_id>'))}  "
+              "(C0 reference for the isolation check)")
     print(f"session start: {shlex.join(in_ns_as_user(lab['NS_CLIENT'], user, spec.version_argv()))}")
     print(f"session start: {shlex.join(cmd_dns(lab, user, {}))}")
     print(f"session start: {shlex.join(cmd_nginx(lab, user, dirs['nginx'], nginx_conf_for(scheme, dirs['nginx'])))}")
@@ -1151,6 +1153,12 @@ def run_session(ids, reps, scenarios, lab, user, uid, gid, client: str = "curl",
             problem = wifi_lab.driver_problem(ctx.link_static)
             if problem:
                 raise OrchestratorError(problem)
+            # the session's own C0 reference for the isolation check (the lab is at the baseline here)
+            try:
+                ctx.link_static.update(wifi_lab.parse_isoref(
+                    sh(ctx, wifi_lab.cmd_isoref(session_id), session_log, timeout=60).stdout))
+            except ValueError as exc:
+                raise OrchestratorError(str(exc)) from exc
             environment["network"] = ("HappyLab namespaces hl-client/hl-server over one dual-stack 802.11 link "
                                       f"({wifi_lab.LINK_LABEL}); impairment server-side only (per-family netem "
                                       "bands on the AP interface + ifb); DNS on the ctl veth")

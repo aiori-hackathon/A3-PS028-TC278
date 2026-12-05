@@ -207,6 +207,45 @@ hl_power_save() {
     awk '/Power save:/ { print $3; found = 1 } END { if (!found) print "NA" }'
 }
 
+# --- isolation check (wifi_isoref.sh writes the reference, verify.sh compares) -----------------
+
+# hl_iso_ping FAMILY_NUMBER DST: WIFI_ISOLATION_PINGS pings from hl-client -> an hl_rtt_stats line (with sd).
+hl_iso_ping() {
+    local out
+    out=$(LC_ALL=C ip netns exec "$NS_CLIENT" ping "-$1" -n -c "$WIFI_ISOLATION_PINGS" \
+          -i "$WIFI_ISOLATION_INTERVAL_S" -W "$PING_WAIT_S" "$2" 2>&1 || true)
+    hl_rtt_stats sd <<<"$out"
+}
+
+# hl_isoref_get KEY [FILE]: from the reference file, the stats line of a family (KEY v4 or v6) or the
+# value of label / measured_utc. Empty if the file or the key is missing.
+hl_isoref_get() {
+    local f=${2:-$HL_ISOREF_FILE}
+    [[ -r $f ]] || return 0
+    awk -v k="$1" '
+        k ~ /^v[46]$/ && $1 == k { sub(/^v[46] /, ""); print; exit }
+        index($0, k "=") == 1 { print substr($0, length(k) + 2); exit }' "$f"
+}
+
+# hl_iso_check FAMILY OTHER_TARGET STATS REF_STATS REF_UTC TOL_MS: the isolation verdict, one line.
+# STATS: this (unimpaired) family's pings now; REF_STATS: its pings at C0 at the start of the session.
+# PASS if both medians exist and differ by at most TOL_MS. Exit 0/1.
+hl_iso_check() {
+    awk -v fam="$1" -v other="$2" -v now="$3" -v ref="$4" -v utc="$5" -v tol="$6" '
+        function get(s, k,   n, kv, i, p) { n = split(s, kv, " "); for (i = 1; i <= n; i++) { split(kv[i], p, "="); if (p[1] == k) return p[2] } return "" }
+        BEGIN {
+            m = get(now, "median_ms"); n = get(now, "sent"); r = get(ref, "median_ms"); rn = get(ref, "sent")
+            head = sprintf("isolation %s unimpaired while the other family is at %s: median_ms=%s n=%s", fam, other, (m == "" ? "NA" : m), (n == "" ? "NA" : n))
+            if (ref == "") { printf "FAIL %s (no same-session C0 reference: run src/lab/wifi_isoref.sh at the baseline first)\n", head; exit 1 }
+            head = sprintf("%s c0_ref_median_ms=%s c0_ref_n=%s c0_ref_utc=%s", head, r, rn, utc)
+            if (m == "" || m == "NA" || r == "" || r == "NA") { printf "FAIL %s (no median)\n", head; exit 1 }
+            d = m - r; a = (d < 0) ? -d : d
+            line = sprintf("%s diff_ms=%+.2f tol_ms=%s", head, d, tol)
+            if (a <= tol + 1e-9) { printf "PASS %s\n", line; exit 0 }
+            printf "FAIL %s\n", line; exit 1
+        }'
+}
+
 # --- leftovers, for verify.sh down (always run: after a teardown the link type can no longer be read) ---
 
 # hl_wifi_leftovers: one PASS/FAIL line per check, then an INFO line; harmless on a host that never ran

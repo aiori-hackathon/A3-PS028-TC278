@@ -192,6 +192,7 @@ def test_orchestrator_dry_run_wifi(capsys):
     assert o.main(["--scenario", "S1", "--dry-run", "--link", "wifi"]) == 0
     out = capsys.readouterr().out
     assert "schema 0.7" in out and out.count("wifi_state.sh") == 3   # session static + before and after capture
+    assert out.count("wifi_isoref.sh") == 1                           # the session's C0 isolation reference
 
 
 def test_orchestrator_veth_dry_run_mentions_no_wifi(capsys):

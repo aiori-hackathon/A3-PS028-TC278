@@ -12,6 +12,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 WIFI_STATE = REPO / "src" / "lab" / "wifi_state.sh"
+WIFI_ISOREF = REPO / "src" / "lab" / "wifi_isoref.sh"
 
 # --link on the command line -> the link type in records, manifests and batch checks
 LINK_CHOICES = {"veth": "veth", "wifi": "wifi-hwsim"}
@@ -37,6 +38,31 @@ def driver_problem(static: dict) -> str | None:
 
 def cmd_state(static: bool = False) -> list[str]:
     return [str(WIFI_STATE)] + (["static"] if static else [])
+
+
+def cmd_isoref(label: str) -> list[str]:
+    """The session's C0 reference for verify.sh's isolation check (run at the baseline, before any scenario)."""
+    return [str(WIFI_ISOREF), label]
+
+
+def parse_isoref(text: str) -> dict[str, str]:
+    """wifi_isoref.sh output -> flat link.static keys: isolation_ref_v4_median_ms, ..._sd_ms, ..._sent,
+    the same for v6, and isolation_ref_utc. Raises ValueError unless both families and PASS are there."""
+    out: dict[str, str] = {}
+    for line in text.splitlines():
+        parts = line.split()
+        if len(parts) >= 3 and parts[0] == "ISOREF" and parts[1] in ("v4", "v6"):
+            kv = dict(p.split("=", 1) for p in parts[2:] if "=" in p)
+            for k in ("median_ms", "sd_ms", "sent", "loss_pct"):
+                if k in kv:
+                    out[f"isolation_ref_{parts[1]}_{k}"] = kv[k]
+        elif parts[:2] == ["ISOREF", "PASS"]:
+            kv = dict(p.split("=", 1) for p in parts[2:] if "=" in p)
+            out["isolation_ref_utc"] = kv.get("measured_utc", "")
+    need = ("isolation_ref_v4_median_ms", "isolation_ref_v6_median_ms", "isolation_ref_utc")
+    if not all(out.get(k) for k in need):
+        raise ValueError("wifi_isoref.sh did not report a reference for both families")
+    return out
 
 
 def cmd_link_probe(ns_server: str, ap_if: str) -> list[str]:

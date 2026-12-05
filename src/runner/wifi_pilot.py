@@ -7,9 +7,10 @@ No client, no capture, no DNS server, no nginx, no run records. The wifi-hwsim l
 (sudo src/lab/setup.sh --link wifi). The netem and verify.sh arguments come from the orchestrator's own
 builders (netem_for, cmd_verify), so they are exactly what a run would use.
 
-For each scenario (default C0 and S1-S6): apply both families' netem, run `verify.sh up` N times, and
+First, at the baseline, src/lab/wifi_isoref.sh measures the pilot's own C0 reference for the isolation
+check. Then, for each scenario (default C0 and S1-S6): apply both families' netem, run `verify.sh up` N times, and
 keep what each verify printed for the wifi variant: the RTT lines (with sd_ms), the isolation line
-(the unimpaired family stays at the baseline while the other family is impaired) and the four
+(the unimpaired family stays at its C0 reference while the other family is impaired) and the four
 classification lines (each family's pings land only in its own netem band). Between scenarios, and at
 the end or on any error or Ctrl-C, both families are restored to the baseline and verified.
 
@@ -50,9 +51,9 @@ def wifi_lines(verify_stdout: str) -> dict:
     return out
 
 
-def plan(scenarios: dict, sids: list[str], trials: int) -> list[tuple[str, str, list[str]]]:
+def plan(scenarios: dict, sids: list[str], trials: int, label: str = "<pilot>") -> list[tuple[str, str, list[str]]]:
     base = scenarios["_baseline"]
-    steps = []
+    steps = [("baseline", "isoref", wifi_lab.cmd_isoref(label))]
     for sid in sids:
         sc = scenarios[sid]
         t = sc["verify_target"]
@@ -106,10 +107,18 @@ def main(argv: list[str] | None = None) -> int:
     for k, v in static.items():
         print(f"link {k}: {v}")
     result = {"pilot": stamp, "code_version": o.git_commit(), "kernel": o.platform.release(), "trials": a.trials,
-              "link_static": static, "scenarios": {}, "restore": None}
+              "link_static": static, "isolation_ref": None, "scenarios": {}, "restore": None}
     status = 0
     p = None
     try:
+        iso = o.sh(ctx, wifi_lab.cmd_isoref(f"pilot-{stamp}"), log, check=False, timeout=60)
+        for ln in iso.stdout.splitlines():
+            if ln.startswith("ISOREF"):
+                print(ln, flush=True)
+        try:
+            result["isolation_ref"] = wifi_lab.parse_isoref(iso.stdout)
+        except ValueError as exc:
+            raise o.OrchestratorError(f"isolation reference: {exc} (exit {iso.returncode})") from exc
         for sid in a.scenario:
             sc = scenarios[sid]
             t = sc["verify_target"]
