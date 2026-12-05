@@ -149,10 +149,9 @@ campaign's kernel on the same day. Its TCP setup medians, in ms, with Δ given a
 
 - **Kernel step:** in three of the four cells it is larger than the TLS step, and its CIs do not
   overlap.
-- **TLS step:** −0.116 to +0.163 ms. In S1 the CIs overlap. In C0 (−0.077 ms curl, −0.066 ms
-  Chromium) the CIs are disjoint, so the difference is statistically distinguishable, but it is
-  well below the 1 ms threshold of the expectation. It is a measured difference, not "no
-  difference".
+- **TLS step:** −0.116 to +0.163 ms. In S1 the CIs overlap. In C0 the TLS step is −0.077 ms for
+  curl and −0.066 ms for Chromium, with disjoint 95 % CIs: statistically distinguishable, and well
+  below the expectation's 1 ms threshold.
 - **Winners:** the control's winner counts match HTTPS in all four cells.
 - **Comparison with variant-control:** the control's curl S1 median, 221.366 ms, sits next to the
   221.603 ms that variant-control measured on the same kernel on 21 November.
