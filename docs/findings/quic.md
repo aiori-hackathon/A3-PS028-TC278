@@ -147,3 +147,155 @@ A cell is a mismatch against a hypothesis when any of these holds:
 
 The tolerances are project choices. No RFC defines QUIC timing. A mismatch is a finding to report and is
 never tuned away. In particular, HappyEyeballsV3 is not switched on in the default setting to remove one.
+
+## Pilot 1 (6 Dec 2026): sessions `20261206T180136Z` (chromium) and `20261206T180416Z` (chromium@hev3)
+
+All results are with QUIC forced by `--origin-to-force-quic-on` (a test flag). These are pilot runs:
+one per cell, `environment.purpose` = pilot, and no dataset uses them. The pre-registered rules apply to
+medians of 20 runs, so a single run can only show a *possible* mismatch. Nothing was tuned after the
+pilot: no expectation, tolerance or setting changed.
+
+### Harness problem found: two `--enable-features` switches
+
+- **Client log:** Playwright 1.64.1 adds `--enable-features=CDPScreenshotNewSurface` by default
+  (driver `coreBundle.js:36229`). Chromium recorded it on every pilot command line. The hev3 runs
+  therefore had two `--enable-features` switches. The launch check failed every run and replaced the
+  client's own outcome. That produced the eight `success` conflicts: the client was marked failed while
+  the capture showed a completed handshake.
+- **Fix (commit after this pilot):** QUIC runs remove Playwright's switch and pass one merged switch:
+  `CDPScreenshotNewSurface` for chromium, plus `HappyEyeballsV3` for chromium@hev3. Playwright's
+  injected switches are recorded in every QUIC record.
+- **Feature state:** it is now read from the NetLog (Client log), not from argv.
+  - In this pilot, the five hev3 NetLogs had 76–112 `HTTP_STREAM_POOL_*` events each; the five plain
+    NetLogs had none.
+  - A record where the NetLog disagrees with the setting is a cross-check conflict.
+  - Re-checked with the fixed rule, the four plain-run conflicts disappear. The hev3 runs are re-tested
+    in pilot 2.
+- **Earlier datasets, recorded and not changed (Client log):** every certified Chromium run's NetLog
+  has exactly one `--enable-features` switch, `--enable-features=CDPScreenshotNewSurface`.
+
+  | Dataset | Chromium runs |
+  |---|---|
+  | core | 140 |
+  | https-core | 140 |
+  | jitter-loss | 310 |
+  | latency-sweep | 90 |
+  | veth-control-43 | 40 |
+  | wifi-sim | 140 |
+
+  None of the 908 Chromium NetLogs under `data/generated/logs` from before this pilot has an
+  `HTTP_STREAM_POOL_*` event. Those runs did not use `--enable-features` for anything of ours, so the
+  single switch did not displace anything.
+
+### Per run (Packet-level (pcap) unless tagged)
+
+Times are in ms after the run's first client Initial. RTT is the pre-run ping median.
+
+| Cell | Setting | Winner | First Initial per family | `quic_setup_time_ms` | Client Initial retransmissions | HRR / Retry / VN / 0-RTT |
+|---|---|---|---|---|---|---|
+| C0 | chromium | v6 | v6 0 (v4 none) | 57.179 | none | none |
+| C0 | hev3 | v6 | v6 0 | 39.632 | none | none |
+| S1 | chromium | none (failed load) | v6 0 | not_observed | 301.7, 903.4, 2104.4 | none |
+| S1 | hev3 | none (failed load) | v6 0 | not_observed | 299.9, 900.7, 2102.2 | none |
+| S2 | chromium | v6 | v6 0 | 643.994 | 301.3 | none |
+| S2 | hev3 | v6 | v6 0 | 639.497 | 300.2 | none |
+| S3 | chromium | v6 | v6 0 | 203.207 | none | none |
+| S3 | hev3 | v6 | v6 0 | 194.484 | none | none |
+| S6 | chromium | v6 | v6 0 | 39.791 | none | none |
+| S6 | hev3 | v4 | v4 0 (v6 none) | 38.234 | none | none |
+
+No run sent an Initial of the second family, so `quic_inter_family_attempt_delay_ms` is `not_observed`
+everywhere. Every ClientHello took two client Initials (1,875–1,945 bytes of CRYPTO data,
+X25519MLKEM768 and x25519 key shares, no `pre_shared_key`, no `early_data`). Every ServerHello chose
+x25519, so there was no HelloRetryRequest.
+
+**Splitting `quic_setup_time_ms` (successful runs).**
+
+Columns, in order:
+
+- **(a)** from the client Initial that completes the ClientHello to the server's first flight. The
+  first flight is one 1,200-byte datagram: Initial (ServerHello), Handshake (776–789 B) and a 1-RTT
+  packet.
+- **(b)** from there to the client's Initial ACK, coalesced with a 36-byte Handshake packet.
+- **(c)** from there to a 69-byte client Handshake packet. No packet travels in either direction during
+  this interval.
+- **(d)** from there to the first client 1-RTT packet.
+
+| Run | RTT | ClientHello done | (a) | (b) | (c) | (d) | NetLog `CERT_VERIFY_PROC` (Client log) |
+|---|---|---|---|---|---|---|---|
+| C0 chromium | 20.1 | 2.518 | 21.332 | 7.266 | 25.847 | 0.216 | 32→56 |
+| C0 hev3 | 20.1 | 0.070 | 21.394 | 5.309 | 12.408 | 0.451 | 22→39 |
+| S2 chromium | 620.0 | 2.243 | 621.916 | 1.844 | 17.702 | 0.289 | 626→643 |
+| S2 hev3 | 620.0 | 0.097 | 621.002 | 3.540 | 14.402 | 0.456 | 623→638 |
+| S3 chromium | 170.0 | 1.803 | 171.294 | 5.402 | 24.464 | 0.244 | 175→202 |
+| S3 hev3 | 170.0 | 0.074 | 172.636 | 4.252 | 17.288 | 0.234 | 174→192 |
+| S6 chromium | 20.1 | 0.116 | 21.515 | 6.406 | 11.547 | 0.207 | 28→40 |
+| S6 hev3 | 20.1 | 0.099 | 21.258 | 2.265 | 14.161 | 0.451 | 24→38 |
+
+- **(a) is one RTT plus 1.0–2.6 ms in every run** (Derived (pcap − lab RTT)). No extra round trip
+  occurs before the client's first 1-RTT packet.
+- **Server qlog** (a pilot check, not one of the evidence tags): it agrees with the pcap.
+  - The server sent its first flight 0.025–0.031 ms after receiving the ClientHello's second Initial.
+  - No server 1-RTT packet carried a CRYPTO frame, so no NewSessionTicket was sent.
+  - No Retry was sent, and every connection answered `:status 200`.
+- **Client log:** the last column is the NetLog's `CERT_VERIFY_PROC` (whole ms on the client's clock,
+  aligned on its first QUIC packet sent). It starts near the end of (a) or within (b) and ends within
+  about 2 ms of the 69-byte Handshake packet, taking 12–27 ms. In the https-core TCP reference (C0,
+  runs 1–3), the same event took 4–5 ms.
+- **Interpretation:** the extra time over the expectation sits in (b)+(c), on the client side, while the
+  certificate check logged by the client is in progress. The packets cannot say why it took longer here
+  than over TCP. The pilot makes no claim about it.
+- **Server retransmissions after setup (S2 only):** the server repeated its Initial (about 824 ms) and
+  its Handshake (about 1,024 and 1,246 ms). All of this comes after the
+  client's first 1-RTT packet, so it does not enter `quic_setup_time_ms`.
+
+**S1 (both settings), the failed load.**
+
+- **Packet-level (pcap):** one IPv6 attempt only: one source port and one original DCID, no new DCID,
+  no second attempt, and no IPv4 Initial.
+  - The ClientHello was sent at 0 and 0.07–0.15 ms.
+  - It was retransmitted at about 300, 900 and 2,100 ms, intervals of about 300, 600 and 1,200 ms.
+  - At 4,000.289 ms (chromium) and 3,999.804 ms (hev3) the client sent an Initial carrying
+    CONNECTION_CLOSE, decrypted: error 0, reason `25:No recent network activity after 4000265us.
+    Timeout:4s` (hev3: `after 4000847us`).
+  - After that the attempt sent nothing more.
+- **Client log:** NetLog QUIC_SESSION_CLOSED with quic_error 25 and the same details. The request ended
+  with `net::ERR_QUIC_PROTOCOL_ERROR` (−356) in both settings.
+  - The client process ran 6.4 s in total, browser start and close included.
+  - The run's wall time of about 48 s is mostly the pre-run verify: about 30 s for the blackholed
+    family's ping and UDP probe timeouts. It is not Chromium's own waiting.
+- In pilot 1 the record's `outcome.error` held only the launch-check message. The runner now keeps the
+  navigation error next to it.
+
+**S6 with chromium@hev3 (IPv4 won).** Times are in ms relative to the first client Initial.
+
+- **Packet-level (pcap), DNS:** the HTTPS, AAAA and A queries went out at −55.87, −55.72 and −55.59.
+  The HTTPS answer (empty) arrived at −54.30 and the A answer at −53.77. The AAAA answer arrived at
+  +246.06; it was delayed 300 ms by the scenario.
+- The first IPv4 Initial came **53.77 ms after the A answer** (and 54.30 ms after the HTTPS answer).
+- **No IPv6 Initial** appears anywhere in the capture, including after the AAAA answer at 246 ms. The
+  capture runs past 246 ms: the last client packet in the window is at 212 ms, and the capture ends
+  after the client exits.
+- For comparison, S6 chromium: its only Initial (IPv6) left **7.18 ms after the AAAA answer**. The A
+  answer had arrived 299.9 ms earlier.
+
+### Comparison with the pre-registered hypotheses (one run each: indication only)
+
+| Cell | Setting | A (TCP results) | B (source reading) |
+|---|---|---|---|
+| C0 | both | winner v6 ✓; setup 26.49 ± 5 ✗ (57.18 / 39.63) | same as A |
+| S1 | both | ✗: expected v4 win after about 301 ms; observed a failed load | ✓ failed load, IPv6 only, `ERR_QUIC_PROTOCOL_ERROR`. Give-up window 4–11 s: chromium 4.000 s ✓ (at the edge); hev3 3.9998 s ✗ (0.2 ms below) |
+| S2 | both | ✗: expected v4 win; observed v6 | winner v6 ✓; setup 627.365 ± 10 ✗ (643.99 / 639.50) |
+| S3 | both | winner v6 ✓; setup 177.525 ± 5 ✗ (203.21 / 194.48) | same as A |
+| S6 | chromium | winner v6 ✓; first Initial 0–5 ms after AAAA ✗ (7.18); setup 27.826 ± 5 ✗ (39.79) | same as A |
+| S6 | hev3 | ✗: expected v6 | winner v4 ✓; first Initial 45–60 ms after the A answer ✓ (53.77); setup 26.49 ± 5 ✗ (38.23) |
+
+**Possible mismatches to watch in the campaign** (not decided on one run):
+
+- `quic_setup_time_ms` is 12–31 ms above the expectation in every successful cell. The packet split puts
+  the difference in (b)+(c) above.
+- S6 chromium: the first Initial came 7.18 ms after the AAAA answer, against 0–5 ms registered.
+- S1 hev3: the give-up was 0.2 ms below the registered 4–11 s window.
+
+The winner and failed-load predictions of hypothesis B held in all ten runs. The winner predictions of A
+failed for S1 and S2 (both settings) and for S6 hev3.

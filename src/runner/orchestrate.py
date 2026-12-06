@@ -438,11 +438,17 @@ def build_record(*, run_id: str, scenario_id: str, sc: dict, repetition: int, ru
         m = quic_metrics.compute(timeline, tuple(qctx.get("server_addrs", ())))
         obs, met = quic_metrics.record_fields(m)
         cc = quic_metrics.cross_check(outcome, report, m)
+        settings = quic_client_settings(spec, report)
         quic_block = quic_metrics.quic_block(m, seen_dcids, context={
             "framing": quic_lab.FRAMING, "limitation": quic_lab.LIMITATION,
             "server": qctx.get("server") or {},
-            "client_settings": quic_client_settings(spec, report),
+            "client_settings": settings,
             "verify_udp": verify_udp_block(pre_quic or {}, dict(zip(("v4", "v6"), verify_targets(sc))))})
+        fs = settings["happy_eyeballs_v3_netlog"]
+        if not fs["consistent"]:
+            cc["conflicts"].append({"field": "happy_eyeballs_v3_state", "log_value": fs["http_stream_pool_events"],
+                                    "pcap_value": None, "note": fs["note"]})
+            cc["status"] = "conflict"
     else:
         m = metrics.compute(timeline, metrics.TLS_PORT, tls=True) if https else metrics.compute(timeline)
         obs, met = metrics.record_fields(m, timeline)
@@ -497,20 +503,41 @@ def build_record(*, run_id: str, scenario_id: str, sc: dict, repetition: int, ru
     return record
 
 
+def hev3_netlog_state(hev3: bool, netlog: dict | None) -> dict:
+    """The HappyEyeballsV3 state as the run's NetLog shows it (Client log), checked against the setting.
+
+    Observed (Client log), not a statement about Chromium's internals: in the pilot of 6 Dec 2026 the five
+    chromium@hev3 NetLogs had 76-112 HTTP_STREAM_POOL_* events each and the five plain chromium NetLogs
+    none; none of the 908 earlier Chromium NetLogs under data/generated/logs has any. Present with hev3 and
+    absent without is consistent; anything else, or no readable NetLog, is a cross-check conflict."""
+    if not netlog or netlog.get("event_counts") is None:
+        return {"http_stream_pool_events": None, "expected": "present" if hev3 else "absent", "consistent": False,
+                "note": "no readable NetLog: the HappyEyeballsV3 state is not confirmed"}
+    n = sum(v for k, v in netlog["event_counts"].items() if k.startswith("HTTP_STREAM_POOL"))
+    ok = n > 0 if hev3 else n == 0
+    return {"http_stream_pool_events": n, "expected": "present" if hev3 else "absent", "consistent": ok,
+            "note": None if ok else (f"{'chromium@hev3' if hev3 else 'plain chromium'}: {n} HTTP_STREAM_POOL_* "
+                                     f"events in the NetLog, expected {'some' if hev3 else 'none'}")}
+
+
 def quic_client_settings(spec, report: dict) -> dict:
     """quic.client_settings: what the runner asked Chromium for, and what its NetLog recorded (client log)."""
     q = report.get("quic") or {}
     netlog = q.get("netlog") or {}
-    counts = netlog.get("event_counts") or {}
+    hev3 = getattr(spec, "hev3", False)
     return {
         "forced_origin": client_chromium.QUIC_ORIGIN, "switch": client_chromium.FORCE_QUIC_SWITCH,
-        "happy_eyeballs_v3": "enabled (--enable-features=HappyEyeballsV3)" if getattr(spec, "hev3", False)
-        else "default (not set by the runner)",
+        "enable_features_switch": client_chromium.enable_switch(hev3),
+        "happy_eyeballs_v3": ("enabled (HappyEyeballsV3 in the one merged --enable-features switch)" if hev3
+                              else "default (not set by the runner)"),
+        "happy_eyeballs_v3_netlog": hev3_netlog_state(hev3, netlog),
+        "playwright_args_removed": q.get("playwright_args_removed"),
+        "playwright_injected_args": q.get("playwright_injected_args"),
         "nav_timeout_ms": client_chromium.NAV_TIMEOUT_QUIC_MS,
         "netlog_command_line": netlog.get("command_line"),
         "netlog_active_field_trials": netlog.get("active_field_trials"),
-        "netlog_http_stream_pool_events": sum(v for k, v in counts.items() if k.startswith("HTTP_STREAM_POOL")),
-        "source": "Client log (the run's NetLog) for the netlog_* values; the rest is runner configuration",
+        "source": ("Client log (the run's NetLog) for happy_eyeballs_v3_netlog, playwright_injected_args and the "
+                   "netlog_* values; the rest is runner configuration"),
     }
 
 

@@ -21,8 +21,9 @@ decision changes it, the decision wins.
    For S1, B includes what a failed load looks like: IPv6 Initials and their retransmission timing
    (Packet-level), and Chromium's error (Client log). A failed load is a valid outcome: the runner
    writes a full record for it.
-4. **Second setting**: the client variant `chromium@hev3` (`--enable-features=HappyEyeballsV3`,
-   everything else identical). It is used only with `--scheme quic`. Its expectations are in the same
+4. **Second setting**: the client variant `chromium@hev3` (`HappyEyeballsV3` added to the one merged
+   `--enable-features` switch, everything else identical; changed after pilot 1, see
+   `docs/findings/quic.md`). It is used only with `--scheme quic`. Its expectations are in the same
    pre-registration. Each record holds the feature state and the verbatim command line from the NetLog.
    - Pilot: both settings, one run per scenario each.
    - Campaign: the default setting first; HEv3 second, only if time allows inside the Wednesday time box.
@@ -148,8 +149,9 @@ or any system package.
 - `--disable-quic` is removed and `--origin-to-force-quic-on=www.hl.test:443` is added. Nothing else
   changes: the same merged `--disable-features` (DoH off, HTTPS-Upgrades off) and the same NetLog.
 - `check_command_line` becomes per scheme. For QUIC it requires exactly one `--origin-to-force-quic-on=www.hl.test:443`,
-  no `--disable-quic`, and no `--enable-features` or `--disable-features` entry naming `HappyEyeballsV3`.
-  The run fails otherwise.
+  no `--disable-quic`, and exactly one `--enable-features` switch holding `CDPScreenshotNewSurface`, plus
+  `HappyEyeballsV3` for chromium@hev3 (after pilot 1: Playwright's own switch is removed and merged into
+  ours). The run fails otherwise, and the navigation's own error is kept next to the launch problem.
 - `Interpretation (source reading)`: forcing removes the TCP job and the DNS-ALPN H3 job.
   - `http_stream_factory_job.cc:145-148`: the main job is QUIC when `ShouldForceQuic` holds.
   - `http_stream_factory_job_controller.cc:925-926`: the DNS-ALPN H3 job is off when forced.

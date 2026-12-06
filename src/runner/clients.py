@@ -33,7 +33,8 @@ HEV3_DEFAULT = ("default: HappyEyeballsV3 not enabled or disabled by the runner.
                 "Chromium 156.0.8078.4 net/base/features.cc:126): FEATURE_DISABLED_BY_DEFAULT; no field trial "
                 "applies (Playwright passes --disable-field-trial-config; client_report.quic.netlog."
                 "active_field_trials is the per-run client log)")
-HEV3_ENABLED = "enabled by the runner (--enable-features=HappyEyeballsV3; chromium@hev3)"
+HEV3_ENABLED = ("enabled by the runner (HappyEyeballsV3 in the one merged switch "
+                "--enable-features=CDPScreenshotNewSurface,HappyEyeballsV3; chromium@hev3)")
 CURL_FORMAT_HTTPS = CURL_FORMAT + "|%{time_appconnect}|%{ssl_verify_result}"
 
 # Every scenario defined in src/config/scenarios.yaml and scenarios_generated.yaml (analysis.scenario_config).
@@ -248,9 +249,13 @@ class ChromiumClient:
             "quic": (f"forced for {client_chromium.QUIC_ORIGIN} by {client_chromium.FORCE_QUIC_SWITCH} (a test "
                      "flag); --disable-quic not passed; the lab server has no TCP listener"),
             "happy_eyeballs_v3": {"setting": HEV3_ENABLED if self.hev3 else HEV3_DEFAULT,
-                                  "switch": client_chromium.HEV3_SWITCH if self.hev3 else None},
-            **({"variant": f"{self.variant} ({client_chromium.HEV3_SWITCH}; everything else identical to chromium)"}
-               if self.variant else {}),
+                                  "switch": client_chromium.enable_switch(self.hev3),
+                                  "evidence": ("Client log: HTTP_STREAM_POOL_* events in the run's NetLog "
+                                               "(quic.client_settings.happy_eyeballs_v3_netlog)")},
+            "playwright_enable_features": (f"Playwright's {client_chromium.PLAYWRIGHT_ENABLE_SWITCH} removed "
+                                           "(ignore_default_args) and merged into the runner's one switch"),
+            **({"variant": f"{self.variant} (HappyEyeballsV3 added to the merged --enable-features switch; "
+                           "everything else identical to chromium)"} if self.variant else {}),
             "command_line": "verbatim in client_report.quic.netlog.command_line (from the run's NetLog)",
             "secure_dns": "disabled (DnsOverHttps in the merged --disable-features)",
             "https_upgrades": "disabled (HttpsUpgrades in the merged --disable-features)",

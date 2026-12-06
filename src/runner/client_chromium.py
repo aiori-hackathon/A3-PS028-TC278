@@ -15,9 +15,13 @@ Settings (decided in the project plan, recorded in every run record):
   - no Happy Eyeballs or resolver overrides: Chromium's own defaults are what we measure
   - NetLog written per run as raw evidence; only its recorded command line is read here
   - QUIC runs (--quic, with --trust-home): QUIC stays on and --origin-to-force-quic-on=www.hl.test:443
-    forces it for the lab origin only (a test flag; recorded as such in every record). --hev3 adds
-    --enable-features=HappyEyeballsV3 (the chromium@hev3 variant); without it that feature keeps its
-    default. The navigation limit is NAV_TIMEOUT_QUIC_MS, so a load that never connects ends as a
+    forces it for the lab origin only (a test flag; recorded as such in every record). Playwright
+    1.64.1 also passes its own --enable-features=CDPScreenshotNewSurface, and Chromium honours only one
+    --enable-features switch (first pilot, 6 Dec 2026: the hev3 runs had two). QUIC runs therefore remove
+    Playwright's switch and pass one merged switch: CDPScreenshotNewSurface for chromium, plus
+    HappyEyeballsV3 for chromium@hev3 (--hev3). The feature state is then read from the NetLog
+    (HTTP_STREAM_POOL_* events), not from argv. HTTP and HTTPS runs keep Playwright's switch as it was;
+    every earlier Chromium run had exactly that one switch. The navigation limit is NAV_TIMEOUT_QUIC_MS, so a load that never connects ends as a
     client error, which the record keeps as a valid outcome.
   - HTTPS runs (--trust-home DIR): the browser process gets HOME=DIR, whose .pki/nssdb (made by
     src/lab/tls.sh) trusts the lab CA. Chromium on Linux reads user-trusted roots from that NSS
@@ -46,9 +50,22 @@ NAV_TIMEOUT_MS = 15_000
 NAV_TIMEOUT_QUIC_MS = 60_000  # QUIC runs: long enough for Chromium to give up on its own (pre-registered)
 QUIC_ORIGIN = "www.hl.test:443"
 FORCE_QUIC_SWITCH = f"--origin-to-force-quic-on={QUIC_ORIGIN}"
-HEV3_SWITCH = "--enable-features=HappyEyeballsV3"
+HEV3_FEATURE = "HappyEyeballsV3"
+# Playwright 1.64.1's own --enable-features list, verbatim (driver coreBundle.js:36229; left out only when
+# PLAYWRIGHT_LEGACY_SCREENSHOT is set, which the runner never sets).
+PLAYWRIGHT_ENABLED_FEATURES = ("CDPScreenshotNewSurface",)
+PLAYWRIGHT_ENABLE_SWITCH = "--enable-features=" + ",".join(PLAYWRIGHT_ENABLED_FEATURES)
+
+
+def enable_switch(hev3: bool) -> str:
+    """The one merged --enable-features switch of a QUIC run: Playwright's list, plus HappyEyeballsV3 for hev3."""
+    return "--enable-features=" + ",".join(PLAYWRIGHT_ENABLED_FEATURES + ((HEV3_FEATURE,) if hev3 else ()))
+
+
+HEV3_SWITCH = enable_switch(True)
 # NetLog event-type prefixes counted for QUIC runs (client log): the QUIC session events and the
-# HappyEyeballsV3 stream pool's events (none appear in a run where the old path is used).
+# HTTP_STREAM_POOL_* events (observed with HappyEyeballsV3 enabled and never without it; see
+# orchestrate.hev3_netlog_state).
 NETLOG_COUNT_PREFIXES = ("QUIC_SESSION", "HTTP_STREAM_POOL", "QUIC_CONNECTION", "HTTP_STREAM_JOB")
 PINNED_PLAYWRIGHT = "1.64.1"
 # Playwright 1.64.1's own --disable-features list, verbatim (driver coreBundle.js, chromiumSwitches).
@@ -72,9 +89,7 @@ def launch_args(netlog: str | None, quic: bool = False, hev3: bool = False) -> l
     if hev3 and not quic:
         raise ValueError("--hev3 is a QUIC-run variant only")
     if quic:
-        args = [FORCE_QUIC_SWITCH, f"--disable-features={','.join(DISABLED_FEATURES)}"]
-        if hev3:
-            args.append(HEV3_SWITCH)
+        args = [FORCE_QUIC_SWITCH, f"--disable-features={','.join(DISABLED_FEATURES)}", enable_switch(hev3)]
     else:
         args = ["--disable-quic", f"--disable-features={','.join(DISABLED_FEATURES)}"]
     if netlog:
@@ -111,13 +126,22 @@ def _check_quic_command_line(args: list[str], hev3: bool) -> list[str]:
     if force != [FORCE_QUIC_SWITCH]:
         problems.append(f"expected exactly {FORCE_QUIC_SWITCH}, got {force or 'none'}")
     enable = [a for a in args if a.startswith("--enable-features")]
-    if hev3 and enable != [HEV3_SWITCH]:
-        problems.append(f"chromium@hev3: expected exactly {HEV3_SWITCH}, got {enable or 'none'}")
-    if not hev3 and enable:
-        problems.append(f"plain chromium: no --enable-features expected, got {enable}")
+    want = enable_switch(hev3)
+    if len(enable) != 1:
+        problems.append(f"{len(enable)} --enable-features switches (Chromium uses only one): {enable}")
+    elif set(enable[0].split("=", 1)[1].split(",")) != set(want.split("=", 1)[1].split(",")):
+        problems.append(f"{'chromium@hev3' if hev3 else 'plain chromium'}: expected {want}, got {enable[0]}")
     if any("ignore-certificate" in a for a in args):
         problems.append("a certificate-error override is present")
     return problems
+
+
+def injected_args(command_line: str | None, ours: list[str]) -> list[str] | None:
+    """Switches on Chromium's recorded command line that the runner did not pass: Playwright's (and the
+    per-run profile directory). The executable path is left out. None if the command line is unknown."""
+    if not command_line:
+        return None
+    return [a for a in command_line.split()[1:] if a not in ours]
 
 
 def netlog_quic(netlog: dict) -> dict | None:
@@ -314,8 +338,9 @@ def run(url: str | None, netlog: str | None, trust_home: str | None = None, quic
         return report
     with sync_playwright() as p:
         env = browser_env(trust_home)
+        ignored = [PLAYWRIGHT_DISABLE_SWITCH] + ([PLAYWRIGHT_ENABLE_SWITCH] if quic else [])
         browser = p.chromium.launch(channel=CHANNEL, headless=True, chromium_sandbox=SANDBOX, args=args,
-                                    ignore_default_args=[PLAYWRIGHT_DISABLE_SWITCH],
+                                    ignore_default_args=ignored,
                                     **({"env": env} if env is not None else {}))
         try:
             report["browser_version"] = browser.version
@@ -352,14 +377,19 @@ def run(url: str | None, netlog: str | None, trust_home: str | None = None, quic
             from urllib.parse import urlsplit
             report["connect_jobs"] = connect_jobs(log, urlsplit(url).hostname or "")
             report["resolved"] = resolved(log, urlsplit(url).hostname or "")
-        if quic and log is not None:
-            report["quic"]["netlog"] = netlog_quic(log)
+        if quic:
+            report["quic"]["playwright_args_removed"] = [PLAYWRIGHT_DISABLE_SWITCH, PLAYWRIGHT_ENABLE_SWITCH]
+            report["quic"]["playwright_injected_args"] = injected_args(cmdline, args)
+            if log is not None:
+                report["quic"]["netlog"] = netlog_quic(log)
         problems = (["NetLog unreadable: launch settings not confirmed"] if cmdline is None
                     else check_command_line(cmdline, quic, hev3))
         report["launch_check"] = "ok" if not problems else "; ".join(problems)
         if problems:
+            nav_error = report["error"]   # keep the navigation's own error (Client log) next to the launch problem
             report["ok"] = False
-            report["error"] = f"launch settings not as intended: {report['launch_check']}"
+            report["error"] = (f"launch settings not as intended: {report['launch_check']}"
+                               + (f"; navigation error: {nav_error}" if nav_error else ""))
     return report
 
 
@@ -371,7 +401,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--trust-home", help="HTTPS: HOME for the browser process (its .pki/nssdb trusts the lab CA)")
     ap.add_argument("--quic", action="store_true",
                     help=f"QUIC run: keep QUIC on and force it for {QUIC_ORIGIN} (needs --trust-home)")
-    ap.add_argument("--hev3", action="store_true", help=f"with --quic: add {HEV3_SWITCH} (chromium@hev3)")
+    ap.add_argument("--hev3", action="store_true", help=f"with --quic: pass {HEV3_SWITCH} (chromium@hev3)")
     a = ap.parse_args(argv)
     if not a.version and not a.url:
         ap.error("--url is required (or use --version)")

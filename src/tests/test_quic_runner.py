@@ -42,9 +42,11 @@ SERVER = {"software": "Caddy v2.11.9 (test)", "build_info": quic_lab.parse_build
           "retry": quic_lab.RETRY_STATEMENT, "config_sha256": "c" * 64}
 
 
-def _report(ok=True, error=None, family="v6", hev3=False):
+def _report(ok=True, error=None, family="v6", hev3=False, pool_events=None, netlog=True):
     remote = S6 if family == "v6" else S4
     args = cc.launch_args("/x/n.json", quic=True, hev3=hev3)
+    pool = (76 if hev3 else 0) if pool_events is None else pool_events
+    counts = {"QUIC_SESSION": 1, **({"HTTP_STREAM_POOL_JOB_CONTROLLER_CREATED": pool} if pool else {})}
     return json.dumps({
         "ok": ok, "error": error, "http_status": 200 if ok else None,
         "remote_ip": (f"[{remote}]" if family == "v6" else remote) if ok else None, "remote_port": 443 if ok else None,
@@ -52,11 +54,15 @@ def _report(ok=True, error=None, family="v6", hev3=False):
         "headless_mode": cc.HEADLESS_MODE, "sandbox": False, "netlog_path": "/x/n.json",
         "url": "https://www.hl.test/chromium.html", "launch_check": "ok",
         "quic": {"forced_origin": cc.QUIC_ORIGIN, "happy_eyeballs_v3_switch": hev3, "nav_timeout_ms": 60000,
-                 "netlog": {"command_line": "chromium " + " ".join(args), "active_field_trials": [],
-                            "event_counts": {"QUIC_SESSION": 1}, "quic_sessions": [], "quic_session_closes": []}}})
+                 "playwright_args_removed": [cc.PLAYWRIGHT_DISABLE_SWITCH, cc.PLAYWRIGHT_ENABLE_SWITCH],
+                 "playwright_injected_args": ["--disable-field-trial-config", "--headless"],
+                 "netlog": ({"command_line": "chromium " + " ".join(args), "active_field_trials": [],
+                             "event_counts": counts, "quic_sessions": [], "quic_session_closes": []}
+                            if netlog else None)}})
 
 
-def _record(tmp_path, frames, client="chromium", ok=True, error=None, family="v6", seen=None, scenario="C0"):
+def _record(tmp_path, frames, client="chromium", ok=True, error=None, family="v6", seen=None, scenario="C0",
+            **report):
     p = tmp_path / "q.pcap"
     p.write_bytes(g.pcap(sorted(frames, key=lambda f: f[0]), nanosecond=True))
     sc = o.load_scenarios([scenario], client=client)
@@ -67,7 +73,7 @@ def _record(tmp_path, frames, client="chromium", ok=True, error=None, family="v6
         run_start=start, client_version="Chromium 156.0.8078.4", argv=spec.argv(Path("/x/n.json")), user="sr",
         environment={}, client_start_ns=T0 - 5 * MS, client_end_ns=T0 + 200 * MS, capture_start_ns=T0 - 10 * MS,
         capture_end_ns=T0 + 300 * MS, returncode=0 if ok else 1,
-        stdout=_report(ok, error, family, hev3=client.endswith("hev3")), stderr="",
+        stdout=_report(ok, error, family, hev3=client.endswith("hev3"), **report), stderr="",
         pre_rtt=o.parse_verify_rtt(VERIFY_C0), pre_ok=True, post_ok=True, pcap_rel="captures/x.pcap",
         pcap_sha256="d" * 64, log_rel="data/generated/logs/x.log", timeline=parse(p),
         capture_stats=o.parse_tcpdump_stats(GOOD), client=client, client_info={"playwright_version": "1.64.1"},
@@ -146,9 +152,56 @@ def test_default_launch_args_unchanged_and_quic_args():
     q = cc.launch_args(None, quic=True)
     assert "--disable-quic" not in q and q[0] == "--origin-to-force-quic-on=www.hl.test:443"
     assert cc.HEV3_SWITCH not in q
-    assert cc.launch_args(None, quic=True, hev3=True)[-1] == "--enable-features=HappyEyeballsV3"
+    assert [a for a in q if a.startswith("--enable-features")] == ["--enable-features=CDPScreenshotNewSurface"]
+    h = cc.launch_args(None, quic=True, hev3=True)
+    assert [a for a in h if a.startswith("--enable-features")] == [
+        "--enable-features=CDPScreenshotNewSurface,HappyEyeballsV3"]
     with pytest.raises(ValueError):
         cc.launch_args(None, hev3=True)
+
+
+# The command line Chromium recorded in the first pilot (6 Dec 2026), reduced to the switches that matter:
+# Playwright's own --enable-features stayed in and the hev3 run had a second one.
+PILOT_PREFIX = "chrome --disable-field-trial-config --enable-features=CDPScreenshotNewSurface --headless "
+
+
+def test_first_pilot_command_lines_fail_and_the_fixed_ones_pass():
+    old_plain = PILOT_PREFIX + " ".join([cc.FORCE_QUIC_SWITCH, f"--disable-features={','.join(cc.DISABLED_FEATURES)}"])
+    old_hev3 = old_plain + " --enable-features=HappyEyeballsV3"
+    assert cc.check_command_line(old_hev3, quic=True, hev3=True)            # two --enable-features switches
+    assert any("2 --enable-features" in p for p in cc.check_command_line(old_hev3, quic=True, hev3=True))
+    # Playwright's switch removed, ours merged: exactly one switch with the right features
+    fixed = "chrome --disable-field-trial-config --headless "
+    for hev3 in (False, True):
+        line = fixed + " ".join(cc.launch_args("/n.json", quic=True, hev3=hev3))
+        assert cc.check_command_line(line, quic=True, hev3=hev3) == []
+        assert cc.check_command_line(line, quic=True, hev3=not hev3)       # the other setting is refused
+    assert cc.check_command_line(old_plain, quic=True) == []                # same single switch as the merged one
+
+
+def test_injected_args_are_what_the_runner_did_not_pass():
+    ours = cc.launch_args("/n.json", quic=True)
+    line = "/x/chrome --disable-field-trial-config --headless " + " ".join(ours) + " --user-data-dir=/tmp/p"
+    assert cc.injected_args(line, ours) == ["--disable-field-trial-config", "--headless", "--user-data-dir=/tmp/p"]
+    assert cc.injected_args(None, ours) is None
+
+
+@pytest.mark.parametrize("client, pool, consistent", [
+    ("chromium", 0, True), ("chromium", 5, False), ("chromium@hev3", 76, True), ("chromium@hev3", 0, False)])
+def test_hev3_state_is_read_from_the_netlog(tmp_path, client, pool, consistent):
+    r = _record(tmp_path, g.quic_handshake(C6, S6, 40000, T0), client=client, pool_events=pool)
+    assert validate(r) == [], validate(r)
+    fs = r["quic"]["client_settings"]["happy_eyeballs_v3_netlog"]
+    assert fs["consistent"] is consistent and fs["http_stream_pool_events"] == pool
+    fields = [c["field"] for c in r["cross_checks"]["conflicts"]]
+    assert ("happy_eyeballs_v3_state" in fields) is (not consistent)
+    assert r["quic"]["client_settings"]["playwright_injected_args"] == ["--disable-field-trial-config", "--headless"]
+
+
+def test_no_netlog_means_the_feature_state_is_unconfirmed(tmp_path):
+    r = _record(tmp_path, g.quic_handshake(C6, S6, 40000, T0), netlog=False)
+    assert r["quic"]["client_settings"]["happy_eyeballs_v3_netlog"]["consistent"] is False
+    assert r["cross_checks"]["status"] == "conflict"
 
 
 def test_quic_command_line_checks():

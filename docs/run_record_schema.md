@@ -431,8 +431,11 @@ over HTTP/3. All results are **with QUIC forced by --origin-to-force-quic-on (a 
 passes `--origin-to-force-quic-on=www.hl.test:443` and not `--disable-quic`, and the lab server (Caddy
 v2.11.9, `src/config/caddy_quic.json`, installed by `src/lab/quic_server.sh`) offers HTTP/3 only, with no
 TCP listener. These runs say nothing about normal browsing, where Chromium learns HTTP/3 from Alt-Svc
-or an HTTPS DNS record and TCP stays available. `chromium@hev3` adds `--enable-features=HappyEyeballsV3`
-and is otherwise identical. Only C0, S1, S2, S3 and S6 are run (pre-registered in `docs/findings/quic.md`),
+or an HTTPS DNS record and TCP stays available. Playwright's own `--enable-features=CDPScreenshotNewSurface`
+is removed and the runner passes one merged `--enable-features` switch (Chromium uses only one):
+`CDPScreenshotNewSurface` for chromium, `CDPScreenshotNewSurface,HappyEyeballsV3` for `chromium@hev3`,
+which is otherwise identical. Every earlier Chromium run (all datasets) had exactly
+`--enable-features=CDPScreenshotNewSurface`, from Playwright. Only C0, S1, S2, S3 and S6 are run (pre-registered in `docs/findings/quic.md`),
 on the veth lab only.
 
 A load that never connects is a valid outcome. Chromium's error goes to `outcome.error` (Client log),
@@ -540,10 +543,17 @@ Each `attempts_detail` entry holds:
 `client_settings` holds:
 
 - the forced origin and the switch that forces it;
-- the HappyEyeballsV3 state (`enabled (...)` for chromium@hev3, `default (...)` otherwise);
+- the HappyEyeballsV3 setting (`enabled (...)` for chromium@hev3, `default (...)` otherwise) and the one
+  merged `enable_features_switch`;
+- `happy_eyeballs_v3_netlog` (Client log): the count of `HTTP_STREAM_POOL_*` events in the run's NetLog,
+  the expectation (`present` for chromium@hev3, `absent` otherwise) and `consistent`. This is how the
+  record shows the feature state: from the NetLog, not from argv. When `consistent` is false (or there is
+  no readable NetLog), `cross_checks` gets a `happy_eyeballs_v3_state` conflict;
+- `playwright_args_removed` (Playwright's default `--disable-features` and `--enable-features` switches)
+  and `playwright_injected_args` (Client log: the switches on the NetLog command line the runner did
+  not pass);
 - the navigation limit (60 s);
-- from the run's NetLog (Client log): the verbatim command line, the active field trials, and the
-  count of `HTTP_STREAM_POOL_*` events.
+- from the run's NetLog (Client log): the verbatim command line and the active field trials.
 
 `client.config.happy_eyeballs_v3.setting` starts with `enabled` for chromium@hev3 and with `default`
 for plain chromium. The validator checks both against the runner arguments (`--hev3`).
