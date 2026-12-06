@@ -1,0 +1,49 @@
+{
+  "admin": {"disabled": true, "config": {"persist": false}},
+  "storage": {"module": "file_system", "root": "@STATE_DIR@/storage"},
+  "logging": {
+    "logs": {
+      "default": {"level": "INFO", "exclude": ["http.log.access"], "writer": {"output": "file", "filename": "@LOG_DIR@/caddy.log"}, "encoder": {"format": "json"}},
+      "access": {"level": "INFO", "include": ["http.log.access"], "writer": {"output": "file", "filename": "@LOG_DIR@/access.log"}, "encoder": {"format": "json"}}
+    }
+  },
+  "apps": {
+    "tls": {
+      "certificates": {
+        "load_files": [{"certificate": "@TLS_DIR@/server.pem", "key": "@TLS_DIR@/server.key", "tags": ["hl"]}]
+      },
+      "session_tickets": {"disabled": true}
+    },
+    "http": {
+      "servers": {
+        "hl": {
+          "listen": ["192.0.2.2:443", "[2001:db8:28:6::2]:443"],
+          "protocols": ["h3"],
+          "allow_0rtt": false,
+          "automatic_https": {"disable": true},
+          "logs": {},
+          "tls_connection_policies": [{
+            "match": {"sni": ["www.hl.test"]},
+            "certificate_selection": {"any_tag": ["hl"]},
+            "protocol_min": "tls1.3",
+            "protocol_max": "tls1.3",
+            "curves": ["x25519"]
+          }],
+          "routes": [
+            {
+              "match": [{"path": ["/chromium.html"]}],
+              "handle": [{"handler": "static_response", "status_code": 200,
+                          "headers": {"Content-Type": ["text/html"]},
+                          "body": "<!doctype html><html><head><meta charset=\"utf-8\"><link rel=\"icon\" href=\"data:,\"><title>HappyLab</title></head><body>HappyLab</body></html>\n"}],
+              "terminal": true
+            },
+            {
+              "handle": [{"handler": "static_response", "status_code": 200,
+                          "headers": {"Content-Type": ["text/plain"]}, "body": "HappyLab\n"}]
+            }
+          ]
+        }
+      }
+    }
+  }
+}
