@@ -37,3 +37,7 @@ web/dual-stack-lab-ui/
 
 # Deck build dependencies (deck/package-lock.json pins them; run npm ci in deck/)
 deck/node_modules/
+
+# Worktree symlinks to the main checkout (never committed)
+/data/generated
+/.venv
