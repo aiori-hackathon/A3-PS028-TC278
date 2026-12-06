@@ -15,9 +15,11 @@ server side of that one shared link (`src/lab/family_netem.sh`). Method, checks 
 [`docs/findings/wifi_sim.md`](../findings/wifi_sim.md).
 
 **Label: "Simulated 802.11 (mac80211_hwsim)".** hwsim is an ideal medium without wmediumd: no
-interference, fading, contention, retries, loss or airtime model. This dataset is not a Wi-Fi
-measurement. It shows whether the Linux 802.11 stack and one shared dual-stack link change the race,
-not how a real radio behaves. DNS goes over the ctl veth, not the 802.11 link. Station power save is off.
+interference, fading, contention, retries, loss or airtime model. The data come from simulated
+radios, not from a radio or a real network. It shows whether the Linux 802.11 stack and one shared
+dual-stack link change the race, not how a real radio behaves. DNS goes over the ctl veth, not the
+802.11 link. Station power save is off. A single 50-ping isolation reference varies by about ±0.4 ms
+between sessions; isolation differences in the campaign reached −0.90 and +0.95 ms (tolerance 1 ms).
 
 - **Run:** 2026-12-06, 07:45:53–09:14 UTC (88.2 min), `run_matrix.py --link wifi`, after
   `setup.sh --link wifi` (settle step and verify PASS).

@@ -1,10 +1,11 @@
 # The race over a simulated 802.11 link (dataset `wifi-sim`)
 
-**Status: method and pre-registration only. No wifi-sim run exists yet.** The results sections are
-filled in after the campaign, from `src/analysis/wifi_vs_veth.py`. Nothing below is a result.
+**Status: campaign done (2026-12-06, dataset [`wifi-sim`](../datasets/wifi-sim.md), 280 runs).**
+Method and pre-registration first, then the pilots, then [Results](#results).
 
-**Label: Simulated 802.11 (mac80211_hwsim).** This is not a Wi-Fi measurement. Its data is not a
-real-network measurement, and it is never pooled with or certified as the veth lab data.
+**Label: "Simulated 802.11 (mac80211_hwsim)".** The data come from two simulated radios in one
+kernel, not from a radio or a real network. They are never pooled with, or certified as, the veth
+lab data.
 
 ## Question
 
@@ -127,6 +128,12 @@ same-kernel veth reference.
 - hwsim runs without wmediumd, so there is no loss model and no airtime model.
 - DNS goes over the ctl veth, not the 802.11 link. Real clients resolve over Wi-Fi too.
 - Station power save is off. Real clients usually have it on.
+- Both families share one link and one AP, unlike the veth lab's separate IPv4 and IPv6 links.
+- Kernel confound: the core ran on 7.0.0-38, this dataset on 7.0.0-43 (see above). Only C0 and S1
+  have a same-kernel veth reference.
+- Isolation reference noise: a single 50-ping C0 reference varies by about ±0.4 ms between sessions.
+  In the campaign the isolation differences reached −0.90 and +0.95 ms, all within the 1 ms
+  tolerance, so the isolation check rules out leaks of about 1 ms or more, not smaller ones.
 - So this shows whether the Linux 802.11 stack and a shared dual-stack link change the race, not
   how a real radio behaves.
 
@@ -395,5 +402,5 @@ cells with a same-kernel veth reference.**
   (medians −0.08 to −0.86 ms), and in C0 the setup shift matches the shift in measured ping RTT
   (derived residual +0.014 ms).
 - This says nothing about a real radio: hwsim has no loss, contention, retries or airtime, power save
-  was off, and DNS did not cross the 802.11 link. It is "Simulated 802.11 (mac80211_hwsim)", not a
-  Wi-Fi measurement.
+  was off, and DNS did not cross the 802.11 link. It is labelled "Simulated 802.11 (mac80211_hwsim)"
+  and is not evidence about real radios or networks.

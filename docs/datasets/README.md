@@ -52,7 +52,8 @@ The manifest is checked against its own declared shape, and its runs against the
   variant (`setup.sh --link wifi`, `run_matrix.py --link wifi`, schema 0.7). Every record must be over
   that link, and each wifi-hwsim record's per-run link checks must all have passed: a veth record
   never enters a wifi-hwsim dataset, and the other way round. A wifi-hwsim dataset is plain HTTP only.
-  Its data is simulated 802.11, labelled "Simulated 802.11 (mac80211_hwsim)", never a Wi-Fi measurement.
+  Its data is simulated 802.11, always labelled "Simulated 802.11 (mac80211_hwsim)", never presented as
+  data from a real radio or network.
 - Every client must be one the analysis knows: `curl`, `chromium`, or a curl variant `curl@he<N>`
   (`analysis.names.parse_client`). A variant is listed as its own client column in the table, but
   summaries and the dashboard group it under curl; its scenario penalty uses its own C0.
