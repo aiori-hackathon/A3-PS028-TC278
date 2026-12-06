@@ -41,3 +41,4 @@ deck/node_modules/
 # Worktree symlinks to the main checkout (never committed)
 /data/generated
 /.venv
+/captures
