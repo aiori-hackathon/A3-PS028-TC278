@@ -19,8 +19,9 @@
 #      ctl/DNS traffic (the candidates for the band counts).
 #
 # Output: captures/diag/<UTC>_wifi_first_verify/ (captures/ is gitignored and never committed; lab-only
-# traffic). The pcaps use SLL2 and store interface numbers: read them with the ifmap files written next
-# to them, not with interface names shown on the host.
+# traffic). The pcaps use SLL2 and store interface numbers: the *.table.txt decodes (sll2_table.py) name
+# them from the ifmap files written next to them; the tcpdump text decodes name them from the host and
+# are wrong for the lab namespaces.
 # Network changes: only those of setup.sh. The lab is left up; tear it down afterwards.
 set -euo pipefail
 
@@ -132,13 +133,16 @@ stray='not net 198.51.100.0/24 and not (icmp and (icmp[icmptype] == icmp-echo or
 for name in client server; do
     tcpdump -r "$out/$name.pcap" -nn -e -tttt -vv >"$out/$name.txt" 2>&1 || true
     tcpdump -r "$out/$name.pcap" -nn -e -tttt -vv "$stray" >"$out/$name.stray.txt" 2>&1 || true
+    # per interface, named from the namespace's own ifmap (tcpdump names SLL2 interfaces from the host)
+    env -i PATH="$HL_WIFI_PATH" /usr/bin/python3 -I "$HL_LAB_DIR/sll2_table.py" "$out/$name.pcap" "$out/$name.ifmap" \
+        >"$out/$name.table.txt" 2>&1 || true
 done
 chown -R "$owner" "$out"
 
 echo "== first verify, classification lines =="
 grep -E 'RTT v4|RTT v6|class |VERIFY|setup_exit' "$out/setup_verify.log" || true
-echo "== stray candidates (not echo, not ctl): server side =="
-grep -v '^reading from' "$out/server.stray.txt" | head -n 60 || true
-echo "== stray candidates: client side =="
-grep -v '^reading from' "$out/client.stray.txt" | head -n 60 || true
+echo "== not echo, not ctl IP, per interface (sll2_table.py): hl-server =="
+head -n 60 "$out/server.table.txt" || true
+echo "== hl-client =="
+head -n 60 "$out/client.table.txt" || true
 echo "== wrote $out (paste the lines above; the full decodes and phy_evidence.txt are there) =="

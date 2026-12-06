@@ -275,6 +275,8 @@ client_qdisc kinds=noqueue
 client_qdisc_stats drops=0 requeues=0 overlimits=0 backlog_pkts=0
 station mac=02:68:6c:0a:00:01 connected_time_s=40 authorized=yes associated=yes
 power_save state=off
+rfkill phy=hl-phyap soft=unblocked hard=unblocked
+rfkill phy=hl-physta soft=unblocked hard=unblocked
 """
 SNAP_POST = SNAP_PRE.replace("v4=100", "v4=106").replace("v6=60", "v6=63").replace("connected_time_s=40", "connected_time_s=42")
 
@@ -288,7 +290,7 @@ def test_parse_snapshot_and_deltas():
     b = wifi_lab.link_block({"link": "wifi-hwsim"}, SNAP_PRE, SNAP_POST)
     assert b["band_deltas"] == {"ap": {"default": 0, "v4": 6, "v6": 0}, "ifb": {"default": 0, "v4": 0, "v6": 3}}
     assert b["checks"] == {"default_band_quiet": True, "client_qdisc_clean": True, "no_reassociation": True,
-                           "power_save_off": True}
+                           "power_save_off": True, "rfkill_unblocked": True}
     assert b["type"] == "wifi-hwsim" and b["label"] == "Simulated 802.11 (mac80211_hwsim)"
 
 
@@ -588,3 +590,108 @@ def test_pilot_measures_its_reference_first():
 def test_teardown_removes_the_isolation_reference():
     files = bash('printf "%s\\n" "${HL_WIFI_FILES[@]}"').stdout.splitlines()
     assert "/run/hl-wifi/isolation_ref" in files
+
+
+# --- 6 Dec 2026: rfkill (global), NetworkManager, the post-setup packets -----------------------------
+
+RFKILL_RAW = "asus-wlan unblocked unblocked\nphy0 unblocked unblocked\nhl-phyap unblocked unblocked\nhl-physta blocked unblocked\n"
+
+
+def test_rfkill_parse():
+    assert bash("hl_rfkill_parse hl-phyap", RFKILL_RAW).stdout.strip() == "soft=unblocked hard=unblocked"
+    assert bash("hl_rfkill_parse hl-physta", RFKILL_RAW).stdout.strip() == "soft=blocked hard=unblocked"
+    assert bash("hl_rfkill_parse hl-phyx", RFKILL_RAW).stdout.strip() == "soft=NA hard=NA"
+
+
+def test_rfkill_is_read_by_phy_name(tmp_path):
+    out = stubbed(tmp_path, "hl_rfkill hl-phyap", {"rfkill": f'[[ "$*" == "--raw --noheadings --output DEVICE,SOFT,HARD" ]] && printf "{RFKILL_RAW}"'})
+    assert out.stdout.strip() == "soft=unblocked hard=unblocked", out.stderr
+
+
+@pytest.mark.parametrize("line", ["rfkill phy=hl-physta soft=unblocked hard=unblocked",
+                                  "rfkill phy=hl-phyap soft=unblocked hard=unblocked"])
+@pytest.mark.parametrize("bad", ["soft=blocked hard=unblocked", "soft=unblocked hard=blocked", "soft=NA hard=NA"])
+def test_a_blocked_or_missing_radio_fails_the_run(line, bad):
+    post = SNAP_POST.replace(line, line.replace("soft=unblocked hard=unblocked", bad))
+    checks = wifi_lab.link_block({}, SNAP_PRE, post)["checks"]
+    assert checks["rfkill_unblocked"] is False and sum(not v for v in checks.values()) == 1
+    missing = SNAP_PRE.replace(line + "\n", "")
+    assert wifi_lab.link_block({}, missing, SNAP_POST)["checks"]["rfkill_unblocked"] is False
+    assert wifi_lab.parse_snapshot(SNAP_PRE)["rfkill"]["hl-phyap"] == {"soft": "unblocked", "hard": "unblocked"}
+
+
+def test_verify_and_snapshot_check_rfkill():
+    v = (LAB / "verify.sh").read_text()
+    assert 'drv=$(hl_rfkill "$phy")' in v and '"soft=unblocked hard=unblocked"' in v
+    st = (LAB / "wifi_state.sh").read_text()
+    assert 'echo "rfkill phy=$WIFI_PHY_S $(hl_rfkill "$WIFI_PHY_S")"' in st
+    assert 'echo "rfkill phy=$WIFI_PHY_C $(hl_rfkill "$WIFI_PHY_C")"' in st
+
+
+def test_campaign_and_pilot_print_the_operating_rule(capsys):
+    from runner import run_matrix
+    assert "do not toggle Wi-Fi, airplane mode or any rfkill switch" in wifi_lab.OPERATOR_NOTE
+    assert run_matrix.main(["--dry-run", "--link", "wifi"]) == 0
+    assert wifi_lab.OPERATOR_NOTE in capsys.readouterr().out
+    assert run_matrix.main(["--dry-run"]) == 0
+    assert "rfkill" not in capsys.readouterr().out          # the veth plan is unchanged
+    assert "print(wifi_lab.OPERATOR_NOTE" in (REPO / "src" / "runner" / "wifi_pilot.py").read_text()
+
+
+def test_namespace_check_judges_what_networkmanager_manages_not_what_it_logs():
+    text = (LAB / "hwsim_netns_check.sh").read_text()
+    nm = text[text.index("# NetworkManager: it must manage"):text.index("# cleanup (trap) and final state")]
+    assert 'result PASS "NetworkManager manages no' in nm and 'result FAIL "NetworkManager manages no' in nm
+    journal = nm[nm.index("journalctl"):]
+    assert "result " not in journal and "INFO NetworkManager logged" in journal
+
+
+# sll2_table.py: a synthetic SLL2 capture with the packet kinds the diagnostic capture found
+def _sll2(proto: int, ifindex: int, pkttype: int, payload: bytes, mac=b"\x02\x68\x6c\x0a\x00\x01") -> bytes:
+    return struct.pack(">HHIHBB", proto, 0, ifindex, 1, pkttype, 6) + mac + b"\0\0" + payload
+
+
+def _ip6_mld(src_last: int) -> bytes:
+    src = bytes.fromhex("fe8000000000000000686cfffe0a00") + bytes([src_last])   # fe80::68:6cff:fe0a:N
+    dst = bytes.fromhex("ff020000000000000000000000000016")
+    body = bytes([58, 0, 5, 2, 0, 0, 1, 0]) + bytes([143, 0, 0, 0, 0, 0, 0, 0])
+    return bytes([0x60, 0, 0, 0]) + struct.pack(">H", len(body)) + bytes([0, 1]) + src + dst + body
+
+
+def _pcap(records: list[bytes]) -> bytes:
+    out = struct.pack("<IHHiIII", 0xA1B2C3D4, 2, 4, 0, 0, 65535, 276)
+    for i, r in enumerate(records):
+        out += struct.pack("<IIII", 1796537411, 100000 * i, len(r), len(r)) + r
+    return out
+
+
+def test_sll2_table_names_interfaces_from_the_lab_ifmap_and_decodes_the_strays(tmp_path):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("sll2_table", LAB / "sll2_table.py")
+    t = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(t)
+    eth = bytes.fromhex("333300000016") + bytes.fromhex("02686c0a0001") + b"\x86\xdd"
+    echo4 = bytes([0x45, 0, 0, 28, 0, 0, 0, 0, 64, 1, 0, 0, 192, 0, 2, 1, 192, 0, 2, 2, 8, 0, 0, 0, 0, 0, 0, 0])
+    recs = [_sll2(0x86DD, 3, 4, _ip6_mld(2)),                         # AP's own report, out
+            _sll2(0x0004, 3, 1, bytes([0x00, 0x01, 0xAF, 0x81, 0x01, 0x00])),   # XID, in-bcast
+            _sll2(0x0001, 3, 4, eth + _ip6_mld(1)),                   # AP's re-sent copy, protocol 0x0001
+            _sll2(0x86DD, 4, 4, _ip6_mld(1)),                         # on the ifb
+            _sll2(0x0800, 3, 0, echo4)]                               # echo: left out by default
+    ifmap = t.parse_ifmap("1: lo: <LOOPBACK> ...\n3: hl-wap: <BROADCAST> ...\n4: hl-ifbw: <NOARP> ...\n"
+                          "2: hl-ctls@if2: <BROADCAST> ...\n")
+    assert ifmap == {1: "lo", 2: "hl-ctls", 3: "hl-wap", 4: "hl-ifbw"}
+    lines = t.table(_pcap(recs), ifmap)
+    assert len(lines) == 4 and {ln.split()[1] for ln in lines} == {"hl-wap", "hl-ifbw"}   # names from the lab ifmap only
+    assert " hl-wap   out " in lines[0] and "fe80::68:6cff:fe0a:2 > ff02::16 HBH ICMPv6 MLDv2 report" in lines[0]
+    assert " in-bcast " in lines[1] and "802.2 LLC" in lines[1] and "(XID)" in lines[1]
+    assert "proto=0x0001" in lines[2] and "complete Ethernet frame" in lines[2] and "dst 33:33:00:00:00:16" in lines[2]
+    assert "MLDv2 report" in lines[2] and lines[3].split()[1] == "hl-ifbw"
+    assert len(t.table(_pcap(recs), ifmap, show_all=True)) == 5
+    with pytest.raises(ValueError):
+        t.table(_pcap(recs)[:20] + struct.pack("<I", 1) + _pcap(recs)[24:], ifmap)   # not SLL2
+
+
+def test_diagnostic_capture_decodes_per_interface():
+    text = (LAB / "wifi_diag_capture.sh").read_text()
+    assert '"$HL_LAB_DIR/sll2_table.py" "$out/$name.pcap" "$out/$name.ifmap"' in text
+    assert text.index('>"$out/client.ifmap"') < text.index("sll2_table.py\" \"$out")

@@ -23,6 +23,11 @@ LIMITATION = ("mac80211_hwsim is an ideal medium: in-kernel frame delivery witho
               "802.11 link. Station power save is off. This shows whether the Linux 802.11 stack and a shared "
               "dual-stack link change the race, not how a real radio behaves.")
 BANDS = ("default", "v4", "v6")
+PHYS = ("hl-phyap", "hl-physta")
+# Printed by run_matrix and wifi_pilot before a wifi campaign or pilot starts.
+OPERATOR_NOTE = ("While this runs, do not toggle Wi-Fi, airplane mode or any rfkill switch on this host: rfkill "
+                 "is global, so blocking the host's Wi-Fi also blocks the lab's hwsim radios, and every run "
+                 "checks that both are unblocked (a blocked radio fails the run and stops the session).")
 _INT = re.compile(r"^-?\d+$")
 
 
@@ -107,6 +112,8 @@ def parse_snapshot(text: str) -> dict:
             out["stations"].append(rest)
         elif head == "power_save":
             out["power_save"] = rest.get("state", "NA")
+        elif head == "rfkill" and "phy" in rest:
+            out.setdefault("rfkill", {})[rest["phy"]] = {"soft": rest.get("soft", "NA"), "hard": rest.get("hard", "NA")}
     return out
 
 
@@ -134,6 +141,7 @@ def checks(pre: dict, post: dict) -> dict:
     client_qdisc_clean  the client interface's qdiscs dropped nothing during the capture
     no_reassociation    one station before and after, its connected time grew
     power_save_off      station power save off before and after
+    rfkill_unblocked    both lab radios' rfkill switches soft- and hard-unblocked before and after
     """
     d = band_deltas(pre, post)
     drops_pre = (pre.get("client_qdisc_stats") or {}).get("drops")
@@ -144,6 +152,8 @@ def checks(pre: dict, post: dict) -> dict:
         "client_qdisc_clean": isinstance(drops_pre, int) and isinstance(drops_post, int) and drops_post == drops_pre,
         "no_reassociation": c0 is not None and c1 is not None and c1 >= c0,
         "power_save_off": pre.get("power_save") == "off" and post.get("power_save") == "off",
+        "rfkill_unblocked": all((snap.get("rfkill") or {}).get(phy) == {"soft": "unblocked", "hard": "unblocked"}
+                                for snap in (pre, post) for phy in PHYS),
     }
 
 

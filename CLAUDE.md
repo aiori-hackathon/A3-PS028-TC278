@@ -90,6 +90,10 @@ TCP setup time excludes DNS, so S6's delay shows only in dns_time_ms; always rep
   namespace-tagged: read a lab phy's sysfs through `ip netns exec` (the host's /sys never lists it).
   Never end a pipeline with `grep -q` under `pipefail` (SIGPIPE makes it fail; use `grep ... >/dev/null`).
   The module is loaded with `radios=0`. Address phys only by their `hl-phy*` names, never by index.
+  rfkill is global: NetworkManager sees the lab radios' rfkill switches (it manages no lab interface),
+  and Wi-Fi off or airplane mode on the host blocks them. Never toggle either while the wifi lab is up;
+  every run checks both radios are unblocked. Decode lab pcaps per interface with
+  `src/lab/sll2_table.py` (it names interfaces from the namespace's ifmap).
   Never set a `country_code` or 802.11d in hostapd: the regulatory domain is global and would change
   the host's own Wi-Fi. wpa_supplicant runs without `-u` (no D-Bus). Per-family netem on the shared
   link lives in `src/lab/family_netem.sh`; the client interface keeps its default qdisc.

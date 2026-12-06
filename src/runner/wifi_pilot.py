@@ -103,6 +103,7 @@ def main(argv: list[str] | None = None) -> int:
     log = o.RunLog(log_path)
     log.write(f"wifi pilot {stamp}, code {o.git_commit()}, child_env: {describe(removed)}")
     base = scenarios["_baseline"]
+    print(wifi_lab.OPERATOR_NOTE, flush=True)
     static = wifi_lab.parse_static(o.sh(ctx, wifi_lab.cmd_state(static=True), log).stdout)
     for k, v in static.items():
         print(f"link {k}: {v}")

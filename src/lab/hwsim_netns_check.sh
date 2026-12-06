@@ -9,7 +9,9 @@
 #
 # Scratch names only: namespace hl-hwsimchk, radio hl-phychk, interface hl-wchk. It refuses to run if
 # the lab is up or any of them exists. While the namespace is deleted, the host namespace is watched
-# (ip monitor link, iw event) for the radio or its interface appearing, even briefly.
+# (ip monitor link, iw event) for the radio or its interface appearing, even briefly. NetworkManager
+# must manage no lab device; what it logs is reported only (it sees the radios' rfkill switches, since
+# rfkill is not namespaced). First run, 6 Dec 2026: the radio was gone 0.2 s after the namespace.
 # Cleanup: whatever is left (namespace, or the radio wherever it is visible) is deleted by name, then
 # the final state is verified. It changes nothing else.
 set -euo pipefail
@@ -93,17 +95,22 @@ else result FAIL "radio destroyed with its namespace (after ${WAIT_S} s: $(radio
 seen=$(grep -E "$IF|$PHY" "$work/monitor.log" "$work/iw_event.log" || true)
 if [[ -z $seen ]]; then result PASS "host namespace never saw $PHY or $IF (ip monitor link, iw event)"
 else result FAIL "host namespace never saw $PHY or $IF (seen: ${seen//$'\n'/ | })"; fi
-if command -v journalctl >/dev/null 2>&1; then
-    nm=$(journalctl -u NetworkManager --since "$since" --no-pager 2>/dev/null | grep -E "$IF|$PHY|hwsim" || true)
-    if [[ -z $nm ]]; then result PASS "NetworkManager logged nothing about $PHY, $IF or hwsim since $since"
-    else result FAIL "NetworkManager logged nothing about $PHY, $IF or hwsim (logged: ${nm//$'\n'/ | })"; fi
-else
-    echo "INFO journalctl not available: NetworkManager's log not checked"
-fi
+# NetworkManager: it must manage no lab device. rfkill is not namespaced, so NetworkManager does see
+# each hwsim radio's rfkill switch; what it logged is reported, not judged (first run, 6 Dec 2026: it
+# logged the radios' rfkill switches and managed no lab device).
 if command -v nmcli >/dev/null 2>&1; then
     nmdev=$(nmcli -t -f DEVICE device 2>/dev/null | grep -E "^($IF|hl-)" || true)
-    if [[ -z $nmdev ]]; then result PASS "nmcli lists no $IF or hl-* device"
-    else result FAIL "nmcli lists no $IF or hl-* device (found: $nmdev)"; fi
+    if [[ -z $nmdev ]]; then result PASS "NetworkManager manages no $IF or hl-* device (nmcli)"
+    else result FAIL "NetworkManager manages no $IF or hl-* device (nmcli lists: ${nmdev//$'\n'/ })"; fi
+else
+    result FAIL "NetworkManager manages no hl-* device (nmcli not available to check)"
+fi
+if command -v journalctl >/dev/null 2>&1; then
+    nm=$(journalctl -u NetworkManager --since "$since" --no-pager 2>/dev/null | grep -E "$IF|$PHY|hwsim|rfkill" || true)
+    if [[ -z $nm ]]; then echo "INFO NetworkManager logged nothing about $PHY, $IF, hwsim or rfkill since $since"
+    else echo "INFO NetworkManager logged (reported, not a failure; rfkill is global):"; sed 's/^/INFO   /' <<<"$nm"; fi
+else
+    echo "INFO journalctl not available: NetworkManager's log not read"
 fi
 
 # cleanup (trap) and final state

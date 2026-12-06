@@ -208,6 +208,10 @@ verify_wifi_link() {
         drv=$(hl_if_driver "$ns" "$dev")
         if [[ $drv == mac80211_hwsim ]]; then pass "$ns/$dev: driver mac80211_hwsim (ethtool)"
         else fail "$ns/$dev: driver mac80211_hwsim (ethtool: got '${drv:-none}')"; fi
+        # rfkill is global: Wi-Fi off or airplane mode on the host also blocks the lab radios.
+        drv=$(hl_rfkill "$phy")
+        if [[ $drv == "soft=unblocked hard=unblocked" ]]; then pass "radio $phy: rfkill unblocked ($drv)"
+        else fail "radio $phy: rfkill unblocked (got $drv; do not toggle Wi-Fi or airplane mode while the lab runs)"; fi
     done
     if hl_pid_alive_in "$NS_SERVER" "$HL_HOSTAPD_PID"; then pass "hostapd running in $NS_SERVER"
     else fail "hostapd running in $NS_SERVER"; fi

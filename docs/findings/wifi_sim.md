@@ -53,10 +53,19 @@ the metric definitions.
   fits the characterisation: at 0 ms netem, the 802.11 link's median RTT was 0.122 ms (IPv4) and
   0.135 ms (IPv6) above the ctl veth's (ping RTTs measured in the lab, not pcap evidence).
 - After setup, a settle step waits until no packet has entered any band for 10 s (at most 60 s, or
-  setup fails), then verify runs. Every counter change seen while waiting is printed. See
-  [Pilot](#pilot-5-dec-2026).
+  setup fails), then verify runs. Every counter change seen while waiting is printed. The packets it
+  waits out are part of the stack under test and are not suppressed. See
+  [Packets after setup](#packets-after-setup-diagnostic-capture-6-dec-2026).
 - Teardown deletes both radios by name, then the namespaces. It does not rely on what hwsim does with
-  a radio whose namespace is deleted; that is checked once, separately (`src/lab/hwsim_netns_check.sh`).
+  a radio whose namespace is deleted. A one-off check (`src/lab/hwsim_netns_check.sh`, 6 Dec 2026)
+  found that a radio created in a namespace was gone 0.2 s after that namespace was deleted, and the
+  host namespace never showed it or its interface.
+- NetworkManager manages no lab interface: the radios' interfaces exist only in the lab namespaces.
+  rfkill is not namespaced, though, so NetworkManager does see each lab radio's rfkill switch (it logged
+  them in the one-off check), and a host-wide block (Wi-Fi off, airplane mode, a laptop wlan key) also
+  blocks the lab radios. Verify and every run check that both radios' rfkill switches are soft- and
+  hard-unblocked; a blocked radio fails the run and stops the session. **Operating rule: do not toggle
+  Wi-Fi, airplane mode or any rfkill switch on the host while the wifi lab is up.**
 - Client timestamps mark the hand-off to mac80211, not the moment on air. mac80211's internal
   queues sit after tcpdump's tap, like a NIC ring. The 802.11 path's own time is therefore inside
   the ping RTT that verify measures.
@@ -73,8 +82,8 @@ the metric definitions.
   band must take every echo request. The same applies the other way round for IPv6.
 - **Per run.** Every record carries the per-band counter deltas over the capture window. A run in
   which anything entered the default band, the client qdisc dropped a packet, the station
-  reassociated or power save was on fails its link check. The session stops, and the run is refused
-  by the batch check and the dataset loader.
+  reassociated, power save was on or a radio was rfkill-blocked fails its link check. The session
+  stops, and the run is refused by the batch check and the dataset loader.
 
 ## Pre-registration (committed before any wifi RTT or run data)
 
@@ -135,12 +144,9 @@ the characterisation, then `wifi_pilot.py` (C0 and S1–S6, three verifies each)
   invalid, and a session stops before its first run.
 - **Classification right after setup.** The first verify (station connected for 1 s) counted 2
   packets in the ifb's IPv6 band and 2 in the AP's default band during its IPv4 window. Every later
-  verify was clean. What those packets were is not known from the counters, which only count. A
-  diagnostic capture (`src/lab/wifi_diag_capture.sh`) records them; its result goes here. Meanwhile
-  setup ends with the settle step above. N = 10 s is provisional: the packets fell within the first
-  few seconds after association, and the next verify, about 4 minutes later, was clean. It is set
-  from the capture to at least twice the longest gap seen between such packets. The per-run band
-  deltas stay strict: any packet in the default band during a capture fails that run.
+  verify was clean. The counters only count; a diagnostic capture identified the packets (next
+  section), and setup now ends with a settle step. The per-run band deltas stay strict: any packet in
+  the default band during a capture fails that run.
 - **Isolation: 3 of 15 isolation checks failed** (S1, S2 and S3, one verify each: the unimpaired IPv4
   median was 21.20 ms, 1.2 ms from the nominal 20 ms). See
   [Isolation check: revised after the pilot](#isolation-check-revised-after-the-pilot).
@@ -149,6 +155,63 @@ the characterisation, then `wifi_pilot.py` (C0 and S1–S6, three verifies each)
   exits at its first match and lsmod is killed by SIGPIPE. The wifi checks now always run: no hwsim
   radio in any namespace, no `hl-phy*` phy, no `/run/hl-wifi`, no lab daemons, no hwsim phy in the
   host namespace, and the host's phys listed.
+
+## Packets after setup (diagnostic capture, 6 Dec 2026)
+
+`src/lab/wifi_diag_capture.sh` (capture `20261206T061010Z`) ran setup with `--no-settle`, so its
+first verify started straight after setup, as in the pilot. tcpdump ran on every interface of both
+namespaces from the moment each namespace existed. The pcaps were decoded per interface with
+`src/lab/sll2_table.py`, which names each SLL2 interface number from the namespace's own interface
+map (tcpdump names them from the host, which is wrong here). Times are UTC.
+
+**Packet-level (pcap):** apart from ICMP echo and ARP on the ctl link, the capture holds only these:
+- `hl-wap`, outgoing: four MLDv2 reports from the AP's link-local address (fe80::68:6cff:fe0a:2) to
+  ff02::16, at 06:10:10.933, 10.936, 11.119 and 11.777.
+- `hl-wsta`, outgoing: four MLDv2 reports from the station's link-local address (fe80::68:6cff:fe0a:1)
+  to ff02::16, at 06:10:11.126, 11.129, 11.472 and 11.832. `hl-wap` received three of them (11.129,
+  11.472, 11.832); the first is not in the server-side capture.
+- `hl-wap`, outgoing, within 30 µs of each of those three: a record whose SLL2 protocol field is
+  0x0001 and whose payload is a complete Ethernet frame (destination 33:33:00:00:00:16, source the
+  station's MAC, ethertype IPv6) carrying the same MLDv2 report. tcpdump decodes SLL2 protocol 0x0001
+  as raw 802.3 (IPX) and prints these as "802.3 … (invalid)"; the bytes are an ordinary Ethernet frame.
+- `hl-wap`, incoming broadcast at 06:10:11.118: an 802.2 LLC XID response frame from the station's
+  MAC (SLL2 protocol 0x0004), at association.
+- `hl-ifbw`, outgoing: the second and third received station reports, 10 ms after `hl-wap` received
+  them (the IPv6 band's netem).
+- Nothing else from 06:10:11.842 to the end of the second verify (06:10:23.40).
+
+**Interpretation:** the 0x0001 records are the AP sending the station's group-addressed frame back out
+to the BSS. The copy's skb protocol is 0x0001, so it matches neither `protocol ip` nor
+`protocol ipv6` and goes to the AP's default band. The XID frame is consistent with the Layer 2 Update
+frame sent on association.
+
+**The counts match exactly.** The first verify's IPv4 window ran from 06:10:11.712 to 13.575. Three
+of the packets above fall inside it:
+- the AP's report at 11.777: AP IPv6 band +1;
+- the station's report at 11.832: ifb IPv6 band +1;
+- its 0x0001 copy at 11.832: AP default band +1.
+
+That verify printed exactly these: ifb `v6_band_delta=1`, AP `v6_band_delta=1 default_band_delta=1`.
+The counters before the second verify also close:
+- AP default = 2: the two copies sent after the per-family tree existed;
+- AP IPv6 = 11: 10 echo replies and one AP report;
+- ifb IPv6 = 12: 10 echo requests and two station reports.
+
+Everything earlier, the XID frame included, came before the tree and the ingress redirect existed
+(06:10:11.31) and was counted in no band. So in this run the AP's default band held the re-sent MLDv2
+copies, not the XID frame. The pilot's first verify (2 and 2) was not captured; the same kind of
+packets would give those counts (Interpretation).
+
+**Settle step, final: N = 10 s.** Every one of these packets fell within 0.91 s, the longest gap
+between two of them was 0.34 s, and nothing followed for the next 11.5 s. 10 s is more than ten times
+that span. A separate setup with the settle step (6 Dec 2026) printed its last counter change at
+t = 1.0 s. MLD and the XID frame are part of the stack under test and are not suppressed.
+
+**Consequence for runs (Interpretation):** the AP re-sends any group-addressed frame from the station
+into its default band. A client that sends multicast during a capture (for example service discovery)
+therefore fails that run's `default_band_quiet` check and stops the session. The veth captures cannot
+show whether either client sends such traffic: the capture filter keeps only TCP 80/443, UDP 443/53,
+ICMP, ICMPv6 and ARP.
 
 ## Isolation check: revised after the pilot
 

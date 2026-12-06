@@ -9,8 +9,11 @@
 #
 # Host safety:
 # - Radios are created over netlink inside hl-server (src/lab/hwsim_radio.py), never with
-#   `modprobe radios=N`, so no wlan device ever appears in the host namespace (NetworkManager never
-#   sees one). Every command names the lab phys (WIFI_PHY_*); nothing selects a phy by index.
+#   `modprobe radios=N`, so no wlan interface ever appears in the host namespace and NetworkManager
+#   manages none. rfkill is not namespaced: NetworkManager does see (and logs) each radio's rfkill
+#   switch, and a global block (Wi-Fi off, airplane mode, a laptop wlan key) also blocks the lab radios.
+#   verify.sh and every run check that both are unblocked. Every command names the lab phys
+#   (WIFI_PHY_*); nothing selects a phy by index.
 # - hostapd has no country_code and no 802.11d: the regulatory domain is global and would change the
 #   host's own Wi-Fi. Channel 1 (2.4 GHz) works in the world domain.
 # - wpa_supplicant runs without -u (no D-Bus), with its own config and control directory, so it never
@@ -200,6 +203,17 @@ hl_ap_sta() {
             printf "ap_sta_ht_caps_info=%s\n", (ht == "" ? "NA" : ht)
             printf "ap_sta_supported_rates=%s\n", (sr == "" ? "NA" : sr)
         }'
+}
+
+# hl_rfkill_parse PHY: `rfkill --raw --noheadings --output DEVICE,SOFT,HARD` on stdin -> the switch of
+# PHY as "soft=unblocked hard=unblocked" (NA for both if PHY has no rfkill switch listed).
+hl_rfkill_parse() {
+    awk -v p="$1" '$1 == p { s = $2; h = $3; f = 1 } END { printf "soft=%s hard=%s\n", (f ? s : "NA"), (f ? h : "NA") }'
+}
+
+# hl_rfkill PHY: the rfkill state of PHY (rfkill is global: /dev/rfkill lists the switches of every namespace).
+hl_rfkill() {
+    rfkill --raw --noheadings --output DEVICE,SOFT,HARD 2>/dev/null | hl_rfkill_parse "$1"
 }
 
 # hl_power_save: `iw dev STA get power_save` on stdin -> "on", "off" or "NA".

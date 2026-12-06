@@ -47,6 +47,7 @@ if __package__ in (None, ""):
 from analysis.check_batch import check_batch, report  # noqa: E402
 from analysis.names import InvalidName, file_token, parse_client  # noqa: E402
 from analysis.scenario_config import scenario_ids  # noqa: E402
+from runner import wifi_lab  # noqa: E402
 from runner.child_env import STRIPPED_VARS, child_env  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
@@ -248,6 +249,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Plan: {scope}, {reps_txt} each" + (f", over {a.scheme}" if a.scheme != "http" else "")
               + (f", over the {a.link} link" if a.link != "veth" else "")
               + ", one at a time; batch check after each; stop on any failure.")
+        if a.link != "veth":
+            print(wifi_lab.OPERATOR_NOTE)
         for n, s, c in todo:
             print(f"  [{n:2d}] {' '.join(orchestrator_cmd(s, c, reps=a.reps, adaptive=adaptive, scheme=a.scheme, link=a.link))}")
         return 0
@@ -265,6 +268,8 @@ def main(argv: list[str] | None = None) -> int:
     out_dir.mkdir(parents=True)
     log = Log(out_dir / "matrix.log")
     log(f"HappyLab matrix: {len(todo)} batch(es), output {out_dir.relative_to(REPO)}")
+    if a.link != "veth":
+        log(wifi_lab.OPERATOR_NOTE)
     done: list[str] = []
     status = 0
     t_all = time.monotonic()

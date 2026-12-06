@@ -43,7 +43,7 @@ SINCE_0_4 = {"0.4", "0.5", "0.6", "0.7"}
 SINCE_0_5 = {"0.5", "0.6", "0.7"}
 LINK_TYPES = {"veth", "wifi-hwsim"}
 LINK_KEYS = {"type", "label", "limitation", "static", "pre_capture", "post_capture", "band_deltas", "checks"}
-LINK_CHECKS = {"default_band_quiet", "client_qdisc_clean", "no_reassociation", "power_save_off"}
+LINK_CHECKS = {"default_band_quiet", "client_qdisc_clean", "no_reassociation", "power_save_off", "rfkill_unblocked"}
 # link.static keys that must name the radio driver (read in each phy's own namespace; never blank)
 LINK_DRIVER_KEYS = ("phy_ap_driver", "phy_sta_driver")
 LINK_DRIVER = "mac80211_hwsim"

@@ -13,7 +13,8 @@
 # records both (schema 0.7 link block): per-band intake counters on the AP interface and its ifb (the
 # per-run proof that each family's packets went only to its own netem band), the client interface's
 # qdisc counters (drops there would be invisible to tcpdump), the station's connected time (it must
-# grow: no reassociation during the run) and the power-save state.
+# grow: no reassociation during the run), the power-save state and both radios' rfkill state (global:
+# Wi-Fi off or airplane mode on the host blocks the lab radios too).
 # Exits 1 if the wifi-hwsim lab is not up.
 set -euo pipefail
 
@@ -71,3 +72,5 @@ echo "client_qdisc kinds=$(tc -n "$NS_CLIENT" qdisc show dev "$WIFI_IF_C" | hl_q
 echo "client_qdisc_stats $(tc -s -n "$NS_CLIENT" qdisc show dev "$WIFI_IF_C" | hl_qdisc_drops)"
 ns_run "$NS_SERVER" iw dev "$WIFI_IF_S" station dump 2>/dev/null | hl_station_dump
 echo "power_save state=$(ns_run "$NS_CLIENT" iw dev "$WIFI_IF_C" get power_save 2>/dev/null | hl_power_save)"
+echo "rfkill phy=$WIFI_PHY_S $(hl_rfkill "$WIFI_PHY_S")"
+echo "rfkill phy=$WIFI_PHY_C $(hl_rfkill "$WIFI_PHY_C")"
