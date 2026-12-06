@@ -164,7 +164,8 @@ pilot: no expectation, tolerance or setting changed.
   the capture showed a completed handshake.
 - **Fix (commit after this pilot):** QUIC runs remove Playwright's switch and pass one merged switch:
   `CDPScreenshotNewSurface` for chromium, plus `HappyEyeballsV3` for chromium@hev3. Playwright's
-  injected switches are recorded in every QUIC record.
+  injected switches are recorded in every QUIC record. (The plain-chromium half of this fix left
+  Chromium with no `--enable-features` switch at all; it was corrected after pilot 2, see below.)
 - **Feature state:** it is now read from the NetLog (Client log), not from argv.
   - In this pilot, the five hev3 NetLogs had 76–112 `HTTP_STREAM_POOL_*` events each; the five plain
     NetLogs had none.
@@ -299,3 +300,80 @@ Columns, in order:
 
 The winner and failed-load predictions of hypothesis B held in all ten runs. The winner predictions of A
 failed for S1 and S2 (both settings) and for S6 hev3.
+
+## Pilot 2 (6 Dec 2026): sessions `20261206T184232Z` (chromium) and `20261206T184454Z` (chromium@hev3)
+
+All results are with QUIC forced by `--origin-to-force-quic-on` (a test flag). These are pilot runs at
+commit `68a4739`, with qlog. No dataset uses them, and nothing was tuned after this pilot.
+
+### Harness: chromium@hev3 clean; plain chromium had no `--enable-features` switch
+
+- **chromium@hev3, all 5 runs (Client log):**
+  - The launch check was `ok`.
+  - The NetLog command line had exactly one switch, `--enable-features=CDPScreenshotNewSurface,HappyEyeballsV3`.
+  - `HTTP_STREAM_POOL_*` events: 78, 110, 95, 78 and 76, so `consistent` was true in every run.
+  - The cross-checks agreed.
+  - S1 ended with `net::ERR_QUIC_PROTOCOL_ERROR`, and the record kept it.
+- **Plain chromium, all 5 runs (Client log):** the NetLog command line had **no** `--enable-features`
+  switch. The launch check failed, and the four successful loads got `success` conflicts.
+- **Cause (source reading of Playwright 1.64.1, `coreBundle.js:41191-41192`):**
+  - Playwright appends the caller's `args` to its defaults, then removes every entry equal to an
+    `ignore_default_args` item, the caller's own included.
+  - The plain switch from the pilot 1 fix was string-identical to Playwright's default, which was also
+    ignored, so both copies were dropped.
+- **Fix:**
+  - Plain chromium keeps Playwright's own `--enable-features=CDPScreenshotNewSurface` and passes none of
+    its own. That is the same single switch as every earlier certified Chromium run.
+  - chromium@hev3 is unchanged.
+  - The runner now refuses any switch of its own that equals an ignored default.
+- **Consequence for the comparison below:** the plain runs of this pilot ran **without**
+  `CDPScreenshotNewSurface`. That launch differs from pilot 1, from the earlier datasets and from the
+  campaign.
+
+### Setup-time split, pilot 2 (Packet-level (pcap); intervals as defined for pilot 1)
+
+| Run | RTT | ClientHello done | (a) | (b) | (c) | (d) | `quic_setup_time_ms` | NetLog `CERT_VERIFY_PROC` (Client log) |
+|---|---|---|---|---|---|---|---|---|
+| C0 chromium | 20.6 | 0.034 | 20.843 | 1.851 | 3.510 | 0.106 | 26.344 | 21→26 |
+| C0 hev3 | 20.2 | 0.039 | 21.056 | 1.750 | 3.193 | 0.101 | 26.139 | 22→26 |
+| S2 chromium | 621.0 | 0.074 | 622.398 | 1.407 | 6.443 | 0.290 | 630.612 | 624→629 |
+| S2 hev3 | 620.0 | 0.083 | 621.523 | 1.170 | 6.155 | 0.267 | 629.198 | 623→629 |
+| S3 chromium | 171.0 | 0.037 | 171.046 | 1.436 | 4.626 | 0.101 | 177.246 | 172→177 |
+| S3 hev3 | 170.0 | 0.049 | 171.057 | 2.361 | 3.799 | 0.160 | 177.426 | 172→177 |
+| S6 chromium | 20.7 | 0.088 | 20.888 | 2.112 | 3.578 | 0.142 | 26.808 | 22→26 |
+| S6 hev3 | 20.1 | 0.071 | 21.041 | 1.824 | 2.643 | 0.166 | 25.745 | 22→25 |
+
+S2 had one client Initial retransmission, at 300.2 ms (chromium) and 300.5 ms (hev3), as in pilot 1.
+
+### What changed between pilot 1 and pilot 2
+
+| Interval | Pilot 1 (8 runs) | Pilot 2 (8 runs) |
+|---|---|---|
+| ClientHello done (second Initial) | 0.070–2.518 ms (1.8–2.5 ms in plain C0, S2 and S3) | 0.034–0.088 ms |
+| (a) minus RTT (Derived (pcap − lab RTT)) | 1.0–2.6 ms | 0.05–1.5 ms |
+| (b) server flight → client Initial ACK | 1.8–7.3 ms | 1.2–2.4 ms |
+| (c) Initial ACK → 69-byte Handshake packet | 11.5–25.8 ms | 2.6–6.4 ms |
+| (d) → first 1-RTT packet | 0.21–0.46 ms | 0.10–0.29 ms |
+| `CERT_VERIFY_PROC` duration (Client log) | 12–27 ms | 3–6 ms |
+
+- **Packet-level (pcap):** the difference is almost entirely client-side, in (b) and (c). Neither pilot
+  has an extra round trip, HelloRetryRequest, Retry or added server packet. The server's processing time
+  in the qlog was 0.025–0.031 ms in pilot 1.
+- **Client log:** the certificate check took 3–6 ms in pilot 2. That matches the 4–5 ms of https-core
+  C0 over TCP; in pilot 1 it took 12–27 ms.
+- **Launch flags do not line up with the change (Client log):** compared cell by cell, the command lines
+  differ only in `--enable-features`, and Chromium 156.0.8078.4, Playwright 1.64.1 and the empty field
+  trials are the same.
+
+  | Setting | Pilot 1 | Pilot 2 |
+  |---|---|---|
+  | chromium | `CDPScreenshotNewSurface`: slow | no switch: fast |
+  | chromium@hev3 | two switches: slow | the merged switch, including `CDPScreenshotNewSurface`: fast |
+
+  No single switch is present in both slow settings and absent from both fast ones.
+- **Interpretation:** the pilot 1 excess looks like a slower client host during that session (the
+  ClientHello's two Initials were also 1.8–2.5 ms apart in three plain pilot 1 runs, against under 0.12 ms
+  elsewhere). Nothing recorded identifies the cause. The campaign will show which regime is typical.
+  The "possible mismatch" on setup time from pilot 1 is therefore not confirmed: pilot 2 lies inside
+  the registered windows for C0 (26.49 ± 5) and S3 (177.525 ± 5), with S2 at 629–631 against
+  627.365 ± 10. S6 (25.7–26.8) is inside hypothesis A's 27.826 ± 5.

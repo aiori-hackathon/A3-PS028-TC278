@@ -42,9 +42,20 @@ SERVER = {"software": "Caddy v2.11.9 (test)", "build_info": quic_lab.parse_build
           "retry": quic_lab.RETRY_STATEMENT, "config_sha256": "c" * 64}
 
 
+# Playwright 1.64.1's defaults that matter here, in its order (a reduced copy of coreBundle.js defaultArgs).
+PW_DEFAULTS = ["--disable-field-trial-config", cc.PLAYWRIGHT_DISABLE_SWITCH, cc.PLAYWRIGHT_ENABLE_SWITCH, "--headless"]
+
+
+def _chromium_argv(hev3: bool, netlog: str | None = "/x/n.json") -> list[str]:
+    """The switches Chromium receives, built the way Playwright builds them."""
+    args, ignored = cc.launch_settings(netlog, quic=True, hev3=hev3)
+    return cc.playwright_args(PW_DEFAULTS, args, ignored)
+
+
 def _report(ok=True, error=None, family="v6", hev3=False, pool_events=None, netlog=True):
     remote = S6 if family == "v6" else S4
     args = cc.launch_args("/x/n.json", quic=True, hev3=hev3)
+    argv = _chromium_argv(hev3)
     pool = (76 if hev3 else 0) if pool_events is None else pool_events
     counts = {"QUIC_SESSION": 1, **({"HTTP_STREAM_POOL_JOB_CONTROLLER_CREATED": pool} if pool else {})}
     return json.dumps({
@@ -54,9 +65,9 @@ def _report(ok=True, error=None, family="v6", hev3=False, pool_events=None, netl
         "headless_mode": cc.HEADLESS_MODE, "sandbox": False, "netlog_path": "/x/n.json",
         "url": "https://www.hl.test/chromium.html", "launch_check": "ok",
         "quic": {"forced_origin": cc.QUIC_ORIGIN, "happy_eyeballs_v3_switch": hev3, "nav_timeout_ms": 60000,
-                 "playwright_args_removed": [cc.PLAYWRIGHT_DISABLE_SWITCH, cc.PLAYWRIGHT_ENABLE_SWITCH],
-                 "playwright_injected_args": ["--disable-field-trial-config", "--headless"],
-                 "netlog": ({"command_line": "chromium " + " ".join(args), "active_field_trials": [],
+                 "playwright_args_removed": cc.ignored_default_args(True, hev3),
+                 "playwright_injected_args": cc.injected_args("chromium " + " ".join(argv), args),
+                 "netlog": ({"command_line": "chromium " + " ".join(argv), "active_field_trials": [],
                              "event_counts": counts, "quic_sessions": [], "quic_session_closes": []}
                             if netlog else None)}})
 
@@ -152,12 +163,47 @@ def test_default_launch_args_unchanged_and_quic_args():
     q = cc.launch_args(None, quic=True)
     assert "--disable-quic" not in q and q[0] == "--origin-to-force-quic-on=www.hl.test:443"
     assert cc.HEV3_SWITCH not in q
-    assert [a for a in q if a.startswith("--enable-features")] == ["--enable-features=CDPScreenshotNewSurface"]
-    h = cc.launch_args(None, quic=True, hev3=True)
-    assert [a for a in h if a.startswith("--enable-features")] == [
-        "--enable-features=CDPScreenshotNewSurface,HappyEyeballsV3"]
     with pytest.raises(ValueError):
         cc.launch_args(None, hev3=True)
+
+
+DISABLE = "--disable-features=" + ",".join(cc.DISABLED_FEATURES)
+
+
+def test_exact_launch_settings_for_both_settings():
+    """What the runner passes, what it removes, and what Chromium receives: one --enable-features switch
+    with exactly Playwright's feature for chromium and Playwright's plus HappyEyeballsV3 for chromium@hev3."""
+    assert cc.launch_settings(None, quic=True) == (
+        ["--origin-to-force-quic-on=www.hl.test:443", DISABLE], [cc.PLAYWRIGHT_DISABLE_SWITCH])
+    assert cc.launch_settings(None, quic=True, hev3=True) == (
+        ["--origin-to-force-quic-on=www.hl.test:443", DISABLE,
+         "--enable-features=CDPScreenshotNewSurface,HappyEyeballsV3"],
+        [cc.PLAYWRIGHT_DISABLE_SWITCH, "--enable-features=CDPScreenshotNewSurface"])
+    for hev3, want in ((False, ["--enable-features=CDPScreenshotNewSurface"]),
+                       (True, ["--enable-features=CDPScreenshotNewSurface,HappyEyeballsV3"])):
+        argv = _chromium_argv(hev3, netlog=None)
+        assert [a for a in argv if a.startswith("--enable-features")] == want
+        assert [a for a in argv if a.startswith("--disable-features")] == [DISABLE]
+        assert cc.check_command_line("chrome " + " ".join(argv), quic=True, hev3=hev3) == []
+        assert cc.check_command_line("chrome " + " ".join(argv), quic=True, hev3=not hev3)
+    # HTTP/HTTPS runs: unchanged, Playwright's --enable-features stays
+    args, ignored = cc.launch_settings(None)
+    assert [a for a in cc.playwright_args(PW_DEFAULTS, args, ignored) if a.startswith("--enable-features")] == [
+        cc.PLAYWRIGHT_ENABLE_SWITCH]
+
+
+def test_second_pilot_bug_a_switch_equal_to_an_ignored_default_is_dropped_and_refused(monkeypatch):
+    # Pilot 2: plain chromium passed --enable-features=CDPScreenshotNewSurface and also ignored Playwright's
+    # identical default; Playwright's filter dropped both, so Chromium got no --enable-features switch.
+    pilot2_args = [cc.FORCE_QUIC_SWITCH, DISABLE, cc.PLAYWRIGHT_ENABLE_SWITCH]
+    pilot2_ignored = [cc.PLAYWRIGHT_DISABLE_SWITCH, cc.PLAYWRIGHT_ENABLE_SWITCH]
+    argv = cc.playwright_args(PW_DEFAULTS, pilot2_args, pilot2_ignored)
+    assert not [a for a in argv if a.startswith("--enable-features")]
+    assert any("0 --enable-features" in p for p in cc.check_command_line("chrome " + " ".join(argv), quic=True))
+    monkeypatch.setattr(cc, "ignored_default_args", lambda quic=False, hev3=False: pilot2_ignored)
+    monkeypatch.setattr(cc, "launch_args", lambda netlog, quic=False, hev3=False: pilot2_args)
+    with pytest.raises(ValueError, match="drop"):
+        cc.launch_settings(None, quic=True)
 
 
 # The command line Chromium recorded in the first pilot (6 Dec 2026), reduced to the switches that matter:
@@ -170,13 +216,11 @@ def test_first_pilot_command_lines_fail_and_the_fixed_ones_pass():
     old_hev3 = old_plain + " --enable-features=HappyEyeballsV3"
     assert cc.check_command_line(old_hev3, quic=True, hev3=True)            # two --enable-features switches
     assert any("2 --enable-features" in p for p in cc.check_command_line(old_hev3, quic=True, hev3=True))
-    # Playwright's switch removed, ours merged: exactly one switch with the right features
-    fixed = "chrome --disable-field-trial-config --headless "
     for hev3 in (False, True):
-        line = fixed + " ".join(cc.launch_args("/n.json", quic=True, hev3=hev3))
+        line = "chrome " + " ".join(_chromium_argv(hev3))
         assert cc.check_command_line(line, quic=True, hev3=hev3) == []
         assert cc.check_command_line(line, quic=True, hev3=not hev3)       # the other setting is refused
-    assert cc.check_command_line(old_plain, quic=True) == []                # same single switch as the merged one
+    assert cc.check_command_line(old_plain, quic=True) == []                # plain pilot 1 already had one switch
 
 
 def test_injected_args_are_what_the_runner_did_not_pass():
@@ -195,7 +239,8 @@ def test_hev3_state_is_read_from_the_netlog(tmp_path, client, pool, consistent):
     assert fs["consistent"] is consistent and fs["http_stream_pool_events"] == pool
     fields = [c["field"] for c in r["cross_checks"]["conflicts"]]
     assert ("happy_eyeballs_v3_state" in fields) is (not consistent)
-    assert r["quic"]["client_settings"]["playwright_injected_args"] == ["--disable-field-trial-config", "--headless"]
+    injected = ["--disable-field-trial-config"] + ([] if client.endswith("hev3") else [cc.PLAYWRIGHT_ENABLE_SWITCH])
+    assert r["quic"]["client_settings"]["playwright_injected_args"] == injected + ["--headless"]
 
 
 def test_no_netlog_means_the_feature_state_is_unconfirmed(tmp_path):
@@ -205,10 +250,10 @@ def test_no_netlog_means_the_feature_state_is_unconfirmed(tmp_path):
 
 
 def test_quic_command_line_checks():
-    base = "chromium " + " ".join(cc.launch_args("/n.json", quic=True))
+    base = "chromium " + " ".join(_chromium_argv(False))
     assert cc.check_command_line(base, quic=True) == []
     assert cc.check_command_line(base + " --disable-quic", quic=True)
-    assert cc.check_command_line(base, quic=True, hev3=True)                     # switch missing
+    hev3 = "chromium " + " ".join(_chromium_argv(True))
     hev3 = "chromium " + " ".join(cc.launch_args("/n.json", quic=True, hev3=True))
     assert cc.check_command_line(hev3, quic=True, hev3=True) == []
     assert cc.check_command_line(hev3, quic=True)                                # plain: no --enable-features

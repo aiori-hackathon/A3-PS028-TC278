@@ -17,11 +17,13 @@ Settings (decided in the project plan, recorded in every run record):
   - QUIC runs (--quic, with --trust-home): QUIC stays on and --origin-to-force-quic-on=www.hl.test:443
     forces it for the lab origin only (a test flag; recorded as such in every record). Playwright
     1.64.1 also passes its own --enable-features=CDPScreenshotNewSurface, and Chromium honours only one
-    --enable-features switch (first pilot, 6 Dec 2026: the hev3 runs had two). QUIC runs therefore remove
-    Playwright's switch and pass one merged switch: CDPScreenshotNewSurface for chromium, plus
-    HappyEyeballsV3 for chromium@hev3 (--hev3). The feature state is then read from the NetLog
-    (HTTP_STREAM_POOL_* events), not from argv. HTTP and HTTPS runs keep Playwright's switch as it was;
-    every earlier Chromium run had exactly that one switch. The navigation limit is NAV_TIMEOUT_QUIC_MS, so a load that never connects ends as a
+    --enable-features switch (first pilot, 6 Dec 2026: the hev3 runs had two). chromium@hev3 (--hev3)
+    therefore removes Playwright's switch and passes one merged switch,
+    --enable-features=CDPScreenshotNewSurface,HappyEyeballsV3. Plain chromium keeps Playwright's own
+    switch and passes none: exactly what every earlier Chromium run had. (Playwright filters
+    ignore_default_args out of a list that already holds the caller's args, so a switch of ours equal to
+    an ignored default is dropped too; second pilot, 6 Dec 2026. launch_settings refuses that case.) The
+    feature state is read from the NetLog (HTTP_STREAM_POOL_* events), not from argv. The navigation limit is NAV_TIMEOUT_QUIC_MS, so a load that never connects ends as a
     client error, which the record keeps as a valid outcome.
   - HTTPS runs (--trust-home DIR): the browser process gets HOME=DIR, whose .pki/nssdb (made by
     src/lab/tls.sh) trusts the lab CA. Chromium on Linux reads user-trusted roots from that NSS
@@ -58,8 +60,32 @@ PLAYWRIGHT_ENABLE_SWITCH = "--enable-features=" + ",".join(PLAYWRIGHT_ENABLED_FE
 
 
 def enable_switch(hev3: bool) -> str:
-    """The one merged --enable-features switch of a QUIC run: Playwright's list, plus HappyEyeballsV3 for hev3."""
+    """The one --enable-features switch Chromium should receive in a QUIC run: Playwright's list, plus
+    HappyEyeballsV3 for hev3. For plain chromium it is Playwright's own switch, which the runner keeps."""
     return "--enable-features=" + ",".join(PLAYWRIGHT_ENABLED_FEATURES + ((HEV3_FEATURE,) if hev3 else ()))
+
+
+def ignored_default_args(quic: bool = False, hev3: bool = False) -> list[str]:
+    """Playwright defaults the runner removes: always its --disable-features (merged into ours); its
+    --enable-features only for chromium@hev3, which passes the merged switch instead."""
+    return [PLAYWRIGHT_DISABLE_SWITCH] + ([PLAYWRIGHT_ENABLE_SWITCH] if quic and hev3 else [])
+
+
+def playwright_args(defaults: list[str], args: list[str], ignored: list[str]) -> list[str]:
+    """What Playwright 1.64.1 hands Chromium: its defaults with the caller's args appended
+    (_innerDefaultArgs), then every entry equal to an ignore_default_args item removed, the caller's
+    included (coreBundle.js:41191-41192). Used by the tests and by launch_settings' guard."""
+    return [a for a in defaults + args if a not in ignored]
+
+
+def launch_settings(netlog: str | None, quic: bool = False, hev3: bool = False) -> tuple[list[str], list[str]]:
+    """(args, ignore_default_args) for p.chromium.launch. Refuses an arg equal to an ignored default,
+    which Playwright would silently drop."""
+    args, ignored = launch_args(netlog, quic, hev3), ignored_default_args(quic, hev3)
+    clash = [a for a in args if a in ignored]
+    if clash:
+        raise ValueError(f"Playwright would drop these switches with its own defaults: {clash}")
+    return args, ignored
 
 
 HEV3_SWITCH = enable_switch(True)
@@ -89,7 +115,9 @@ def launch_args(netlog: str | None, quic: bool = False, hev3: bool = False) -> l
     if hev3 and not quic:
         raise ValueError("--hev3 is a QUIC-run variant only")
     if quic:
-        args = [FORCE_QUIC_SWITCH, f"--disable-features={','.join(DISABLED_FEATURES)}", enable_switch(hev3)]
+        args = [FORCE_QUIC_SWITCH, f"--disable-features={','.join(DISABLED_FEATURES)}"]
+        if hev3:
+            args.append(enable_switch(True))   # plain chromium: Playwright's own switch stays (ignored_default_args)
     else:
         args = ["--disable-quic", f"--disable-features={','.join(DISABLED_FEATURES)}"]
     if netlog:
@@ -326,7 +354,7 @@ def run(url: str | None, netlog: str | None, trust_home: str | None = None, quic
     from playwright.sync_api import Error, sync_playwright
 
     report: dict = {k: None for k in REPORT_KEYS}
-    args = launch_args(netlog, quic, hev3)
+    args, ignored = launch_settings(netlog, quic, hev3)
     if quic:
         report["quic"] = {"forced_origin": QUIC_ORIGIN, "happy_eyeballs_v3_switch": hev3,
                           "nav_timeout_ms": NAV_TIMEOUT_QUIC_MS}
@@ -338,7 +366,6 @@ def run(url: str | None, netlog: str | None, trust_home: str | None = None, quic
         return report
     with sync_playwright() as p:
         env = browser_env(trust_home)
-        ignored = [PLAYWRIGHT_DISABLE_SWITCH] + ([PLAYWRIGHT_ENABLE_SWITCH] if quic else [])
         browser = p.chromium.launch(channel=CHANNEL, headless=True, chromium_sandbox=SANDBOX, args=args,
                                     ignore_default_args=ignored,
                                     **({"env": env} if env is not None else {}))
@@ -378,7 +405,7 @@ def run(url: str | None, netlog: str | None, trust_home: str | None = None, quic
             report["connect_jobs"] = connect_jobs(log, urlsplit(url).hostname or "")
             report["resolved"] = resolved(log, urlsplit(url).hostname or "")
         if quic:
-            report["quic"]["playwright_args_removed"] = [PLAYWRIGHT_DISABLE_SWITCH, PLAYWRIGHT_ENABLE_SWITCH]
+            report["quic"]["playwright_args_removed"] = ignored
             report["quic"]["playwright_injected_args"] = injected_args(cmdline, args)
             if log is not None:
                 report["quic"]["netlog"] = netlog_quic(log)

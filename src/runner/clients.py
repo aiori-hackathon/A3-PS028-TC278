@@ -252,8 +252,11 @@ class ChromiumClient:
                                   "switch": client_chromium.enable_switch(self.hev3),
                                   "evidence": ("Client log: HTTP_STREAM_POOL_* events in the run's NetLog "
                                                "(quic.client_settings.happy_eyeballs_v3_netlog)")},
-            "playwright_enable_features": (f"Playwright's {client_chromium.PLAYWRIGHT_ENABLE_SWITCH} removed "
-                                           "(ignore_default_args) and merged into the runner's one switch"),
+            "playwright_enable_features": (
+                f"Playwright's {client_chromium.PLAYWRIGHT_ENABLE_SWITCH} removed (ignore_default_args) and "
+                "merged into the runner's one switch" if self.hev3 else
+                f"Playwright's {client_chromium.PLAYWRIGHT_ENABLE_SWITCH} kept as the only --enable-features "
+                "switch (as in every earlier Chromium run); the runner passes none"),
             **({"variant": f"{self.variant} (HappyEyeballsV3 added to the merged --enable-features switch; "
                            "everything else identical to chromium)"} if self.variant else {}),
             "command_line": "verbatim in client_report.quic.netlog.command_line (from the run's NetLog)",

@@ -150,8 +150,9 @@ or any system package.
   changes: the same merged `--disable-features` (DoH off, HTTPS-Upgrades off) and the same NetLog.
 - `check_command_line` becomes per scheme. For QUIC it requires exactly one `--origin-to-force-quic-on=www.hl.test:443`,
   no `--disable-quic`, and exactly one `--enable-features` switch holding `CDPScreenshotNewSurface`, plus
-  `HappyEyeballsV3` for chromium@hev3 (after pilot 1: Playwright's own switch is removed and merged into
-  ours). The run fails otherwise, and the navigation's own error is kept next to the launch problem.
+  `HappyEyeballsV3` for chromium@hev3. Plain chromium keeps Playwright's own switch. chromium@hev3 removes
+  it and passes the merged one (after pilots 1 and 2, see `docs/findings/quic.md`). The run fails
+  otherwise, and the navigation's own error is kept next to the launch problem.
 - `Interpretation (source reading)`: forcing removes the TCP job and the DNS-ALPN H3 job.
   - `http_stream_factory_job.cc:145-148`: the main job is QUIC when `ShouldForceQuic` holds.
   - `http_stream_factory_job_controller.cc:925-926`: the DNS-ALPN H3 job is off when forced.
