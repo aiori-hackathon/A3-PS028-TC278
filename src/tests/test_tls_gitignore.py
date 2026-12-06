@@ -84,8 +84,9 @@ def test_target_outside_any_repository_passes(tmp_path):
 def test_private_key_tracked_in_the_owning_repository_fails(tmp_path):
     wt, main = _layout(tmp_path)
     assert _tls(wt, "setup").returncode == 0
-    leak = main / "leak.pem"
-    leak.write_text("-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n")
+    # A throwaway key generated now, inside tmp_path: no key text or marker is in this source file.
+    subprocess.run(["openssl", "genpkey", "-algorithm", "EC", "-pkeyopt", "ec_paramgen_curve:P-256",
+                    "-out", str(main / "leak.pem")], check=True, capture_output=True)
     _git(main, "add", "leak.pem")
     out = _tls(wt, "verify")
     assert out.returncode == 1
