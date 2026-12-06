@@ -5,7 +5,7 @@
     .venv/bin/python src/analysis/adaptive_timeout.py --data-only
     .venv/bin/python src/analysis/adaptive_timeout.py --from-data # re-render the figures from the data file only
 
-Scoring takes about 6 minutes on 16 cores (the bootstrap rescoring dominates); --check takes as long.
+Scoring takes about 15 minutes on 16 cores (the bootstrap rescoring dominates); --check takes as long.
 
 The design is fixed in docs/findings/adaptive_timeout_preregistration.md, which was committed before this code
 existed. That file is the specification; this module implements it and changes none of it.
@@ -451,21 +451,49 @@ def resample(cells: Cells, rng: random.Random) -> Cells:
     return {k: [v[rng.randrange(len(v))] for _ in v] for k, v in cells.items()}
 
 
-def _boot_one(args) -> dict:
-    cells, b, families = args
-    rc = resample(cells, random.Random(f"boot:{BOOT_SEED}:{b}"))
-    sc = score(rc, BOOT_SEEDS, families)
-    out = {}
-    for fam, res in sc.items():
-        out[fam] = {p: {k: m.get(k) for k in BOOT_KEYS} for p, m in res.items() if "unscored" not in m}
-        h = headline(res)
-        out[fam]["_headline"] = h and h["hull_minus_policy_ms"]
+def score_sets(cells: Cells, seed_sets: dict, families=tuple(FAMILIES), pols: dict | None = None) -> dict:
+    """score() for several seed sets at once: each seed's sequence is run once and shared by every set that
+    contains it, so a set's numbers are exactly what score() gives for that set alone."""
+    pols = pols or policies()
+    seeds = sorted({s for ss in seed_sets.values() for s in ss})
+    out = {name: {} for name in seed_sets}
+    for fam in families:
+        for name in seed_sets:
+            out[name][fam] = {}
+        for p, factory in pols.items():
+            try:
+                per_seed = {s: family_slots(factory, fam, [s], cells) for s in seeds}
+            except MissingCell as e:
+                c, o, w = e.args[0]
+                for name in seed_sets:
+                    out[name][fam][p] = {"unscored": f"needs cell ({c}, {o}, {w} ms), not in {DATASET}: "
+                                                     "dataset policy-cells"}
+                continue
+            for name, ss in seed_sets.items():
+                out[name][fam][p] = metrics([x for s in ss for x in per_seed[s]])
     return out
 
 
-def bootstrap(cells: Cells, families, reps: int = BOOT_REPS, workers: int | None = None) -> dict:
-    with ProcessPoolExecutor(max_workers=workers) as ex:
-        runs = list(ex.map(_boot_one, [(cells, b, families) for b in range(reps)], chunksize=4))
+# The registered bootstrap rescored seeds 1000-1199 (BOOT_SEEDS). In the Markov families that sample of paths
+# differs from the 1000-seed point estimate, so a full-seed bootstrap (SEEDS) is computed beside it, from the
+# same resampled cells in every replicate. It was added after scoring and is labelled so; it replaces nothing.
+BOOT_SETS = {"preregistered": BOOT_SEEDS, "full_seeds": SEEDS}
+
+
+def _boot_one(args) -> dict:
+    cells, b, families = args
+    rc = resample(cells, random.Random(f"boot:{BOOT_SEED}:{b}"))
+    out = {}
+    for name, sc in score_sets(rc, BOOT_SETS, families).items():
+        out[name] = {}
+        for fam, res in sc.items():
+            out[name][fam] = {p: {k: m.get(k) for k in BOOT_KEYS} for p, m in res.items() if "unscored" not in m}
+            h = headline(res)
+            out[name][fam]["_headline"] = h and h["hull_minus_policy_ms"]
+    return out
+
+
+def _intervals(runs: list[dict], families) -> dict:
     ci = {}
     for fam in families:
         ci[fam] = {}
@@ -484,6 +512,13 @@ def bootstrap(cells: Cells, families, reps: int = BOOT_REPS, workers: int | None
                 else:
                     ci[fam][p][k] = [_r(_pct(xs, 2.5), 4), _r(_pct(xs, 97.5), 4)]
     return ci
+
+
+def bootstrap(cells: Cells, families, reps: int = BOOT_REPS, workers: int | None = None) -> dict:
+    """{set name: intervals} for every set in BOOT_SETS; 'preregistered' is the registered one."""
+    with ProcessPoolExecutor(max_workers=workers) as ex:
+        runs = list(ex.map(_boot_one, [(cells, b, families) for b in range(reps)], chunksize=4))
+    return {name: _intervals([r[name] for r in runs], families) for name in BOOT_SETS}
 
 
 # --- sensitivity check (labelled; not used to choose anything) ---------------------------------
@@ -560,7 +595,8 @@ def collect(boot_reps: int = BOOT_REPS) -> dict:
     cells, prov = load_cells()
     sc = score(cells)
     fams = [f for f in FAMILIES if f != "F"]
-    ci = bootstrap(cells, fams, boot_reps)
+    boot = bootstrap(cells, fams, boot_reps)
+    ci, ci_full = boot["preregistered"], boot["full_seeds"]
     heads = {}
     hpols = {p: f for p, f in policies().items() if p == HEADLINE or (p.startswith("fixed ") and int(p[6:]) >= RFC_MIN)}
     for f in ("B", "C", "D", "E"):
@@ -569,6 +605,9 @@ def collect(boot_reps: int = BOOT_REPS) -> dict:
             lo_hi = ci[f]["_headline"]
             h["ci95_hull_minus_policy_ms"] = lo_hi
             h["above_frontier"] = bool(lo_hi and lo_hi[0] > 0)
+            full = ci_full[f]["_headline"]
+            h["corrected_after_scoring_not_preregistered"] = {
+                "ci95_hull_minus_policy_ms_full_seeds": full, "above_frontier_full_seeds": bool(full and full[0] > 0)}
             # Not pre-registered, descriptive: the bootstrap rescored seeds 1000-1199 only, so its interval is
             # centred on that sequence sample, not on the 1000-seed point. Both are shown, with each 200-seed
             # block, so that sequence-sampling spread (outside the registered interval) is visible.
@@ -594,7 +633,9 @@ def collect(boot_reps: int = BOOT_REPS) -> dict:
                   for (c, o, w), v in sorted(cells.items())],
         "effective_sample": "10 measured runs per cell; the bootstrap resamples runs within cells, never sequences",
         "families": {f: {"note": FAMILY_NOTE[f], "spec": FAMILIES[f]} for f in FAMILIES},
-        "results": sc, "ci95": ci, "best_fixed_in_hindsight": best, "headline": heads,
+        "results": sc, "ci95": ci,
+        "ci95_full_seeds_corrected_after_scoring_not_preregistered": ci_full,
+        "best_fixed_in_hindsight": best, "headline": heads,
         "expected_vs_measured": expected_vs_measured(sc),
         "sensitivity_check": sensitivity(cells),
     }
@@ -628,6 +669,8 @@ def text_report(d: dict) -> str:
             n = h["not_preregistered"]
             lines.append(f"  headline: hull − adaptive-rtt = {h['hull_minus_policy_ms']} ms "
                          f"(95% {h['ci95_hull_minus_policy_ms']}); above frontier: {h['above_frontier']}; "
+                         f"[corrected after scoring, not pre-registered: full-seed 95% "
+                         f"{h['corrected_after_scoring_not_preregistered']['ci95_hull_minus_policy_ms_full_seeds']}] "
                          f"[not pre-registered: {n['hull_minus_policy_ms_on_bootstrap_seeds']} on the bootstrap "
                          f"seeds, blocks {n['hull_minus_policy_ms_by_200_seed_block']}]")
     return "\n".join(lines)

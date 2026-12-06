@@ -245,3 +245,17 @@ def test_expected_table_names_only_known_policies():
     for metric, by_fam in at.EXPECTED.items():
         if metric != "headline":
             assert all(set(v) <= names for v in by_fam.values())
+
+
+def test_score_sets_gives_each_set_exactly_what_score_gives_it_alone():
+    cells = synth_cells()
+    pols = {"adaptive-rtt": at.AdaptiveRtt, "fixed 100": lambda: at.Fixed(100)}
+    sets = {"pre": range(1000, 1004), "full": range(1000, 1010)}
+    both = at.score_sets(cells, sets, ("A", "D"), pols)
+    for name, ss in sets.items():
+        assert both[name] == at.score(cells, ss, ("A", "D"), pols)
+
+
+def test_bootstrap_keeps_the_registered_intervals_and_adds_the_full_seed_set():
+    assert at.BOOT_SETS["preregistered"] == at.BOOT_SEEDS == range(1000, 1200)
+    assert at.BOOT_SETS["full_seeds"] == at.SEEDS

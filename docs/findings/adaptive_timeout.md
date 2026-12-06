@@ -7,6 +7,17 @@ slow-but-working IPv6.
 **What this is not:** a new mechanism. RFC 8305 and the HEv3 draft allow history to influence the
 delay without saying how to compute it.
 
+**Headline** (Derived (pcap − lab RTT); the reading of why is Interpretation):
+- **Against curl's default:** the history-based policies (trivial, adaptive, adaptive-rtt) cut
+  mean TCP setup time by 23–48 ms against fixed 200 ms in families A, C, D and E, and keep IPv6 on
+  S3 (healthy-but-slower IPv6).
+- **Against fixed 100 ms:** none of them beats it on mean time.
+- **The frontier test:** adaptive-rtt is above the frontier of fixed timeouts ≥ 100 ms only in D
+  (+1.52 ms, 1–2 %). It is on the frontier in B, and behind it in C and E.
+- **What history buys here:** IPv6 share, not speed.
+- **The missing case:** the lab has no healthy IPv6 path with an RTT between 50 and 170 ms. That is
+  where a computed wait would matter most.
+
 **How it was run:**
 - The policies, sequences, metrics and expected results were committed in
   [`adaptive_timeout_preregistration.md`](adaptive_timeout_preregistration.md) (commit `2088cd2`)
@@ -41,7 +52,8 @@ The full design is in the pre-registration.
   - B: C0 → S3 → C0
   - C: S1 → S3 → C0
 - **Markov families:** D (mean dwell 10) and E (mean dwell 3) switch among C0, S1 and S3.
-- **F:** C0 → S1 → S4 → C0. It is unscored, because he-sweep has no S4 cells.
+- **F:** C0 → S1 → S4 → C0. Designed but unscored: there are no S4 or IPv4-first measurements,
+  and they were deprioritised for the finals.
 - **Run draws:** each slot draws a run index from its own seed, the same for every policy. The
   policy only picks which measured cell the run comes from.
 
@@ -68,7 +80,8 @@ The full design is in the pre-registration.
     max(200, 2W).
 - **ucb1:** UCB1 over 100–500 ms, as an online-learning baseline.
 - **adaptive-reorder:** comparison only. It puts IPv4 first in suspect mode, which breaks
-  IPv6-first for a while. It is unscored, because no IPv4-first runs exist.
+  IPv6-first for a while. Designed but unscored: there are no IPv4-first measurements, and they
+  were deprioritised for the finals.
 
 **Guarantees:** none of the scored policies waits less than 100 ms or uses IPv4 only. Tests check
 both.
@@ -77,7 +90,9 @@ both.
 - The bootstrap resamples the 10 runs within each cell, 200 times; it never resamples sequences.
 - The effective sample is 10 runs per cell.
 - As registered, each replicate rescores seeds 1000–1199, while the point estimates use all 1000
-  seeds. See the note on D and E below.
+  seeds. Those pre-registered intervals are kept unchanged.
+- Beside them is a full-seed bootstrap (seeds 1000–1999, the same resampled cells in every
+  replicate), **corrected after scoring, not pre-registered**. See the note on D and E below.
 
 ## Before and after: fixed 200 ms (curl's default) against the history policies
 
@@ -191,10 +206,33 @@ Columns:
 **Note on D and E.** In the Markov families, the condition path depends on the seed. The
 registered bootstrap rescored seeds 1000–1199, so its intervals are centred on that sample of
 paths, not on the 1000-seed point. For example, fixed 200's D mean is 125.8 over 1000 seeds,
-while its interval is [122.8, 123.3] on seeds 1000–1199. The intervals measure run-to-run
-variability only, which is small: within each cell, setup times vary by a few ms. They are in the
-data file but are not shown next to the 1000-seed points, because there they would mislead.
-Sequence-to-sequence variability is not covered by them; see the headline.
+while its registered interval is [122.8, 123.3].
+
+The full-seed bootstrap fixes this. It was **corrected after scoring and is not pre-registered**.
+In A, B and C it agrees with the registered mean intervals to within 0.03 ms, because the paths there do
+not depend on the seed.
+
+Mean TCP setup time (ms), point over 1000 seeds, then both 95 % intervals:
+
+| Family | Policy | Point | Pre-registered (seeds 1000–1199) | Corrected after scoring, not pre-registered (seeds 1000–1999) |
+|---|---|---|---|---|
+| D | fixed 100 | 81.1 | [79.5, 80.0] | [80.9, 81.4] |
+| D | fixed 200 | 125.8 | [122.8, 123.3] | [125.5, 126.0] |
+| D | trivial | 92.6 | [91.3, 91.8] | [92.4, 92.9] |
+| D | adaptive | 100.4 | [98.5, 99.0] | [100.1, 100.6] |
+| D | adaptive-rtt | 97.6 | [96.0, 96.3] | [97.4, 97.8] |
+| E | fixed 100 | 85.5 | [83.9, 84.4] | [85.3, 85.7] |
+| E | fixed 200 | 133.4 | [130.9, 131.4] | [133.1, 133.6] |
+| E | trivial | 102.5 | [101.2, 101.6] | [102.3, 102.7] |
+| E | adaptive | 108.7 | [107.2, 107.6] | [108.5, 108.9] |
+| E | adaptive-rtt | 110.7 | [107.9, 108.2] | [110.6, 110.9] |
+
+Every policy, metric and family has both sets in the data file: `ci95` is the pre-registered set,
+and `ci95_full_seeds_corrected_after_scoring_not_preregistered` the corrected one.
+
+Both sets measure run-to-run variability only, which is small: within each cell, setup times vary
+by a few ms. Sequence-to-sequence variability is not covered by either; see the per-block headline
+values.
 
 ## Headline (pre-registered): does adaptive-rtt lie above the fixed-timeout frontier?
 
@@ -205,12 +243,14 @@ Sequence-to-sequence variability is not covered by them; see the headline.
   timeouts gets. No connection uses an unmeasured timeout.
 - **"Above":** hull time − adaptive-rtt time > 0, with the 95 % bootstrap interval excluding 0.
 
-| Family | S3 IPv6 share | adaptive-rtt (ms) | hull (ms) | hull − policy (ms) | 95 % interval | Above? | not pre-registered: same on seeds 1000–1199; per 200-seed block |
-|---|---|---|---|---|---|---|---|
-| B | 0.75 | 66.63 | 66.38 | −0.25 | [−0.36, −0.14] | no | −0.25; −0.25 … −0.24 |
-| C | 0.45 | 107.21 | 103.08 | −4.14 | [−4.28, −4.02] | no | −4.14; −4.14 … −4.14 |
-| D | 0.61 | 97.60 | 99.12 | **+1.52** | [0.55, 0.88] | **yes** | +0.74; +0.74, +2.26, +1.12, +1.29, +2.13 |
-| E | 0.42 | 110.75 | 98.91 | −11.84 | [−10.85, −10.62] | no | −10.73; −10.73 … −12.77 |
+| Family | S3 IPv6 share | adaptive-rtt (ms) | hull (ms) | hull − policy (ms) | 95 % interval, pre-registered | Above? | 95 % interval, corrected after scoring, not pre-registered (full seeds) | not pre-registered: on seeds 1000–1199; per 200-seed block |
+|---|---|---|---|---|---|---|---|---|
+| B | 0.75 | 66.63 | 66.38 | −0.25 | [−0.36, −0.14] | no | [−0.36, −0.14]: no | −0.25; −0.25 … −0.24 |
+| C | 0.45 | 107.21 | 103.08 | −4.14 | [−4.28, −4.02] | no | [−4.28, −4.01]: no | −4.14; −4.14 … −4.14 |
+| D | 0.61 | 97.60 | 99.12 | **+1.52** | [0.55, 0.88] | **yes** | [1.33, 1.68]: **yes** | +0.74; +0.74, +2.26, +1.12, +1.29, +2.13 |
+| E | 0.42 | 110.75 | 98.91 | −11.84 | [−10.85, −10.62] | no | [−11.96, −11.74]: no | −10.73; −10.73 … −12.77 |
+
+The corrected intervals give the same answer as the registered ones in every family.
 
 **The answer, by the registered rule:**
 - adaptive-rtt is **above the frontier only in D**, the Markov family with mean dwell 10.
@@ -300,7 +340,9 @@ All 24 rows are in the data file.
 - **adaptive** (EDS-style) keeps the most, or joint most, S3 connections on IPv6 among the history
   policies (0.45–1.00).
 - **adaptive-rtt** is faster than adaptive in A, B and D, and slower in C and E.
-- **Headline:** adaptive-rtt beats the fixed-timeout frontier only in D, by 1–2 %.
+- **Headline:** adaptive-rtt is above the frontier of fixed timeouts ≥ 100 ms only in D
+  (+1.52 ms, 1–2 %). It is on the frontier in B, and behind it in C and E.
+- **The value of history here** is IPv6 share, not speed.
 - **ucb1** with this reward scale explores close to round-robin in 60 connections. It does worse
   than fixed 200 ms in A, C, D and E.
 - **Load:** no history policy sends more SYNs per connection than fixed 100 ms. Against fixed
@@ -310,20 +352,23 @@ All 24 rows are in the data file.
 **Interpretation:**
 - On this lab's paths, a short wait costs nothing on healthy IPv6 at 20 ms RTT. That is why short
   fixed waits look so good.
-- The lab has no healthy IPv6 path with an RTT between 50 and 170 ms. On such a path a 100 ms wait
-  would move IPv6 to IPv4, and that is the case the history policies are built for.
+- The lab has no healthy IPv6 path with an RTT between 50 and 170 ms. That is where a computed
+  wait would matter most: there, a 100 ms wait would move working IPv6 to IPv4, while a wait
+  derived from history could keep it.
 - The data cannot show the network-level congestion effect that RFC 8305's 100 ms minimum guards
   against. One client's time and SYN counts are not that.
 
 **Limitations:**
 - Curl only, one network, three conditions, 10 runs per cell.
 - Sequences are synthetic compositions of single-scenario sessions.
-- adaptive-reorder and family F are designed and expected, but unscored. They need the proposed
-  `policy-cells` dataset (IPv4-first order on C0, S1, S3, S4; normal order on S4).
+- adaptive-reorder and family F are designed, with pre-registered expectations, but unscored.
+  There are no IPv4-first measurements (and no S4 cells), and they were deprioritised for the
+  finals.
 
 ## Related work
 
-Each item was checked on its primary source on 2026-12-06, except where marked.
+Each item was checked on its primary source on 2026-12-06. Two items were verified by the
+reviewer from source excerpts and are marked as such.
 
 - **RFC 8305 §5:**
   - "If the client has historical RTT data gathered from other connections to the same host or
@@ -332,8 +377,9 @@ Each item was checked on its primary source on 2026-12-06, except where marked.
     historical data."
   - Recommended minimum 100 ms, default 250 ms, maximum 2 s; nothing below 10 ms.
 - **RFC 8305 §4:** historical data "MUST NOT be used across different network interfaces".
-- **draft-ietf-happy-happyeyeballs-v3-06** (Pauly, Schinazi, Jaju, Ishibashi; the text is dated
-  27 November 2026, the datatracker shows 26 November):
+- **draft-ietf-happy-happyeyeballs-v3-06**, 27 November 2026 (Pauly, Schinazi, Jaju, Ishibashi).
+  27 November is the document's own date; the Datatracker lists the revision as 26 November.
+  <https://www.ietf.org/archive/id/draft-ietf-happy-happyeyeballs-v3-06.txt>
   - §6 repeats the history sentence, the 250 ms default and the lower-bound requirement, and says
     of the 100 ms minimum: "This minimum value is required to avoid congestion collapse in the
     presence of high packet-loss rates."
@@ -357,12 +403,19 @@ Each item was checked on its primary source on 2026-12-06, except where marked.
   - They evaluate it in four access networks with Chrome.
   - It chooses the address family per destination for latency on working paths.
   - ucb1 here is an online-learning baseline in that spirit. It chooses a wait, not a family.
-- **Not verified on the primary source; background only:**
-  - **Apple's 2015 description on the v6ops list** of timers based on historical RTT. The archive
-    refused automated access.
-  - **Bajpai and Schönwälder**, "Measuring the Effects of Happy Eyeballs", ANRW '16, pp. 38–44,
-    doi:10.1145/2959424.2959429. The bibliographic details are confirmed; the content was not
-    reachable.
+- **Apple, IETF v6ops mailing list, 2015**,
+  <https://mailarchive.ietf.org/arch/msg/v6ops/DYiI9v_O66RNbMJsx0NsatFkubQ/>. *Verified by
+  reviewer from the source excerpt.*
+  - It describes sending the SYN to the first address.
+  - Its timers are "based on average and variance of the historical TCP RTT".
+  - It is a design description; we found no published evaluation of it on broken paths.
+  - adaptive-rtt (mean + 4·sd of recent IPv6 wins) is "in the spirit of" this description. It is
+    not an implementation of it.
+- **Bajpai and Schönwälder**, "Measuring the Effects of Happy Eyeballs", ANRW '16, pp. 38–44,
+  doi:10.1145/2959424.2959429, <https://irtf.org/anrw/2016/anrw16-final9.pdf>. *Verified by
+  reviewer from the source excerpt.*
+  - In their measurements, with a 300 ms timer, slower IPv6 was preferred in about 90 % of cases.
+  - Lowering the timer to 150 ms gave about a 10 % margin benefit, with the same IPv6 preference.
 
 **Our difference from this work:**
 - a focus on broken and slow-but-working IPv6 rather than latency on healthy paths;

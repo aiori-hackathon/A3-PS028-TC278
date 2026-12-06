@@ -2969,6 +2969,1247 @@
    ]
   }
  },
+ "ci95_full_seeds_corrected_after_scoring_not_preregistered": {
+  "A": {
+   "fixed 50": {
+    "mean_ms": [
+     37.549,
+     37.93
+    ],
+    "s1_mean_ms": [
+     71.27,
+     71.952
+    ],
+    "s3_ipv6_share": null,
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     0.7464,
+     0.7528
+    ]
+   },
+   "fixed 100": {
+    "mean_ms": [
+     54.164,
+     54.61
+    ],
+    "s1_mean_ms": [
+     121.566,
+     122.554
+    ],
+    "s3_ipv6_share": null,
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     0.4971,
+     0.5053
+    ]
+   },
+   "fixed 150": {
+    "mean_ms": [
+     70.861,
+     71.444
+    ],
+    "s1_mean_ms": [
+     171.49,
+     172.479
+    ],
+    "s3_ipv6_share": null,
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     0.2453,
+     0.2572
+    ]
+   },
+   "fixed 200": {
+    "mean_ms": [
+     87.637,
+     88.339
+    ],
+    "s1_mean_ms": [
+     221.519,
+     222.448
+    ],
+    "s3_ipv6_share": null,
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     0.0,
+     0.0
+    ]
+   },
+   "fixed 250": {
+    "mean_ms": [
+     104.287,
+     104.878
+    ],
+    "s1_mean_ms": [
+     271.799,
+     272.757
+    ],
+    "s3_ipv6_share": null,
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     -0.2551,
+     -0.2402
+    ]
+   },
+   "fixed 300": {
+    "mean_ms": [
+     121.132,
+     121.924
+    ],
+    "s1_mean_ms": [
+     322.229,
+     323.598
+    ],
+    "s3_ipv6_share": null,
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     -0.5115,
+     -0.4909
+    ]
+   },
+   "fixed 400": {
+    "mean_ms": [
+     154.026,
+     154.32
+    ],
+    "s1_mean_ms": [
+     421.813,
+     422.643
+    ],
+    "s3_ipv6_share": null,
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     -0.9969,
+     -0.9779
+    ]
+   },
+   "fixed 500": {
+    "mean_ms": [
+     187.662,
+     188.097
+    ],
+    "s1_mean_ms": [
+     522.313,
+     523.259
+    ],
+    "s3_ipv6_share": null,
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     -1.5039,
+     -1.4793
+    ]
+   },
+   "trivial": {
+    "mean_ms": [
+     55.948,
+     56.669
+    ],
+    "s1_mean_ms": [
+     126.586,
+     127.545
+    ],
+    "s3_ipv6_share": null,
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     0.4691,
+     0.4757
+    ]
+   },
+   "adaptive": {
+    "mean_ms": [
+     59.295,
+     59.993
+    ],
+    "s1_mean_ms": [
+     136.604,
+     137.485
+    ],
+    "s3_ipv6_share": null,
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     0.4198,
+     0.4256
+    ]
+   },
+   "adaptive-rtt": {
+    "mean_ms": [
+     57.523,
+     57.94
+    ],
+    "s1_mean_ms": [
+     131.59,
+     132.516
+    ],
+    "s3_ipv6_share": null,
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     0.4474,
+     0.4551
+    ]
+   },
+   "ucb1": {
+    "mean_ms": [
+     103.437,
+     104.758
+    ],
+    "s1_mean_ms": [
+     269.111,
+     273.111
+    ],
+    "s3_ipv6_share": null,
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     -0.2529,
+     -0.2322
+    ]
+   },
+   "_headline": null
+  },
+  "B": {
+   "fixed 50": {
+    "mean_ms": [
+     37.612,
+     38.062
+    ],
+    "s1_mean_ms": null,
+    "s3_ipv6_share": [
+     0.0,
+     0.0
+    ],
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": "undefined in 200/200 replicates"
+   },
+   "fixed 100": {
+    "mean_ms": [
+     54.172,
+     54.565
+    ],
+    "s1_mean_ms": null,
+    "s3_ipv6_share": [
+     0.0,
+     0.0
+    ],
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": "undefined in 200/200 replicates"
+   },
+   "fixed 150": {
+    "mean_ms": [
+     70.565,
+     71.065
+    ],
+    "s1_mean_ms": null,
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": "undefined in 200/200 replicates"
+   },
+   "fixed 200": {
+    "mean_ms": [
+     70.657,
+     71.294
+    ],
+    "s1_mean_ms": null,
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.0,
+     1.0
+    ],
+    "gap_closed_share": "undefined in 200/200 replicates"
+   },
+   "fixed 250": {
+    "mean_ms": [
+     70.583,
+     71.197
+    ],
+    "s1_mean_ms": null,
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.0,
+     1.0
+    ],
+    "gap_closed_share": "undefined in 200/200 replicates"
+   },
+   "fixed 300": {
+    "mean_ms": [
+     70.513,
+     71.207
+    ],
+    "s1_mean_ms": null,
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.0,
+     1.0
+    ],
+    "gap_closed_share": "undefined in 200/200 replicates"
+   },
+   "fixed 400": {
+    "mean_ms": [
+     70.336,
+     70.43
+    ],
+    "s1_mean_ms": null,
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.0,
+     1.0
+    ],
+    "gap_closed_share": "undefined in 200/200 replicates"
+   },
+   "fixed 500": {
+    "mean_ms": [
+     70.502,
+     70.83
+    ],
+    "s1_mean_ms": null,
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.0,
+     1.0
+    ],
+    "gap_closed_share": "undefined in 200/200 replicates"
+   },
+   "trivial": {
+    "mean_ms": [
+     70.657,
+     71.294
+    ],
+    "s1_mean_ms": null,
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.0,
+     1.0
+    ],
+    "gap_closed_share": "undefined in 200/200 replicates"
+   },
+   "adaptive": {
+    "mean_ms": [
+     70.64,
+     71.303
+    ],
+    "s1_mean_ms": null,
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.0,
+     1.0
+    ],
+    "gap_closed_share": "undefined in 200/200 replicates"
+   },
+   "adaptive-rtt": {
+    "mean_ms": [
+     66.485,
+     66.73
+    ],
+    "s1_mean_ms": null,
+    "s3_ipv6_share": [
+     0.75,
+     0.75
+    ],
+    "syns_per_connection": [
+     1.0833,
+     1.0833
+    ],
+    "gap_closed_share": "undefined in 200/200 replicates"
+   },
+   "ucb1": {
+    "mean_ms": [
+     68.202,
+     68.388
+    ],
+    "s1_mean_ms": null,
+    "s3_ipv6_share": [
+     0.8499,
+     0.85
+    ],
+    "syns_per_connection": [
+     1.0943,
+     1.0995
+    ],
+    "gap_closed_share": "undefined in 200/200 replicates"
+   },
+   "_headline": [
+    -0.356,
+    -0.135
+   ]
+  },
+  "C": {
+   "fixed 50": {
+    "mean_ms": [
+     54.579,
+     54.99
+    ],
+    "s1_mean_ms": [
+     71.27,
+     71.951
+    ],
+    "s3_ipv6_share": [
+     0.0,
+     0.0
+    ],
+    "syns_per_connection": [
+     1.6667,
+     1.6667
+    ],
+    "gap_closed_share": [
+     1.2379,
+     1.2444
+    ]
+   },
+   "fixed 100": {
+    "mean_ms": [
+     87.985,
+     88.458
+    ],
+    "s1_mean_ms": [
+     121.565,
+     122.551
+    ],
+    "s3_ipv6_share": [
+     0.0,
+     0.0
+    ],
+    "syns_per_connection": [
+     1.6667,
+     1.6667
+    ],
+    "gap_closed_share": [
+     0.7388,
+     0.7456
+    ]
+   },
+   "fixed 150": {
+    "mean_ms": [
+     121.015,
+     121.48
+    ],
+    "s1_mean_ms": [
+     171.488,
+     172.491
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.6667,
+     1.6667
+    ],
+    "gap_closed_share": [
+     0.2449,
+     0.2546
+    ]
+   },
+   "fixed 200": {
+    "mean_ms": [
+     137.752,
+     138.242
+    ],
+    "s1_mean_ms": [
+     221.519,
+     222.447
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     0.0,
+     0.0
+    ]
+   },
+   "fixed 250": {
+    "mean_ms": [
+     154.456,
+     154.966
+    ],
+    "s1_mean_ms": [
+     271.808,
+     272.753
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     -0.2555,
+     -0.2437
+    ]
+   },
+   "fixed 300": {
+    "mean_ms": [
+     171.219,
+     171.843
+    ],
+    "s1_mean_ms": [
+     322.228,
+     323.607
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     -0.5085,
+     -0.4929
+    ]
+   },
+   "fixed 400": {
+    "mean_ms": [
+     204.28,
+     204.557
+    ],
+    "s1_mean_ms": [
+     421.817,
+     422.643
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     -0.9984,
+     -0.9832
+    ]
+   },
+   "fixed 500": {
+    "mean_ms": [
+     237.895,
+     238.278
+    ],
+    "s1_mean_ms": [
+     522.309,
+     523.257
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     -1.5037,
+     -1.484
+    ]
+   },
+   "trivial": {
+    "mean_ms": [
+     89.722,
+     90.221
+    ],
+    "s1_mean_ms": [
+     126.576,
+     127.537
+    ],
+    "s3_ipv6_share": [
+     0.0,
+     0.0
+    ],
+    "syns_per_connection": [
+     1.6667,
+     1.6667
+    ],
+    "gap_closed_share": [
+     0.7124,
+     0.7194
+    ]
+   },
+   "adaptive": {
+    "mean_ms": [
+     100.432,
+     100.896
+    ],
+    "s1_mean_ms": [
+     136.603,
+     137.479
+    ],
+    "s3_ipv6_share": [
+     0.45,
+     0.45
+    ],
+    "syns_per_connection": [
+     1.5167,
+     1.5167
+    ],
+    "gap_closed_share": [
+     0.5536,
+     0.5595
+    ]
+   },
+   "adaptive-rtt": {
+    "mean_ms": [
+     107.037,
+     107.381
+    ],
+    "s1_mean_ms": [
+     156.626,
+     157.479
+    ],
+    "s3_ipv6_share": [
+     0.45,
+     0.45
+    ],
+    "syns_per_connection": [
+     1.5167,
+     1.5167
+    ],
+    "gap_closed_share": [
+     0.4557,
+     0.4619
+    ]
+   },
+   "ucb1": {
+    "mean_ms": [
+     154.611,
+     154.793
+    ],
+    "s1_mean_ms": [
+     282.104,
+     282.469
+    ],
+    "s3_ipv6_share": [
+     0.8,
+     0.8
+    ],
+    "syns_per_connection": [
+     1.45,
+     1.45
+    ],
+    "gap_closed_share": [
+     -0.2541,
+     -0.2449
+    ]
+   },
+   "_headline": [
+    -4.279,
+    -4.011
+   ]
+  },
+  "D": {
+   "fixed 50": {
+    "mean_ms": [
+     51.043,
+     51.437
+    ],
+    "s1_mean_ms": [
+     71.269,
+     71.953
+    ],
+    "s3_ipv6_share": [
+     0.0,
+     0.0
+    ],
+    "syns_per_connection": [
+     1.5972,
+     1.5972
+    ],
+    "gap_closed_share": [
+     1.2399,
+     1.2468
+    ]
+   },
+   "fixed 100": {
+    "mean_ms": [
+     80.929,
+     81.386
+    ],
+    "s1_mean_ms": [
+     121.568,
+     122.557
+    ],
+    "s3_ipv6_share": [
+     0.0,
+     0.0
+    ],
+    "syns_per_connection": [
+     1.5972,
+     1.5972
+    ],
+    "gap_closed_share": [
+     0.7404,
+     0.7474
+    ]
+   },
+   "fixed 150": {
+    "mean_ms": [
+     110.512,
+     110.992
+    ],
+    "s1_mean_ms": [
+     171.481,
+     172.479
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.5972,
+     1.5972
+    ],
+    "gap_closed_share": [
+     0.2451,
+     0.2558
+    ]
+   },
+   "fixed 200": {
+    "mean_ms": [
+     125.508,
+     126.027
+    ],
+    "s1_mean_ms": [
+     221.527,
+     222.444
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.298,
+     1.298
+    ],
+    "gap_closed_share": [
+     0.0,
+     0.0
+    ]
+   },
+   "fixed 250": {
+    "mean_ms": [
+     140.429,
+     140.966
+    ],
+    "s1_mean_ms": [
+     271.799,
+     272.762
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.298,
+     1.298
+    ],
+    "gap_closed_share": [
+     -0.2556,
+     -0.2428
+    ]
+   },
+   "fixed 300": {
+    "mean_ms": [
+     155.44,
+     156.021
+    ],
+    "s1_mean_ms": [
+     322.228,
+     323.602
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.298,
+     1.298
+    ],
+    "gap_closed_share": [
+     -0.5096,
+     -0.4922
+    ]
+   },
+   "fixed 400": {
+    "mean_ms": [
+     184.943,
+     185.188
+    ],
+    "s1_mean_ms": [
+     421.813,
+     422.642
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.298,
+     1.298
+    ],
+    "gap_closed_share": [
+     -0.9978,
+     -0.981
+    ]
+   },
+   "fixed 500": {
+    "mean_ms": [
+     215.012,
+     215.39
+    ],
+    "s1_mean_ms": [
+     522.317,
+     523.26
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.298,
+     1.298
+    ],
+    "gap_closed_share": [
+     -1.5039,
+     -1.4821
+    ]
+   },
+   "trivial": {
+    "mean_ms": [
+     92.414,
+     92.894
+    ],
+    "s1_mean_ms": [
+     131.143,
+     132.065
+    ],
+    "s3_ipv6_share": [
+     0.5802,
+     0.5802
+    ],
+    "syns_per_connection": [
+     1.4236,
+     1.4236
+    ],
+    "gap_closed_share": [
+     0.5494,
+     0.5554
+    ]
+   },
+   "adaptive": {
+    "mean_ms": [
+     100.116,
+     100.582
+    ],
+    "s1_mean_ms": [
+     145.218,
+     146.09
+    ],
+    "s3_ipv6_share": [
+     0.8209,
+     0.8209
+    ],
+    "syns_per_connection": [
+     1.3516,
+     1.3516
+    ],
+    "gap_closed_share": [
+     0.4208,
+     0.4263
+    ]
+   },
+   "adaptive-rtt": {
+    "mean_ms": [
+     97.43,
+     97.752
+    ],
+    "s1_mean_ms": [
+     146.974,
+     147.834
+    ],
+    "s3_ipv6_share": [
+     0.6067,
+     0.6067
+    ],
+    "syns_per_connection": [
+     1.4157,
+     1.4157
+    ],
+    "gap_closed_share": [
+     0.4664,
+     0.4726
+    ]
+   },
+   "ucb1": {
+    "mean_ms": [
+     140.069,
+     140.506
+    ],
+    "s1_mean_ms": [
+     278.292,
+     279.648
+    ],
+    "s3_ipv6_share": [
+     0.8423,
+     0.8449
+    ],
+    "syns_per_connection": [
+     1.3879,
+     1.3892
+    ],
+    "gap_closed_share": [
+     -0.2488,
+     -0.2372
+    ]
+   },
+   "_headline": [
+    1.328,
+    1.681
+   ]
+  },
+  "E": {
+   "fixed 50": {
+    "mean_ms": [
+     53.218,
+     53.617
+    ],
+    "s1_mean_ms": [
+     71.268,
+     71.954
+    ],
+    "s3_ipv6_share": [
+     0.0,
+     0.0
+    ],
+    "syns_per_connection": [
+     1.6399,
+     1.6399
+    ],
+    "gap_closed_share": [
+     1.2333,
+     1.2398
+    ]
+   },
+   "fixed 100": {
+    "mean_ms": [
+     85.267,
+     85.727
+    ],
+    "s1_mean_ms": [
+     121.575,
+     122.548
+    ],
+    "s3_ipv6_share": [
+     0.0,
+     0.0
+    ],
+    "syns_per_connection": [
+     1.6399,
+     1.6399
+    ],
+    "gap_closed_share": [
+     0.7368,
+     0.7435
+    ]
+   },
+   "fixed 150": {
+    "mean_ms": [
+     116.968,
+     117.438
+    ],
+    "s1_mean_ms": [
+     171.482,
+     172.482
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.6399,
+     1.6399
+    ],
+    "gap_closed_share": [
+     0.2451,
+     0.2549
+    ]
+   },
+   "fixed 200": {
+    "mean_ms": [
+     133.129,
+     133.622
+    ],
+    "s1_mean_ms": [
+     221.51,
+     222.45
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.3215,
+     1.3215
+    ],
+    "gap_closed_share": [
+     0.0,
+     0.0
+    ]
+   },
+   "fixed 250": {
+    "mean_ms": [
+     149.222,
+     149.73
+    ],
+    "s1_mean_ms": [
+     271.794,
+     272.761
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.3215,
+     1.3215
+    ],
+    "gap_closed_share": [
+     -0.2555,
+     -0.2434
+    ]
+   },
+   "fixed 300": {
+    "mean_ms": [
+     165.402,
+     166.011
+    ],
+    "s1_mean_ms": [
+     322.232,
+     323.605
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.3215,
+     1.3215
+    ],
+    "gap_closed_share": [
+     -0.509,
+     -0.4929
+    ]
+   },
+   "fixed 400": {
+    "mean_ms": [
+     197.265,
+     197.529
+    ],
+    "s1_mean_ms": [
+     421.813,
+     422.65
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.3215,
+     1.3215
+    ],
+    "gap_closed_share": [
+     -0.9982,
+     -0.9827
+    ]
+   },
+   "fixed 500": {
+    "mean_ms": [
+     229.694,
+     230.07
+    ],
+    "s1_mean_ms": [
+     522.316,
+     523.259
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.3215,
+     1.3215
+    ],
+    "gap_closed_share": [
+     -1.5033,
+     -1.4838
+    ]
+   },
+   "trivial": {
+    "mean_ms": [
+     102.32,
+     102.717
+    ],
+    "s1_mean_ms": [
+     148.534,
+     149.327
+    ],
+    "s3_ipv6_share": [
+     0.5307,
+     0.5307
+    ],
+    "syns_per_connection": [
+     1.4709,
+     1.4709
+    ],
+    "gap_closed_share": [
+     0.4745,
+     0.4792
+    ]
+   },
+   "adaptive": {
+    "mean_ms": [
+     108.502,
+     108.889
+    ],
+    "s1_mean_ms": [
+     160.311,
+     161.056
+    ],
+    "s3_ipv6_share": [
+     0.6839,
+     0.6839
+    ],
+    "syns_per_connection": [
+     1.4221,
+     1.4221
+    ],
+    "gap_closed_share": [
+     0.3794,
+     0.3833
+    ]
+   },
+   "adaptive-rtt": {
+    "mean_ms": [
+     110.582,
+     110.901
+    ],
+    "s1_mean_ms": [
+     179.736,
+     180.473
+    ],
+    "s3_ipv6_share": [
+     0.4233,
+     0.4233
+    ],
+    "syns_per_connection": [
+     1.5051,
+     1.5051
+    ],
+    "gap_closed_share": [
+     0.3462,
+     0.3527
+    ]
+   },
+   "ucb1": {
+    "mean_ms": [
+     150.71,
+     151.158
+    ],
+    "s1_mean_ms": [
+     283.745,
+     285.246
+    ],
+    "s3_ipv6_share": [
+     0.8455,
+     0.8495
+    ],
+    "syns_per_connection": [
+     1.4169,
+     1.4187
+    ],
+    "gap_closed_share": [
+     -0.2779,
+     -0.2666
+    ]
+   },
+   "_headline": [
+    -11.96,
+    -11.735
+   ]
+  }
+ },
  "best_fixed_in_hindsight": {
   "A": {
    "overall": {
@@ -3042,6 +4283,13 @@
     -0.138
    ],
    "above_frontier": false,
+   "corrected_after_scoring_not_preregistered": {
+    "ci95_hull_minus_policy_ms_full_seeds": [
+     -0.356,
+     -0.135
+    ],
+    "above_frontier_full_seeds": false
+   },
    "not_preregistered": {
     "hull_minus_policy_ms_on_bootstrap_seeds": -0.251,
     "hull_minus_policy_ms_by_200_seed_block": [
@@ -3063,6 +4311,13 @@
     -4.016
    ],
    "above_frontier": false,
+   "corrected_after_scoring_not_preregistered": {
+    "ci95_hull_minus_policy_ms_full_seeds": [
+     -4.279,
+     -4.011
+    ],
+    "above_frontier_full_seeds": false
+   },
    "not_preregistered": {
     "hull_minus_policy_ms_on_bootstrap_seeds": -4.143,
     "hull_minus_policy_ms_by_200_seed_block": [
@@ -3084,6 +4339,13 @@
     0.88
    ],
    "above_frontier": true,
+   "corrected_after_scoring_not_preregistered": {
+    "ci95_hull_minus_policy_ms_full_seeds": [
+     1.328,
+     1.681
+    ],
+    "above_frontier_full_seeds": true
+   },
    "not_preregistered": {
     "hull_minus_policy_ms_on_bootstrap_seeds": 0.74,
     "hull_minus_policy_ms_by_200_seed_block": [
@@ -3105,6 +4367,13 @@
     -10.62
    ],
    "above_frontier": false,
+   "corrected_after_scoring_not_preregistered": {
+    "ci95_hull_minus_policy_ms_full_seeds": [
+     -11.96,
+     -11.735
+    ],
+    "above_frontier_full_seeds": false
+   },
    "not_preregistered": {
     "hull_minus_policy_ms_on_bootstrap_seeds": -10.725,
     "hull_minus_policy_ms_by_200_seed_block": [
