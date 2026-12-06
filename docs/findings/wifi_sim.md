@@ -214,7 +214,8 @@ t = 1.0 s. MLD and the XID frame are part of the stack under test and are not su
 into its default band. A client that sends multicast during a capture (for example service discovery)
 therefore fails that run's `default_band_quiet` check and stops the session. The veth captures cannot
 show whether either client sends such traffic: the capture filter keeps only TCP 80/443, UDP 443/53,
-ICMP, ICMPv6 and ARP.
+ICMP, ICMPv6 and ARP. For what one run per client showed, see
+[Smoke runs](#smoke-runs-make-demo-6-dec-2026).
 
 ## Isolation check: revised after the pilot
 
@@ -298,6 +299,56 @@ per family (`verify.sh up 20 20 --isoref v4`, then `v6`), and verify pings that 
 check's own place, after the same RTT, ctl and counter reads. The reference and the check then differ
 only in the other family's netem. The 1 ms tolerance is unchanged. The next pilot shows whether the
 bias is gone; it is reported either way.
+
+## Pilot (6 Dec 2026, second run): the reference varies
+
+`wifi_pilot.py` (`20261206T072013Z`) ran with the reference measured inside C0 verifies.
+
+- **Every verify passed:** 3 of 3 in C0 and in each of S1–S6, and the restore verify. Classification
+  was clean in all 22. The rfkill state was read in every verify (for example `rfkill22`, `hl-phyap`,
+  and `rfkill23`, `hl-physta`, both soft- and hard-unblocked).
+- **Settle step:** last counter change at t = 1.0 s; settled at t = 11.0 s.
+
+**Packet-level (ping RTTs):**
+- Reference: IPv4 median 20.20 ms (sd 0.15 ms, max 20.90 ms); IPv6 median 21.10 ms (sd 0.71 ms, max
+  23.00 ms).
+- Isolation, IPv4 (S1–S3, 9 verifies): medians 20.20–20.70 ms; differences +0.00 to +0.50 ms, mean
+  +0.19 ms.
+- Isolation, IPv6 (S4, S5, 6 verifies): medians 20.70–20.80 ms; differences −0.30 to −0.40 ms, mean
+  −0.37 ms.
+- All 15 differences were within the 1 ms tolerance.
+- References from three more sessions, measured the same way (each is the session start of a `make
+  demo` run, not dataset data): IPv4 20.70 and 20.70 ms; IPv6 20.70 and 20.80 ms.
+
+**Interpretation:** the signs of the differences now follow the reference, not the scenario. A low
+reference (IPv4, 20.20 ms) gives positive differences, and a high one (IPv6, 21.10 ms, with the
+largest sd and a 23.0 ms maximum) gives negative ones. The impaired-scenario medians themselves stay
+in the same 20.20–20.80 ms range. A single 50-ping reference varies by about ±0.4 ms between sessions,
+which is most of the spread in the differences. Every difference stayed within 1 ms, and the tolerance
+is unchanged. Each dataset session (one per batch) measures its own reference, and the record keeps
+it (`link.static.isolation_ref_*`), so every isolation verdict can be re-read against its own
+reference.
+
+## Smoke runs (make demo, 6 Dec 2026)
+
+One `make demo` run per client at C0 over the wifi lab, through the same orchestrator code path and
+per-run link checks as a campaign run (demo runs are not dataset data):
+
+| Run | `hl-wap` bands (default / v4 / v6) | `hl-ifbw` bands (default / v4 / v6) | link checks |
+|---|---|---|---|
+| curl `20261206T072457Z` | 0 / 0 / 5 | 0 / 0 / 5 | all five true |
+| Chromium `20261206T072543Z` | 0 / 0 / 5 | 0 / 0 / 5 | all five true |
+
+**Packet-level (pcap):** in both client captures, `hl-wsta` carried only the IPv6 connection (5
+packets each way); no multicast and no IPv4. Chromium's capture also held 146 IPv4 packets on the ctl
+veth, all DNS: the run's own A, AAAA and HTTPS queries for www.hl.test, and queries for www.google.com,
+accounts.google.com and update.googleapis.com, which the lab DNS refused (the same background lookups
+as in the veth lab, `docs/findings/https_vs_http.md`). DNS goes over the ctl veth, so none of it
+reaches the 802.11 link or its bands.
+
+So the AP's default band stayed empty for both clients in this one run each. Whether a client ever
+sends multicast during a run is not settled by one run; every campaign run keeps the strict
+`default_band_quiet` check. The demo's clean-up left hostapd and wpa_supplicant running in both runs.
 
 ## Results
 
