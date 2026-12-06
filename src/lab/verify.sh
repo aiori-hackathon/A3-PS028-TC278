@@ -2,6 +2,8 @@
 # Verify the HappyLab lab. Read-only: it changes nothing.
 #
 #   sudo src/lab/verify.sh up [V4_TARGET V6_TARGET]   # lab present, RTT on target
+#   sudo src/lab/verify.sh up 20 20 --isoref v4|v6    # wifi only: also measure that family's isolation
+#                                                     # reference (wifi_isoref.sh calls this)
 #   sudo src/lab/verify.sh down                       # nothing of the lab left
 #
 # V4_TARGET / V6_TARGET: expected RTT in ms (default: BASELINE_RTT_MS from lab.env),
@@ -208,10 +210,14 @@ verify_wifi_link() {
         drv=$(hl_if_driver "$ns" "$dev")
         if [[ $drv == mac80211_hwsim ]]; then pass "$ns/$dev: driver mac80211_hwsim (ethtool)"
         else fail "$ns/$dev: driver mac80211_hwsim (ethtool: got '${drv:-none}')"; fi
-        # rfkill is global: Wi-Fi off or airplane mode on the host also blocks the lab radios.
-        drv=$(hl_rfkill "$phy")
-        if [[ $drv == "soft=unblocked hard=unblocked" ]]; then pass "radio $phy: rfkill unblocked ($drv)"
-        else fail "radio $phy: rfkill unblocked (got $drv; do not toggle Wi-Fi or airplane mode while the lab runs)"; fi
+        # rfkill is global: Wi-Fi off or airplane mode on the host also blocks the lab radios. A state
+        # that cannot be read is its own failure, never reported as a block.
+        drv=$(hl_rfkill "$ns" "$phy")
+        case $(hl_rfkill_verdict "$drv") in
+            PASS) pass "radio $phy: rfkill unblocked (sysfs in $ns: $drv)" ;;
+            UNREAD) fail "radio $phy: could not read rfkill state (sysfs in $ns: $drv)" ;;
+            *) fail "radio $phy: rfkill blocked (sysfs in $ns: $drv; do not toggle Wi-Fi or airplane mode while the lab runs)" ;;
+        esac
     done
     if hl_pid_alive_in "$NS_SERVER" "$HL_HOSTAPD_PID"; then pass "hostapd running in $NS_SERVER"
     else fail "hostapd running in $NS_SERVER"; fi
@@ -296,6 +302,10 @@ verify_up() {
         valid_target "$t" || { echo "error: bad target '$t' (use a number in ms, 'blackhole', or a band:loss:/band:jitter: target)" >&2; exit 2; }
     done
     HL_LINK=$(hl_link_type)
+    if [[ -n $ISOREF_FAM && $HL_LINK != wifi-hwsim ]]; then
+        echo "error: --isoref is for the wifi-hwsim lab only" >&2
+        exit 2
+    fi
     if [[ $HL_LINK == wifi-hwsim ]]; then
         verify_up_wifi "$v4_target" "$v6_target"
         return 0
@@ -400,6 +410,31 @@ verify_up_wifi() {
 
     if [[ $v4_target == "$BASELINE_RTT_MS" && $v6_target != "$BASELINE_RTT_MS" ]]; then isolation v4 4 "$V4_ADDR_S" "$v6_target"; fi
     if [[ $v6_target == "$BASELINE_RTT_MS" && $v4_target != "$BASELINE_RTT_MS" ]]; then isolation v6 6 "$V6_ADDR_S" "$v4_target"; fi
+    # The isolation reference is measured here, at the isolation check's own place in a verify (after the
+    # same RTT, ctl and counter reads), so the two differ only in the other family's netem.
+    if [[ -n $ISOREF_FAM ]]; then isoref_point "$ISOREF_FAM" "$v4_target" "$v6_target"; fi
+}
+
+# isoref_point FAMILY V4_TARGET V6_TARGET: the isolation reference for FAMILY, with both families at C0:
+# hl_iso_ping, exactly as isolation() pings, plus the C0 point check. The stats go on an INFO line that
+# wifi_isoref.sh reads.
+isoref_point() {
+    local fam=$1 num dst stats verdict
+    case $fam in
+        v4) num=4 dst=$V4_ADDR_S ;;
+        v6) num=6 dst=$V6_ADDR_S ;;
+    esac
+    if [[ $2 != "$BASELINE_RTT_MS" || $3 != "$BASELINE_RTT_MS" ]]; then
+        fail "ISOREF $fam: both families must be at C0 (targets v4=$2 v6=$3)"
+        return 0
+    fi
+    if ! stats=$(hl_iso_ping "$num" "$dst"); then
+        fail "ISOREF $fam: could not read ping output"
+        return 0
+    fi
+    info "isoref_stats $fam $stats"
+    if verdict=$(hl_rtt_check "$BASELINE_RTT_MS" "$stats"); then pass "ISOREF $fam $stats $verdict"
+    else fail "ISOREF $fam $stats $verdict"; fi
 }
 
 verify_down() {
@@ -432,8 +467,21 @@ verify_down() {
     fi
 }
 
+ISOREF_FAM=""
 case $mode in
-    up)   shift || true; verify_up "$@" ;;
+    up)   shift || true
+          up_args=()
+          while (($#)); do
+              if [[ $1 == --isoref ]]; then
+                  [[ ${2:-} == v4 || ${2:-} == v6 ]] || { echo "error: --isoref needs v4 or v6" >&2; exit 2; }
+                  ISOREF_FAM=$2
+                  shift 2
+              else
+                  up_args+=("$1")
+                  shift
+              fi
+          done
+          verify_up "${up_args[@]}" ;;
     down) verify_down ;;
     *)    echo "usage: $0 up [V4_TARGET V6_TARGET] | down" >&2; exit 2 ;;
 esac

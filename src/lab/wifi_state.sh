@@ -72,5 +72,5 @@ echo "client_qdisc kinds=$(tc -n "$NS_CLIENT" qdisc show dev "$WIFI_IF_C" | hl_q
 echo "client_qdisc_stats $(tc -s -n "$NS_CLIENT" qdisc show dev "$WIFI_IF_C" | hl_qdisc_drops)"
 ns_run "$NS_SERVER" iw dev "$WIFI_IF_S" station dump 2>/dev/null | hl_station_dump
 echo "power_save state=$(ns_run "$NS_CLIENT" iw dev "$WIFI_IF_C" get power_save 2>/dev/null | hl_power_save)"
-echo "rfkill phy=$WIFI_PHY_S $(hl_rfkill "$WIFI_PHY_S")"
-echo "rfkill phy=$WIFI_PHY_C $(hl_rfkill "$WIFI_PHY_C")"
+echo "rfkill phy=$WIFI_PHY_S $(hl_rfkill "$NS_SERVER" "$WIFI_PHY_S")"
+echo "rfkill phy=$WIFI_PHY_C $(hl_rfkill "$NS_CLIENT" "$WIFI_PHY_C")"

@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from analysis import validate_record
 from runner import wifi_lab
 from runner.child_env import child_env
 
@@ -275,8 +276,8 @@ client_qdisc kinds=noqueue
 client_qdisc_stats drops=0 requeues=0 overlimits=0 backlog_pkts=0
 station mac=02:68:6c:0a:00:01 connected_time_s=40 authorized=yes associated=yes
 power_save state=off
-rfkill phy=hl-phyap soft=unblocked hard=unblocked
-rfkill phy=hl-physta soft=unblocked hard=unblocked
+rfkill phy=hl-phyap rfkill=rfkill7 name=hl-phyap soft=unblocked hard=unblocked
+rfkill phy=hl-physta rfkill=rfkill8 name=hl-physta soft=unblocked hard=unblocked
 """
 SNAP_POST = SNAP_PRE.replace("v4=100", "v4=106").replace("v6=60", "v6=63").replace("connected_time_s=40", "connected_time_s=42")
 
@@ -594,38 +595,103 @@ def test_teardown_removes_the_isolation_reference():
 
 # --- 6 Dec 2026: rfkill (global), NetworkManager, the post-setup packets -----------------------------
 
-RFKILL_RAW = "asus-wlan unblocked unblocked\nphy0 unblocked unblocked\nhl-phyap unblocked unblocked\nhl-physta blocked unblocked\n"
+# The lab phys' rfkill nodes, as they sit under each phy's device; the ieee80211 directory is
+# namespace-tagged, so only ip netns exec (the stub below maps it to FAKE_SYS/<namespace>) can reach them.
+RFKILL_IP_STUB = r"""[[ $1 == netns && $2 == exec ]] || exit 1
+ns=$3; shift 3
+args=()
+for a in "$@"; do args+=("${a//\/sys\/class\/ieee80211/$FAKE_SYS/$ns}"); done
+exec "${args[@]}"
+"""
 
 
-def test_rfkill_parse():
-    assert bash("hl_rfkill_parse hl-phyap", RFKILL_RAW).stdout.strip() == "soft=unblocked hard=unblocked"
-    assert bash("hl_rfkill_parse hl-physta", RFKILL_RAW).stdout.strip() == "soft=blocked hard=unblocked"
-    assert bash("hl_rfkill_parse hl-phyx", RFKILL_RAW).stdout.strip() == "soft=NA hard=NA"
+def _fake_phy(root: Path, ns: str, phy: str, node: str | None, soft="0", hard="0", name=None) -> None:
+    d = root / ns / phy
+    d.mkdir(parents=True)
+    (d / "index").write_text("0\n")
+    if node:
+        (d / node).mkdir()
+        for f, v in (("name", name or phy), ("soft", soft), ("hard", hard), ("state", "1")):
+            if v is not None:
+                (d / node / f).write_text(v + "\n")
 
 
-def test_rfkill_is_read_by_phy_name(tmp_path):
-    out = stubbed(tmp_path, "hl_rfkill hl-phyap", {"rfkill": f'[[ "$*" == "--raw --noheadings --output DEVICE,SOFT,HARD" ]] && printf "{RFKILL_RAW}"'})
-    assert out.stdout.strip() == "soft=unblocked hard=unblocked", out.stderr
+def _rfkill(tmp_path, snippet):
+    return stubbed(tmp_path, snippet, {"ip": RFKILL_IP_STUB}, extra_env={"FAKE_SYS": str(tmp_path / "sys")})
 
 
-@pytest.mark.parametrize("line", ["rfkill phy=hl-physta soft=unblocked hard=unblocked",
-                                  "rfkill phy=hl-phyap soft=unblocked hard=unblocked"])
+def test_rfkill_is_read_from_the_phys_sysfs_in_its_namespace(tmp_path):
+    # The pilot of 6 Dec 2026 read "soft=NA hard=NA" for both radios while the link worked: the rfkill CLI
+    # in the host namespace cannot resolve /sys/class/rfkill/rfkillN through the tagged ieee80211 dir.
+    sysd = tmp_path / "sys"
+    _fake_phy(sysd, "hl-server", "hl-phyap", "rfkill7")
+    _fake_phy(sysd, "hl-client", "hl-physta", "rfkill8", soft="1")
+    out = _rfkill(tmp_path, "hl_rfkill hl-server hl-phyap; hl_rfkill hl-client hl-physta; hl_rfkill hl-server hl-physta")
+    assert out.returncode == 0, out.stderr
+    assert out.stdout.splitlines() == ["rfkill=rfkill7 name=hl-phyap soft=unblocked hard=unblocked",
+                                       "rfkill=rfkill8 name=hl-physta soft=blocked hard=unblocked",
+                                       "rfkill=NA name=NA soft=NA hard=NA"]   # wrong namespace: unread, not a guess
+
+
+@pytest.mark.parametrize("node,soft,hard,expect", [
+    (None, "0", "0", "rfkill=NA name=NA soft=NA hard=NA"),                  # no rfkill node
+    ("rfkill7", None, "0", "rfkill=rfkill7 name=hl-phyap soft=NA hard=unblocked"),   # a file missing
+    ("rfkill7", "2", "0", "rfkill=rfkill7 name=hl-phyap soft=NA hard=unblocked"),    # not 0/1
+    ("rfkill7", "0", "1", "rfkill=rfkill7 name=hl-phyap soft=unblocked hard=blocked"),
+])
+def test_rfkill_read_failures_are_na(tmp_path, node, soft, hard, expect):
+    _fake_phy(tmp_path / "sys", "hl-server", "hl-phyap", node, soft=soft, hard=hard)
+    assert _rfkill(tmp_path, "hl_rfkill hl-server hl-phyap").stdout.strip() == expect
+
+
+def test_two_rfkill_nodes_are_not_guessed_between(tmp_path):
+    _fake_phy(tmp_path / "sys", "hl-server", "hl-phyap", "rfkill7")
+    (tmp_path / "sys" / "hl-server" / "hl-phyap" / "rfkill9").mkdir()
+    assert _rfkill(tmp_path, "hl_rfkill hl-server hl-phyap").stdout.strip() == "rfkill=NA name=NA soft=NA hard=NA"
+
+
+@pytest.mark.parametrize("state,verdict", [
+    ("rfkill=rfkill7 name=hl-phyap soft=unblocked hard=unblocked", "PASS"),
+    ("rfkill=rfkill7 name=hl-phyap soft=blocked hard=unblocked", "BLOCKED"),
+    ("rfkill=rfkill7 name=hl-phyap soft=unblocked hard=blocked", "BLOCKED"),
+    ("rfkill=rfkill7 name=hl-phyap soft=NA hard=unblocked", "UNREAD"),
+    ("rfkill=NA name=NA soft=NA hard=NA", "UNREAD"),
+])
+def test_rfkill_verdict_keeps_unread_apart_from_blocked(state, verdict):
+    assert bash(f'hl_rfkill_verdict "{state}"').stdout.strip() == verdict
+
+
+@pytest.mark.parametrize("line", ["rfkill phy=hl-physta rfkill=rfkill8 name=hl-physta soft=unblocked hard=unblocked",
+                                  "rfkill phy=hl-phyap rfkill=rfkill7 name=hl-phyap soft=unblocked hard=unblocked"])
 @pytest.mark.parametrize("bad", ["soft=blocked hard=unblocked", "soft=unblocked hard=blocked", "soft=NA hard=NA"])
-def test_a_blocked_or_missing_radio_fails_the_run(line, bad):
+def test_a_blocked_or_unread_radio_fails_the_run(line, bad):
     post = SNAP_POST.replace(line, line.replace("soft=unblocked hard=unblocked", bad))
-    checks = wifi_lab.link_block({}, SNAP_PRE, post)["checks"]
-    assert checks["rfkill_unblocked"] is False and sum(not v for v in checks.values()) == 1
+    b = wifi_lab.link_block({}, SNAP_PRE, post)
+    assert b["checks"]["rfkill_unblocked"] is False and sum(not v for v in b["checks"].values()) == 1
+    phy = line.split()[1].removeprefix("phy=")
+    why = "could not read rfkill state" if "NA" in bad else "blocked"
+    assert validate_record.link_problems({"link": b}) == [f"link check failed: rfkill_unblocked ({why}: {phy})"]
     missing = SNAP_PRE.replace(line + "\n", "")
-    assert wifi_lab.link_block({}, missing, SNAP_POST)["checks"]["rfkill_unblocked"] is False
-    assert wifi_lab.parse_snapshot(SNAP_PRE)["rfkill"]["hl-phyap"] == {"soft": "unblocked", "hard": "unblocked"}
+    b2 = wifi_lab.link_block({}, missing, SNAP_POST)
+    assert validate_record.link_problems({"link": b2}) == [
+        f"link check failed: rfkill_unblocked (could not read rfkill state: {phy})"]
 
 
-def test_verify_and_snapshot_check_rfkill():
+def test_snapshot_keeps_the_rfkill_node_and_name():
+    assert wifi_lab.parse_snapshot(SNAP_PRE)["rfkill"]["hl-phyap"] == {
+        "rfkill": "rfkill7", "name": "hl-phyap", "soft": "unblocked", "hard": "unblocked"}
+
+
+def test_verify_and_snapshot_read_rfkill_in_the_phys_namespace():
     v = (LAB / "verify.sh").read_text()
-    assert 'drv=$(hl_rfkill "$phy")' in v and '"soft=unblocked hard=unblocked"' in v
+    assert 'drv=$(hl_rfkill "$ns" "$phy")' in v and 'could not read rfkill state' in v
+    assert "rfkill blocked (sysfs in $ns" in v
     st = (LAB / "wifi_state.sh").read_text()
-    assert 'echo "rfkill phy=$WIFI_PHY_S $(hl_rfkill "$WIFI_PHY_S")"' in st
-    assert 'echo "rfkill phy=$WIFI_PHY_C $(hl_rfkill "$WIFI_PHY_C")"' in st
+    assert 'echo "rfkill phy=$WIFI_PHY_S $(hl_rfkill "$NS_SERVER" "$WIFI_PHY_S")"' in st
+    assert 'echo "rfkill phy=$WIFI_PHY_C $(hl_rfkill "$NS_CLIENT" "$WIFI_PHY_C")"' in st
+    w = (LAB / "wifi.sh").read_text()
+    assert "rfkill --raw" not in w          # the CLI cannot name a lab switch from the host namespace
+    assert "link_problems(record)" in (REPO / "src" / "runner" / "orchestrate.py").read_text()
 
 
 def test_campaign_and_pilot_print_the_operating_rule(capsys):
@@ -695,3 +761,32 @@ def test_diagnostic_capture_decodes_per_interface():
     text = (LAB / "wifi_diag_capture.sh").read_text()
     assert '"$HL_LAB_DIR/sll2_table.py" "$out/$name.pcap" "$out/$name.ifmap"' in text
     assert text.index('>"$out/client.ifmap"') < text.index("sll2_table.py\" \"$out")
+
+
+# --- 6 Dec 2026: the isolation reference is measured where the isolation check measures ------------
+
+def test_isoref_is_measured_inside_a_c0_verify_at_the_isolation_checks_place():
+    v = (LAB / "verify.sh").read_text()
+    body = v[v.index("verify_up_wifi() {"):v.index("# isoref_point FAMILY")]
+    # after the RTT pings, the ctl ping, the class checks and the isolation lines: the same place
+    assert body.index('class_check "ap" v6') < body.index("isolation v6 6") < body.index("isoref_point")
+    point = v[v.index("isoref_point() {"):v.index("verify_down() {")]
+    assert 'hl_iso_ping "$num" "$dst"' in point and 'hl_iso_ping "$2" "$3"' in v[v.index("isolation() {"):]
+    assert 'info "isoref_stats $fam $stats"' in point
+    iso = (LAB / "wifi_isoref.sh").read_text()
+    code = "\n".join(x for x in iso.splitlines() if not x.lstrip().startswith("#"))
+    assert '"$HL_LAB_DIR/verify.sh" up "$BASELINE_RTT_MS" "$BASELINE_RTT_MS" --isoref "$fam"' in code
+    assert "hl_iso_ping" not in code      # never pinged on its own again
+    assert wifi_lab.ISOREF_TIMEOUT_S >= 120
+    for rel in ("wifi_pilot.py", "orchestrate.py"):
+        assert "timeout=wifi_lab.ISOREF_TIMEOUT_S" in (REPO / "src" / "runner" / rel).read_text()
+
+
+def test_isoref_extract_reads_only_that_familys_info_line():
+    out = ("PASS RTT v4 median_ms=20.35 sent=10\n"
+           f"INFO isoref_stats v6 {NOW}\n"
+           f"INFO isoref_stats v4 {REF}\n"
+           f"PASS ISOREF v4 {REF} target_ms=20 tol_ms=2.0 PASS\n")
+    assert bash("hl_isoref_extract v4", out).stdout.strip() == REF
+    assert bash("hl_isoref_extract v6", out).stdout.strip() == NOW
+    assert bash("hl_isoref_extract v4", "PASS ISOREF v4 x\n").stdout == ""

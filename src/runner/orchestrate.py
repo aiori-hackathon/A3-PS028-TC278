@@ -78,7 +78,7 @@ from analysis.names import InvalidName, file_token, parse_client  # noqa: E402
 from analysis.scenario_config import AUTO, SCENARIOS_FILE, load_config  # noqa: E402
 from analysis.parse_pcap import parse  # noqa: E402
 from analysis.validate_record import (HTTPS_SCHEMA_VERSION, LINK_SCHEMA_VERSION, SCHEMA_VERSION,  # noqa: E402
-                                      TLS_METRIC, validate)
+                                      TLS_METRIC, link_problems, validate)
 from runner import tls_lab, wifi_lab  # noqa: E402
 from runner.child_env import STRIPPED_VARS, child_env_with_removed, describe  # noqa: E402
 from runner.clients import (CLIENTS, CURL_FORMAT, CURL_URL, SCHEMES, curl_argv,  # noqa: E402,F401
@@ -888,7 +888,7 @@ def run_one(ctx: Ctx, client: str, sid: str, sc: dict, rep: int, base: dict, cli
     if any(c["field"] == "capture" for c in record["cross_checks"]["conflicts"]):
         raise OrchestratorError(f"capture for {run_id} is incomplete; stopping so later runs are not wasted "
                                 f"(record kept with cross_checks=conflict; see {log_path})")
-    failed = [k for k, ok in (record.get("link") or {}).get("checks", {}).items() if not ok]
+    failed = [p.removeprefix("link check failed: ") for p in link_problems(record)]
     if failed:
         raise OrchestratorError(f"wifi link check(s) failed for {run_id}: {', '.join(failed)}; stopping "
                                 f"(record kept; the batch check flags it; see {log_path})")
@@ -1156,7 +1156,7 @@ def run_session(ids, reps, scenarios, lab, user, uid, gid, client: str = "curl",
             # the session's own C0 reference for the isolation check (the lab is at the baseline here)
             try:
                 ctx.link_static.update(wifi_lab.parse_isoref(
-                    sh(ctx, wifi_lab.cmd_isoref(session_id), session_log, timeout=60).stdout))
+                    sh(ctx, wifi_lab.cmd_isoref(session_id), session_log, timeout=wifi_lab.ISOREF_TIMEOUT_S).stdout))
             except ValueError as exc:
                 raise OrchestratorError(str(exc)) from exc
             environment["network"] = ("HappyLab namespaces hl-client/hl-server over one dual-stack 802.11 link "

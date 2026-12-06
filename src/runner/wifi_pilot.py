@@ -112,7 +112,7 @@ def main(argv: list[str] | None = None) -> int:
     status = 0
     p = None
     try:
-        iso = o.sh(ctx, wifi_lab.cmd_isoref(f"pilot-{stamp}"), log, check=False, timeout=60)
+        iso = o.sh(ctx, wifi_lab.cmd_isoref(f"pilot-{stamp}"), log, check=False, timeout=wifi_lab.ISOREF_TIMEOUT_S)
         for ln in iso.stdout.splitlines():
             if ln.startswith("ISOREF"):
                 print(ln, flush=True)

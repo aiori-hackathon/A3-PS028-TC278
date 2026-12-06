@@ -64,8 +64,11 @@ the metric definitions.
   rfkill is not namespaced, though, so NetworkManager does see each lab radio's rfkill switch (it logged
   them in the one-off check), and a host-wide block (Wi-Fi off, airplane mode, a laptop wlan key) also
   blocks the lab radios. Verify and every run check that both radios' rfkill switches are soft- and
-  hard-unblocked; a blocked radio fails the run and stops the session. **Operating rule: do not toggle
-  Wi-Fi, airplane mode or any rfkill switch on the host while the wifi lab is up.**
+  hard-unblocked; a blocked radio fails the run and stops the session. The state is read from the
+  phy's own sysfs node (`/sys/class/ieee80211/<phy>/rfkillN`: `name`, `soft`, `hard`) inside the
+  phy's namespace. A state that cannot be read is a separate failure ("could not read rfkill state"),
+  never reported as a block. **Operating rule: do not toggle Wi-Fi, airplane mode or any rfkill
+  switch on the host while the wifi lab is up.**
 - Client timestamps mark the hand-off to mac80211, not the moment on air. mac80211's internal
   queues sit after tcpdump's tap, like a NIC ring. The 802.11 path's own time is therefore inside
   the ping RTT that verify measures.
@@ -237,7 +240,8 @@ value (not the question). It also used too few pings for a 1 ms window.
 
 **Revised gate:**
 - Reference: at the start of every session (orchestrator and pilot), at C0, 50 pings per family
-  every 0.1 s (`wifi_isoref.sh`). Each family must pass the C0 point check, and the medians are
+  every 0.1 s (`wifi_isoref.sh`; since 6 Dec 2026 inside a C0 verify, see below). Each family must
+  pass the C0 point check, and the medians are
   recorded in the run's `link.static` (`isolation_ref_*`).
 - Check: in every scenario that impairs one family, verify pings the other family 50 times. The
   median must be within 1 ms of that family's own reference. The tolerance is unchanged.
@@ -248,6 +252,52 @@ value (not the question). It also used too few pings for a 1 ms window.
 
 The dataset manifest (`docs/datasets/wifi-sim.md`) repeats this: it was revised after the pilot, the
 reasons, and these pilot numbers.
+
+## Pilot (6 Dec 2026)
+
+`wifi_pilot.py` (`20261206T063407Z`) ran after the fixes above: setup with the settle step, the isolation
+reference, then C0 and S1–S6 with three verifies each, then a restore verify. No client ran.
+
+- **Every verify failed, on exactly two checks: the rfkill read** ("got soft=NA hard=NA" for both
+  radios, 22 verifies × 2). Every other check passed in all 22. The link worked throughout, so this was
+  the check failing to read the state, not a blocked radio. Cause: the check asked the rfkill command
+  in the host namespace. Each lab radio's rfkill node sits under its phy's device
+  (`/sys/devices/virtual/mac80211_hwsim/hwsimN/ieee80211/<phy>/rfkillN`), and the ieee80211 directory
+  is namespace-tagged, so the host namespace cannot resolve `/sys/class/rfkill/rfkillN` for a lab
+  radio. Fixed: the node is read in the phy's own namespace, as the driver is. A state that cannot be
+  read now fails as "could not read rfkill state", apart from "rfkill blocked".
+- **Classification:** clean in all 22 verifies (every band delta as required).
+- **Settle step:** setup's last counter change was at t = 0.5 s (AP default band 1, both IPv6 bands 1),
+  and it settled at t = 10.5 s.
+- **Isolation: 15 of 15 passed, but every difference was positive.** See the next section.
+
+## Isolation reference: bias found in the pilot of 6 Dec 2026
+
+**Packet-level (ping RTTs):**
+- Reference (`wifi_isoref.sh`, 50 pings per family at C0): IPv4 20.50 ms, IPv6 20.30 ms.
+- Isolation medians, 50 pings each: IPv4 (S1–S3) 20.65–21.10 ms, mean 20.84 ms; IPv6 (S4, S5)
+  20.80–21.00 ms, mean 20.84 ms.
+- Differences from the reference: all 15 positive, +0.15 to +0.70 ms, mean +0.42 ms (IPv4 +0.34,
+  IPv6 +0.54). All within the 1 ms tolerance.
+- S1 (IPv6 blackholed, so no IPv6 packet was in flight during the IPv4 pings) gave +0.55, +0.30 and
+  +0.35 ms, the same size as S2 and S3.
+- The C0 verifies' 10-ping medians also sat mostly above the reference: IPv4 20.35–20.80 ms, IPv6
+  20.65–21.10 ms.
+
+**What was compared.** Both use the same ping: `hl_iso_ping`, 50 pings, every 0.1 s, the default size,
+the same wait. Where they ran differed. The reference was pinged on its own, straight after the
+session's static read of the link. The isolation pings ran inside a verify, after that verify's 30
+RTT pings (IPv4, IPv6, ctl, every 0.2 s) and its counter reads.
+
+**Interpretation:** the bias is in the reference, not in the impaired scenarios. The isolation
+medians agree with each other across S1–S5, the blackhole included, and with the C0 verifies; the
+reference is the low value. Why the reference's position lowers the RTT is not established here.
+
+**Fix:** the reference is now measured where the check measures. `wifi_isoref.sh` runs a full C0 verify
+per family (`verify.sh up 20 20 --isoref v4`, then `v6`), and verify pings that family at the isolation
+check's own place, after the same RTT, ctl and counter reads. The reference and the check then differ
+only in the other family's netem. The 1 ms tolerance is unchanged. The next pilot shows whether the
+bias is gone; it is reported either way.
 
 ## Results
 

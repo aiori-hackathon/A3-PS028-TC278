@@ -615,7 +615,36 @@ def link_problems(record: dict) -> list[str]:
     link = record.get("link") if isinstance(record, dict) else None
     if not isinstance(link, dict):
         return []
-    return [f"link check failed: {k}" for k, v in sorted((link.get("checks") or {}).items()) if v is not True]
+    out = []
+    for k, v in sorted((link.get("checks") or {}).items()):
+        if v is True:
+            continue
+        detail = _rfkill_detail(link) if k == "rfkill_unblocked" else ""
+        out.append(f"link check failed: {k}" + (f" ({detail})" if detail else ""))
+    return out
+
+
+RFKILL_PHYS = ("hl-phyap", "hl-physta")
+
+
+def _rfkill_detail(link: dict) -> str:
+    """Why rfkill_unblocked failed: a state that could not be read is named apart from a blocked radio."""
+    unread, blocked = set(), set()
+    for when in ("pre_capture", "post_capture"):
+        states = (link.get(when) or {}).get("rfkill") or {}
+        for phy in RFKILL_PHYS:
+            st = states.get(phy) or {}
+            vals = [st.get("soft"), st.get("hard")]
+            if any(x not in ("blocked", "unblocked") for x in vals):
+                unread.add(phy)
+            elif "blocked" in vals:
+                blocked.add(phy)
+    parts = []
+    if unread:
+        parts.append("could not read rfkill state: " + ", ".join(sorted(unread)))
+    if blocked:
+        parts.append("blocked: " + ", ".join(sorted(blocked)))
+    return "; ".join(parts)
 
 
 def record_scheme(record: dict) -> str:

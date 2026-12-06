@@ -13,6 +13,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 WIFI_STATE = REPO / "src" / "lab" / "wifi_state.sh"
 WIFI_ISOREF = REPO / "src" / "lab" / "wifi_isoref.sh"
+# wifi_isoref.sh runs two full C0 verifies, each with 50 extra pings at 0.1 s
+ISOREF_TIMEOUT_S = 120
 
 # --link on the command line -> the link type in records, manifests and batch checks
 LINK_CHOICES = {"veth": "veth", "wifi": "wifi-hwsim"}
@@ -113,7 +115,7 @@ def parse_snapshot(text: str) -> dict:
         elif head == "power_save":
             out["power_save"] = rest.get("state", "NA")
         elif head == "rfkill" and "phy" in rest:
-            out.setdefault("rfkill", {})[rest["phy"]] = {"soft": rest.get("soft", "NA"), "hard": rest.get("hard", "NA")}
+            out.setdefault("rfkill", {})[rest["phy"]] = {k: str(rest.get(k, "NA")) for k in ("rfkill", "name", "soft", "hard")}
     return out
 
 
@@ -152,8 +154,8 @@ def checks(pre: dict, post: dict) -> dict:
         "client_qdisc_clean": isinstance(drops_pre, int) and isinstance(drops_post, int) and drops_post == drops_pre,
         "no_reassociation": c0 is not None and c1 is not None and c1 >= c0,
         "power_save_off": pre.get("power_save") == "off" and post.get("power_save") == "off",
-        "rfkill_unblocked": all((snap.get("rfkill") or {}).get(phy) == {"soft": "unblocked", "hard": "unblocked"}
-                                for snap in (pre, post) for phy in PHYS),
+        "rfkill_unblocked": all(((snap.get("rfkill") or {}).get(phy) or {}).get(k) == "unblocked"
+                                for snap in (pre, post) for phy in PHYS for k in ("soft", "hard")),
     }
 
 

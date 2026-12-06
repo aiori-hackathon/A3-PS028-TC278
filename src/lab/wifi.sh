@@ -205,15 +205,44 @@ hl_ap_sta() {
         }'
 }
 
-# hl_rfkill_parse PHY: `rfkill --raw --noheadings --output DEVICE,SOFT,HARD` on stdin -> the switch of
-# PHY as "soft=unblocked hard=unblocked" (NA for both if PHY has no rfkill switch listed).
-hl_rfkill_parse() {
-    awk -v p="$1" '$1 == p { s = $2; h = $3; f = 1 } END { printf "soft=%s hard=%s\n", (f ? s : "NA"), (f ? h : "NA") }'
+# hl_rfkill_fmt: four lines on stdin: a phy's rfkill node (rfkillN), then the contents of that node's
+# `name`, `soft` and `hard` files -> "rfkill=rfkillN name=NAME soft=S hard=H", S and H being unblocked (0),
+# blocked (1) or NA (missing or unreadable: a read failure, not a block).
+hl_rfkill_fmt() {
+    awk 'function st(v) { return v == "0" ? "unblocked" : (v == "1" ? "blocked" : "NA") }
+         NR == 1 { n = $1 } NR == 2 { nm = $1 } NR == 3 { s = $1 } NR == 4 { h = $1 }
+         END { printf "rfkill=%s name=%s soft=%s hard=%s\n", (n == "" ? "NA" : n), (nm == "" ? "NA" : nm), st(s), st(h) }'
 }
 
-# hl_rfkill PHY: the rfkill state of PHY (rfkill is global: /dev/rfkill lists the switches of every namespace).
+# hl_rfkill NS PHY: the rfkill state of PHY, read in its own namespace. The switch is global (the host's
+# Wi-Fi switch or airplane mode blocks it), but its sysfs node sits under the phy's device,
+# /sys/devices/virtual/mac80211_hwsim/hwsimN/ieee80211/PHY/rfkillN, and the ieee80211 directory is
+# namespace-tagged. So /sys/class/rfkill/rfkillN cannot be resolved in the host namespace (the rfkill CLI
+# lists no name for it there); /sys/class/ieee80211/PHY/rfkillN is read through `ip netns exec`, like the
+# driver. Exactly one rfkill node must be found, or everything is NA.
 hl_rfkill() {
-    rfkill --raw --noheadings --output DEVICE,SOFT,HARD 2>/dev/null | hl_rfkill_parse "$1"
+    local ns=$1 phy=$2 nodes f v
+    nodes=$(ns_run "$ns" ls "/sys/class/ieee80211/$phy" 2>/dev/null | grep -E '^rfkill[0-9]+$' || true)
+    if [[ -z $nodes || $nodes == *$'\n'* ]]; then
+        echo "rfkill=NA name=NA soft=NA hard=NA"
+        return 0
+    fi
+    {
+        echo "$nodes"
+        for f in name soft hard; do
+            v=$(ns_run "$ns" cat "/sys/class/ieee80211/$phy/$nodes/$f" 2>/dev/null || true)
+            echo "${v%%$'\n'*}"
+        done
+    } | hl_rfkill_fmt
+}
+
+# hl_rfkill_verdict STATE: PASS, BLOCKED or UNREAD for a hl_rfkill line.
+hl_rfkill_verdict() {
+    case $1 in
+        *"soft=NA"* | *"hard=NA"*) echo UNREAD ;;
+        *"soft=unblocked hard=unblocked"*) echo PASS ;;
+        *) echo BLOCKED ;;
+    esac
 }
 
 # hl_power_save: `iw dev STA get power_save` on stdin -> "on", "off" or "NA".
@@ -229,6 +258,12 @@ hl_iso_ping() {
     out=$(LC_ALL=C ip netns exec "$NS_CLIENT" ping "-$1" -n -c "$WIFI_ISOLATION_PINGS" \
           -i "$WIFI_ISOLATION_INTERVAL_S" -W "$PING_WAIT_S" "$2" 2>&1 || true)
     hl_rtt_stats sd <<<"$out"
+}
+
+# hl_isoref_extract FAMILY: verify.sh up --isoref output on stdin -> that family's stats (the
+# "INFO isoref_stats FAMILY ..." line), or nothing.
+hl_isoref_extract() {
+    awk -v f="$1" '$1 == "INFO" && $2 == "isoref_stats" && $3 == f { sub(/^INFO isoref_stats v[46] /, ""); print; exit }'
 }
 
 # hl_isoref_get KEY [FILE]: from the reference file, the stats line of a family (KEY v4 or v6) or the
