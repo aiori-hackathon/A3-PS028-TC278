@@ -5,11 +5,16 @@
 #
 # Idempotent: safe to run when the lab is partly or fully gone.
 # Deleting a namespace also deletes its veths, qdiscs, routes and neighbour entries.
+# The wifi-hwsim variant is detected (its AP interface, its run directory or a lab radio): its daemons
+# are stopped and its radios deleted by name before the namespaces go. The mac80211_hwsim module is
+# left loaded; unloading it is a separate command (printed by verify.sh down).
 # Only files written by setup.sh are removed; it never uses rm -r.
 set -euo pipefail
 
 # shellcheck source=lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+# shellcheck source=wifi.sh
+source "$(dirname "${BASH_SOURCE[0]}")/wifi.sh"
 need_root
 
 echo "== HappyLab teardown: $(date -u +%Y-%m-%dT%H:%M:%SZ) =="
@@ -32,6 +37,18 @@ stop_processes() {  # stop_processes NS: TERM, wait up to 2 s, then KILL
     run kill -9 $pids || true
 }
 
+wifi=0
+if [[ $(hl_link_type) == wifi-hwsim || -e $WIFI_RUN_DIR ]] \
+   || { ns_exists "$NS_CLIENT" && hl_phy_in_ns "$NS_CLIENT" "$WIFI_PHY_C"; } \
+   || { ns_exists "$NS_SERVER" && { hl_phy_in_ns "$NS_SERVER" "$WIFI_PHY_S" || hl_phy_in_ns "$NS_SERVER" "$WIFI_PHY_C"; }; }; then
+    wifi=1
+    echo "wifi-hwsim lab found: stopping its daemons and deleting its radios first"
+    for ns in "$NS_CLIENT" "$NS_SERVER"; do
+        if ns_exists "$ns"; then stop_processes "$ns"; fi
+    done
+    hl_wifi_teardown_radios
+fi
+
 for ns in "$NS_CLIENT" "$NS_SERVER"; do
     if ns_exists "$ns"; then
         stop_processes "$ns"
@@ -49,18 +66,12 @@ for f in resolv.conf gai.conf; do
     fi
 done
 
-remove_dir_if_empty() {
-    if [[ ! -d $1 ]]; then
-        echo "absent: $1"
-    elif [[ -z $(ls -A "$1") ]]; then
-        run rmdir "$1"
-    else
-        echo "WARNING: $1 is not empty, left in place:" >&2
-        ls -A "$1" >&2
-    fi
-}
 remove_dir_if_empty "$NETNS_ETC"
 remove_dir_if_empty "$(dirname "$NETNS_ETC")"
+
+if ((wifi)); then
+    hl_wifi_teardown_files
+fi
 
 echo "== teardown done; verifying =="
 exec "$HL_LAB_DIR/verify.sh" down
