@@ -253,12 +253,43 @@ def test_quic_command_line_checks():
     base = "chromium " + " ".join(_chromium_argv(False))
     assert cc.check_command_line(base, quic=True) == []
     assert cc.check_command_line(base + " --disable-quic", quic=True)
+    assert cc.check_command_line(base, quic=True, hev3=True)                     # HappyEyeballsV3 missing
     hev3 = "chromium " + " ".join(_chromium_argv(True))
-    hev3 = "chromium " + " ".join(cc.launch_args("/n.json", quic=True, hev3=True))
     assert cc.check_command_line(hev3, quic=True, hev3=True) == []
-    assert cc.check_command_line(hev3, quic=True)                                # plain: no --enable-features
+    assert cc.check_command_line(hev3, quic=True)                                # plain: wrong feature set
     assert cc.check_command_line(base + " --ignore-certificate-errors", quic=True)
     assert cc.check_command_line("chromium " + " ".join(cc.launch_args("/n.json"))) == []   # http unchanged
+
+
+@pytest.mark.parametrize("client", ["chromium", "chromium@hev3"])
+def test_check_batch_accepts_quic_records_and_refuses_pilot_runs(tmp_path, client):
+    import hashlib
+
+    from analysis import check_batch as cb
+    rec = _record(tmp_path, g.quic_handshake(C6, S6, 40000, T0), client=client)
+    gen = tmp_path / "data" / "generated"
+    for d in ("runs", "logs"):
+        (gen / d).mkdir(parents=True)
+    (tmp_path / "captures").mkdir()
+    (tmp_path / "captures" / f"{rec['run_id']}.pcap").write_bytes(b"x")
+    rec["evidence"]["pcap_sha256"] = hashlib.sha256(b"x").hexdigest()
+    rec["evidence"]["pcap_path"] = f"captures/{rec['run_id']}.pcap"
+    (gen / "logs" / f"{rec['run_id']}.log").write_text(f"run_id: {rec['run_id']}\nscenario: C0\nsession: S\n")
+
+    def write(purpose=None):
+        r = copy.deepcopy(rec)
+        r["environment"] = {"session_id": "S", "git_commit": "abc1234", **({"purpose": purpose} if purpose else {})}
+        (gen / "runs" / f"{rec['run_id']}.json").write_text(json.dumps(r))
+
+    write()
+    ok = cb.check_batch(client, "C0", 1, ["S"], repo=tmp_path, scheme="quic")
+    assert ok.ok, cb.report(ok)
+    https = cb.check_batch(client, "C0", 1, ["S"], repo=tmp_path, scheme="https")
+    assert "record is quic, the batch is https" in cb.report(https)
+    write(o.PILOT_PURPOSE)
+    pilot = cb.check_batch(client, "C0", 1, ["S"], repo=tmp_path, scheme="quic")
+    assert not pilot.ok and "pilot run" in cb.report(pilot)
+    assert cb.rerun_commands(pilot)[0].endswith("--scheme quic")
 
 
 def test_clients_for_quic():

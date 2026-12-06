@@ -12,7 +12,9 @@ Checks, per run:
   - pre-run and post-restore lab verify passed
   - cross_checks agree
   - client and scenario match the batch, and the code version is not "-dirty"
-  - the scheme matches (--scheme, default http: a plain-HTTP batch never accepts an HTTPS record)
+  - the scheme matches (--scheme, default http: a plain-HTTP batch never accepts an HTTPS record;
+    quic accepts only schema 0.8 QUIC records)
+  - the record is not a pilot run (environment.purpose, set by orchestrate.py --pilot)
   - the lab link matches (--link, default veth: a veth batch never accepts a wifi-hwsim record, and the
     other way round), and a wifi-hwsim record's per-run link checks all passed
 A repetition counts as good only if one of its records passes every check. Nothing is edited,
@@ -120,6 +122,9 @@ def check_run(run_id: str, client: str, scenario: str, runs: Path, captures: Pat
     rc.problems += [f"invalid record: {p}" for p in validate(rec)]
     if record_scheme(rec) != scheme:
         rc.problems.append(f"record is {record_scheme(rec)}, the batch is {scheme}")
+    purpose = str(rec.get("environment", {}).get("purpose") or "")
+    if purpose.startswith("pilot"):
+        rc.problems.append("pilot run (environment.purpose): never part of a dataset")
     if record_link(rec) != link:
         rc.problems.append(f"record is over {record_link(rec)}, the batch is {link}")
     rc.problems += link_problems(rec)
@@ -207,11 +212,12 @@ def report(res: BatchResult) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--client", required=True, help="curl, chromium or a curl variant such as curl@he200")
+    ap.add_argument("--client", required=True,
+                    help="curl, chromium, a curl variant such as curl@he200, or chromium@hev3 (quic only)")
     ap.add_argument("--scenario", required=True)
     ap.add_argument("--expect", type=int, default=20)
     ap.add_argument("--session", action="append", required=True, help="session ID (repeatable)")
-    ap.add_argument("--scheme", choices=("http", "https"), default="http")
+    ap.add_argument("--scheme", choices=("http", "https", "quic"), default="http")
     ap.add_argument("--link", choices=("veth", "wifi"), default="veth")
     a = ap.parse_args(argv)
     try:
