@@ -76,6 +76,19 @@ else
     info "lab: down; make demo will build it (setup.sh, about 10 s)"
 fi
 
+# --- wifi-hwsim variant (make demo LINK=wifi) -------------------------------------------------------
+if [[ ${LINK:-veth} == wifi ]]; then
+    if modinfo -n mac80211_hwsim >/dev/null 2>&1; then
+        pass "LINK=wifi: kernel module mac80211_hwsim available ($(modinfo -n mac80211_hwsim)); setup.sh --link wifi loads it with radios=0"
+    else
+        fail "LINK=wifi: kernel module mac80211_hwsim not found for kernel $kver"
+    fi
+    for t in hostapd wpa_supplicant wpa_cli iw; do
+        if command -v "$t" >/dev/null 2>&1; then pass "LINK=wifi: $t: $(command -v "$t")"
+        else fail "LINK=wifi: $t not found (sudo apt install hostapd iw)"; fi
+    done
+fi
+
 # --- tools ----------------------------------------------------------------------------------------
 for t in ip tc ping tcpdump nginx runuser timeout setsid sudo modprobe; do
     if p=$(command -v "$t" 2>/dev/null) || p=$(PATH=$PATH:/usr/sbin:/sbin command -v "$t" 2>/dev/null); then

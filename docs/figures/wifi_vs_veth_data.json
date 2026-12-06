@@ -1,0 +1,2533 @@
+{
+ "link": "Simulated 802.11 (mac80211_hwsim)",
+ "expectations": {
+  "winning_family": "identical counts of IPv6 wins, IPv4 wins and runs without a winner",
+  "inter_family_attempt_delay_ms": {
+   "max_abs_median_difference": 1.0,
+   "and_cis_disjoint": true,
+   "not_observed_in_both": "no mismatch",
+   "observed_in_one_only": "mismatch"
+  },
+  "tcp_setup_ms": {
+   "max_abs_median_difference": 1.0,
+   "and_cis_disjoint": true
+  }
+ },
+ "char_rule": {
+  "per_family": {
+   "excess_ms_max": 0.5,
+   "sd_ms_max": 0.5,
+   "idle_gap_max_dev_ms": 1.0
+  },
+  "excess": "median RTT over the 802.11 link (both families' netem at 0 ms) minus the median RTT over the ctl veth, measured at the same time",
+  "pass": "netem values and verify targets stay identical to the veth lab; nothing is compensated",
+  "fail": "stop; the numbers go to review before any campaign",
+  "script": "src/lab/wifi_char.sh"
+ },
+ "limitations": [
+  "mac80211_hwsim is an ideal medium: no interference, fading, contention or retries.",
+  "hwsim runs without wmediumd, so there is no loss model and no airtime model.",
+  "DNS goes over the ctl veth, not the 802.11 link; real clients resolve over Wi-Fi too.",
+  "Station power save is off; real clients usually have it on.",
+  "Both families share one link here, unlike the veth lab's separate v4 and v6 links."
+ ],
+ "evidence_tags": {
+  "winning_family": "Packet-level (pcap)",
+  "inter_family": "Packet-level (pcap)",
+  "tcp_setup": "Packet-level (pcap)",
+  "setup_minus_rtt_shift": "Derived (pcap − lab RTT)",
+  "dns": "Packet-level (pcap)"
+ },
+ "cells": [
+  {
+   "client": "curl",
+   "scenario": "C0",
+   "label": "Healthy baseline (control)",
+   "reference": "core",
+   "veth": {
+    "n": 20,
+    "winners": {
+     "v6": 20,
+     "v4": 0,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 20.697,
+      "q1": 20.676,
+      "q3": 20.878,
+      "min": 20.224,
+      "max": 21.445
+     },
+     "ci95": [
+      20.683,
+      20.819
+     ],
+     "not_observed": 0
+    },
+    "inter_family": {
+     "stats": null,
+     "ci95": null,
+     "not_observed": 20
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 1.198,
+     "q1": 1.109,
+     "q3": 1.22,
+     "min": 0.844,
+     "max": 1.37
+    },
+    "rtt_win_ms": {
+     "n": 20,
+     "median": 21.1,
+     "q1": 21.1,
+     "q3": 21.1,
+     "min": 20.35,
+     "max": 21.1
+    }
+   },
+   "wifi": {
+    "n": 20,
+    "winners": {
+     "v6": 20,
+     "v4": 0,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 20.261,
+      "q1": 20.178,
+      "q3": 20.701,
+      "min": 20.118,
+      "max": 22.305
+     },
+     "ci95": [
+      20.187,
+      20.479
+     ],
+     "not_observed": 0
+    },
+    "inter_family": {
+     "stats": null,
+     "ci95": null,
+     "not_observed": 20
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 0.859,
+     "q1": 0.767,
+     "q3": 1.072,
+     "min": 0.569,
+     "max": 1.178
+    },
+    "rtt_win_ms": {
+     "n": 20,
+     "median": 20.65,
+     "q1": 20.375,
+     "q3": 20.9,
+     "min": 20.2,
+     "max": 21.25
+    }
+   },
+   "checks": {
+    "winning_family": {
+     "veth": {
+      "v6": 20,
+      "v4": 0,
+      "none": 0
+     },
+     "wifi": {
+      "v6": 20,
+      "v4": 0,
+      "none": 0
+     },
+     "match": true
+    },
+    "inter_family": {
+     "delta_median_ms": null,
+     "cis_overlap": null,
+     "match": true,
+     "note": "not observed in either"
+    },
+    "tcp_setup": {
+     "delta_median_ms": -0.436,
+     "cis_overlap": false,
+     "match": true
+    }
+   },
+   "derived": {
+    "rtt_shift_ms": -0.45,
+    "setup_minus_rtt_shift_ms": 0.014
+   }
+  },
+  {
+   "client": "curl",
+   "scenario": "S1",
+   "label": "IPv6 blackhole",
+   "reference": "core",
+   "veth": {
+    "n": 20,
+    "winners": {
+     "v6": 0,
+     "v4": 20,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 222.221,
+      "q1": 222.016,
+      "q3": 222.541,
+      "min": 221.09,
+      "max": 223.206
+     },
+     "ci95": [
+      222.099,
+      222.435
+     ],
+     "not_observed": 0
+    },
+    "inter_family": {
+     "stats": {
+      "n": 20,
+      "median": 200.956,
+      "q1": 200.931,
+      "q3": 201.352,
+      "min": 200.405,
+      "max": 201.972
+     },
+     "ci95": [
+      200.938,
+      201.209
+     ],
+     "not_observed": 0
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 1.131,
+     "q1": 1.043,
+     "q3": 1.166,
+     "min": 0.669,
+     "max": 1.301
+    },
+    "rtt_win_ms": {
+     "n": 20,
+     "median": 21.1,
+     "q1": 21.1,
+     "q3": 21.15,
+     "min": 20.7,
+     "max": 21.2
+    }
+   },
+   "wifi": {
+    "n": 20,
+    "winners": {
+     "v6": 0,
+     "v4": 20,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 222.076,
+      "q1": 221.699,
+      "q3": 222.714,
+      "min": 221.211,
+      "max": 223.27
+     },
+     "ci95": [
+      221.772,
+      222.605
+     ],
+     "not_observed": 0
+    },
+    "inter_family": {
+     "stats": {
+      "n": 20,
+      "median": 200.921,
+      "q1": 200.855,
+      "q3": 201.007,
+      "min": 200.371,
+      "max": 201.695
+     },
+     "ci95": [
+      200.861,
+      200.983
+     ],
+     "not_observed": 0
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 0.797,
+     "q1": 0.764,
+     "q3": 1.014,
+     "min": 0.55,
+     "max": 1.06
+    },
+    "rtt_win_ms": {
+     "n": 20,
+     "median": 21.1,
+     "q1": 20.887,
+     "q3": 21.1,
+     "min": 20.7,
+     "max": 21.2
+    }
+   },
+   "checks": {
+    "winning_family": {
+     "veth": {
+      "v6": 0,
+      "v4": 20,
+      "none": 0
+     },
+     "wifi": {
+      "v6": 0,
+      "v4": 20,
+      "none": 0
+     },
+     "match": true
+    },
+    "inter_family": {
+     "delta_median_ms": -0.035,
+     "cis_overlap": true,
+     "match": true
+    },
+    "tcp_setup": {
+     "delta_median_ms": -0.145,
+     "cis_overlap": true,
+     "match": true
+    }
+   },
+   "derived": {
+    "rtt_shift_ms": 0.0,
+    "setup_minus_rtt_shift_ms": -0.145
+   }
+  },
+  {
+   "client": "curl",
+   "scenario": "S2",
+   "label": "IPv6 +600 ms RTT",
+   "reference": "core",
+   "veth": {
+    "n": 20,
+    "winners": {
+     "v6": 0,
+     "v4": 20,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 222.188,
+      "q1": 222.002,
+      "q3": 222.459,
+      "min": 220.839,
+      "max": 223.245
+     },
+     "ci95": [
+      222.089,
+      222.231
+     ],
+     "not_observed": 0
+    },
+    "inter_family": {
+     "stats": {
+      "n": 20,
+      "median": 200.956,
+      "q1": 200.926,
+      "q3": 201.286,
+      "min": 200.412,
+      "max": 202.046
+     },
+     "ci95": [
+      200.937,
+      201.026
+     ],
+     "not_observed": 0
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 1.105,
+     "q1": 1.01,
+     "q3": 1.144,
+     "min": 0.678,
+     "max": 1.191
+    },
+    "rtt_win_ms": {
+     "n": 20,
+     "median": 21.1,
+     "q1": 21.1,
+     "q3": 21.2,
+     "min": 20.7,
+     "max": 21.2
+    }
+   },
+   "wifi": {
+    "n": 20,
+    "winners": {
+     "v6": 0,
+     "v4": 20,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 222.054,
+      "q1": 220.804,
+      "q3": 222.67,
+      "min": 220.635,
+      "max": 224.157
+     },
+     "ci95": [
+      220.846,
+      222.386
+     ],
+     "not_observed": 0
+    },
+    "inter_family": {
+     "stats": {
+      "n": 20,
+      "median": 200.884,
+      "q1": 200.449,
+      "q3": 201.383,
+      "min": 200.349,
+      "max": 202.813
+     },
+     "ci95": [
+      200.452,
+      201.155
+     ],
+     "not_observed": 0
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 1.026,
+     "q1": 0.805,
+     "q3": 1.062,
+     "min": 0.56,
+     "max": 1.212
+    },
+    "rtt_win_ms": {
+     "n": 20,
+     "median": 21.1,
+     "q1": 20.738,
+     "q3": 21.15,
+     "min": 20.2,
+     "max": 21.3
+    }
+   },
+   "checks": {
+    "winning_family": {
+     "veth": {
+      "v6": 0,
+      "v4": 20,
+      "none": 0
+     },
+     "wifi": {
+      "v6": 0,
+      "v4": 20,
+      "none": 0
+     },
+     "match": true
+    },
+    "inter_family": {
+     "delta_median_ms": -0.072,
+     "cis_overlap": true,
+     "match": true
+    },
+    "tcp_setup": {
+     "delta_median_ms": -0.134,
+     "cis_overlap": true,
+     "match": true
+    }
+   },
+   "derived": {
+    "rtt_shift_ms": 0.0,
+    "setup_minus_rtt_shift_ms": -0.134
+   }
+  },
+  {
+   "client": "curl",
+   "scenario": "S3",
+   "label": "IPv6 +150 ms RTT",
+   "reference": "core",
+   "veth": {
+    "n": 20,
+    "winners": {
+     "v6": 20,
+     "v4": 0,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 171.171,
+      "q1": 170.757,
+      "q3": 171.214,
+      "min": 170.679,
+      "max": 171.305
+     },
+     "ci95": [
+      170.954,
+      171.205
+     ],
+     "not_observed": 0
+    },
+    "inter_family": {
+     "stats": null,
+     "ci95": null,
+     "not_observed": 20
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 0.994,
+     "q1": 0.815,
+     "q3": 1.138,
+     "min": 0.664,
+     "max": 1.179
+    },
+    "rtt_win_ms": {
+     "n": 20,
+     "median": 171.0,
+     "q1": 171.0,
+     "q3": 171.0,
+     "min": 171.0,
+     "max": 171.0
+    }
+   },
+   "wifi": {
+    "n": 20,
+    "winners": {
+     "v6": 20,
+     "v4": 0,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 170.652,
+      "q1": 170.309,
+      "q3": 171.066,
+      "min": 170.133,
+      "max": 172.185
+     },
+     "ci95": [
+      170.356,
+      170.999
+     ],
+     "not_observed": 0
+    },
+    "inter_family": {
+     "stats": null,
+     "ci95": null,
+     "not_observed": 20
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 0.714,
+     "q1": 0.584,
+     "q3": 0.78,
+     "min": 0.523,
+     "max": 1.018
+    },
+    "rtt_win_ms": {
+     "n": 20,
+     "median": 170.5,
+     "q1": 170.375,
+     "q3": 171.0,
+     "min": 170.0,
+     "max": 171.0
+    }
+   },
+   "checks": {
+    "winning_family": {
+     "veth": {
+      "v6": 20,
+      "v4": 0,
+      "none": 0
+     },
+     "wifi": {
+      "v6": 20,
+      "v4": 0,
+      "none": 0
+     },
+     "match": true
+    },
+    "inter_family": {
+     "delta_median_ms": null,
+     "cis_overlap": null,
+     "match": true,
+     "note": "not observed in either"
+    },
+    "tcp_setup": {
+     "delta_median_ms": -0.519,
+     "cis_overlap": true,
+     "match": true
+    }
+   },
+   "derived": {
+    "rtt_shift_ms": -0.5,
+    "setup_minus_rtt_shift_ms": -0.019
+   }
+  },
+  {
+   "client": "curl",
+   "scenario": "S4",
+   "label": "IPv4 blackhole",
+   "reference": "core",
+   "veth": {
+    "n": 20,
+    "winners": {
+     "v6": 20,
+     "v4": 0,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 20.715,
+      "q1": 20.527,
+      "q3": 20.89,
+      "min": 20.226,
+      "max": 21.388
+     },
+     "ci95": [
+      20.611,
+      20.824
+     ],
+     "not_observed": 0
+    },
+    "inter_family": {
+     "stats": null,
+     "ci95": null,
+     "not_observed": 20
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 1.171,
+     "q1": 1.097,
+     "q3": 1.2,
+     "min": 0.572,
+     "max": 1.325
+    },
+    "rtt_win_ms": {
+     "n": 20,
+     "median": 21.2,
+     "q1": 21.15,
+     "q3": 21.2,
+     "min": 21.1,
+     "max": 21.35
+    }
+   },
+   "wifi": {
+    "n": 20,
+    "winners": {
+     "v6": 20,
+     "v4": 0,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 20.239,
+      "q1": 20.19,
+      "q3": 20.339,
+      "min": 20.137,
+      "max": 20.837
+     },
+     "ci95": [
+      20.195,
+      20.32
+     ],
+     "not_observed": 0
+    },
+    "inter_family": {
+     "stats": null,
+     "ci95": null,
+     "not_observed": 20
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 0.75,
+     "q1": 0.572,
+     "q3": 0.919,
+     "min": 0.535,
+     "max": 1.06
+    },
+    "rtt_win_ms": {
+     "n": 20,
+     "median": 20.65,
+     "q1": 20.538,
+     "q3": 20.712,
+     "min": 20.25,
+     "max": 21.1
+    }
+   },
+   "checks": {
+    "winning_family": {
+     "veth": {
+      "v6": 20,
+      "v4": 0,
+      "none": 0
+     },
+     "wifi": {
+      "v6": 20,
+      "v4": 0,
+      "none": 0
+     },
+     "match": true
+    },
+    "inter_family": {
+     "delta_median_ms": null,
+     "cis_overlap": null,
+     "match": true,
+     "note": "not observed in either"
+    },
+    "tcp_setup": {
+     "delta_median_ms": -0.476,
+     "cis_overlap": false,
+     "match": true
+    }
+   },
+   "derived": {
+    "rtt_shift_ms": -0.55,
+    "setup_minus_rtt_shift_ms": 0.074
+   }
+  },
+  {
+   "client": "curl",
+   "scenario": "S5",
+   "label": "IPv4 +600 ms RTT",
+   "reference": "core",
+   "veth": {
+    "n": 20,
+    "winners": {
+     "v6": 20,
+     "v4": 0,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 20.697,
+      "q1": 20.474,
+      "q3": 21.032,
+      "min": 20.214,
+      "max": 21.832
+     },
+     "ci95": [
+      20.509,
+      20.879
+     ],
+     "not_observed": 0
+    },
+    "inter_family": {
+     "stats": null,
+     "ci95": null,
+     "not_observed": 20
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 1.123,
+     "q1": 1.015,
+     "q3": 1.16,
+     "min": 0.654,
+     "max": 1.229
+    },
+    "rtt_win_ms": {
+     "n": 20,
+     "median": 21.1,
+     "q1": 21.1,
+     "q3": 21.1,
+     "min": 20.6,
+     "max": 21.2
+    }
+   },
+   "wifi": {
+    "n": 20,
+    "winners": {
+     "v6": 20,
+     "v4": 0,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 20.255,
+      "q1": 20.22,
+      "q3": 20.385,
+      "min": 20.123,
+      "max": 21.161
+     },
+     "ci95": [
+      20.233,
+      20.322
+     ],
+     "not_observed": 0
+    },
+    "inter_family": {
+     "stats": null,
+     "ci95": null,
+     "not_observed": 20
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 0.739,
+     "q1": 0.568,
+     "q3": 0.996,
+     "min": 0.532,
+     "max": 1.072
+    },
+    "rtt_win_ms": {
+     "n": 20,
+     "median": 20.75,
+     "q1": 20.562,
+     "q3": 20.925,
+     "min": 20.3,
+     "max": 21.15
+    }
+   },
+   "checks": {
+    "winning_family": {
+     "veth": {
+      "v6": 20,
+      "v4": 0,
+      "none": 0
+     },
+     "wifi": {
+      "v6": 20,
+      "v4": 0,
+      "none": 0
+     },
+     "match": true
+    },
+    "inter_family": {
+     "delta_median_ms": null,
+     "cis_overlap": null,
+     "match": true,
+     "note": "not observed in either"
+    },
+    "tcp_setup": {
+     "delta_median_ms": -0.442,
+     "cis_overlap": false,
+     "match": true
+    }
+   },
+   "derived": {
+    "rtt_shift_ms": -0.35,
+    "setup_minus_rtt_shift_ms": -0.092
+   }
+  },
+  {
+   "client": "curl",
+   "scenario": "S6",
+   "label": "AAAA answer delayed 300 ms",
+   "reference": "core",
+   "veth": {
+    "n": 20,
+    "winners": {
+     "v6": 20,
+     "v4": 0,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 20.812,
+      "q1": 20.722,
+      "q3": 21.126,
+      "min": 20.234,
+      "max": 21.709
+     },
+     "ci95": [
+      20.729,
+      21.035
+     ],
+     "not_observed": 0
+    },
+    "inter_family": {
+     "stats": null,
+     "ci95": null,
+     "not_observed": 20
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 302.07,
+     "q1": 302.06,
+     "q3": 302.104,
+     "min": 301.586,
+     "max": 302.915
+    },
+    "rtt_win_ms": {
+     "n": 20,
+     "median": 21.1,
+     "q1": 21.1,
+     "q3": 21.113,
+     "min": 21.05,
+     "max": 21.2
+    }
+   },
+   "wifi": {
+    "n": 20,
+    "winners": {
+     "v6": 20,
+     "v4": 0,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 20.24,
+      "q1": 20.2,
+      "q3": 20.79,
+      "min": 20.143,
+      "max": 23.561
+     },
+     "ci95": [
+      20.209,
+      20.557
+     ],
+     "not_observed": 0
+    },
+    "inter_family": {
+     "stats": null,
+     "ci95": null,
+     "not_observed": 20
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 301.206,
+     "q1": 301.036,
+     "q3": 301.384,
+     "min": 300.823,
+     "max": 301.911
+    },
+    "rtt_win_ms": {
+     "n": 20,
+     "median": 20.3,
+     "q1": 20.2,
+     "q3": 20.363,
+     "min": 20.1,
+     "max": 21.45
+    }
+   },
+   "checks": {
+    "winning_family": {
+     "veth": {
+      "v6": 20,
+      "v4": 0,
+      "none": 0
+     },
+     "wifi": {
+      "v6": 20,
+      "v4": 0,
+      "none": 0
+     },
+     "match": true
+    },
+    "inter_family": {
+     "delta_median_ms": null,
+     "cis_overlap": null,
+     "match": true,
+     "note": "not observed in either"
+    },
+    "tcp_setup": {
+     "delta_median_ms": -0.572,
+     "cis_overlap": false,
+     "match": true
+    }
+   },
+   "derived": {
+    "rtt_shift_ms": -0.8,
+    "setup_minus_rtt_shift_ms": 0.228
+   }
+  },
+  {
+   "client": "chromium",
+   "scenario": "C0",
+   "label": "Healthy baseline (control)",
+   "reference": "core",
+   "veth": {
+    "n": 20,
+    "winners": {
+     "v6": 20,
+     "v4": 0,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 20.135,
+      "q1": 20.128,
+      "q3": 20.148,
+      "min": 20.108,
+      "max": 20.167
+     },
+     "ci95": [
+      20.13,
+      20.146
+     ],
+     "not_observed": 0
+    },
+    "inter_family": {
+     "stats": null,
+     "ci95": null,
+     "not_observed": 20
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 0.894,
+     "q1": 0.783,
+     "q3": 1.026,
+     "min": 0.692,
+     "max": 1.877
+    },
+    "rtt_win_ms": {
+     "n": 20,
+     "median": 21.1,
+     "q1": 21.1,
+     "q3": 21.162,
+     "min": 20.7,
+     "max": 21.2
+    }
+   },
+   "wifi": {
+    "n": 20,
+    "winners": {
+     "v6": 20,
+     "v4": 0,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 20.188,
+      "q1": 20.178,
+      "q3": 20.197,
+      "min": 20.163,
+      "max": 20.21
+     },
+     "ci95": [
+      20.18,
+      20.195
+     ],
+     "not_observed": 0
+    },
+    "inter_family": {
+     "stats": null,
+     "ci95": null,
+     "not_observed": 20
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 0.873,
+     "q1": 0.801,
+     "q3": 0.965,
+     "min": 0.694,
+     "max": 1.095
+    },
+    "rtt_win_ms": {
+     "n": 20,
+     "median": 21.0,
+     "q1": 20.9,
+     "q3": 21.1,
+     "min": 20.75,
+     "max": 21.45
+    }
+   },
+   "checks": {
+    "winning_family": {
+     "veth": {
+      "v6": 20,
+      "v4": 0,
+      "none": 0
+     },
+     "wifi": {
+      "v6": 20,
+      "v4": 0,
+      "none": 0
+     },
+     "match": true
+    },
+    "inter_family": {
+     "delta_median_ms": null,
+     "cis_overlap": null,
+     "match": true,
+     "note": "not observed in either"
+    },
+    "tcp_setup": {
+     "delta_median_ms": 0.053,
+     "cis_overlap": false,
+     "match": true
+    }
+   },
+   "derived": {
+    "rtt_shift_ms": -0.1,
+    "setup_minus_rtt_shift_ms": 0.153
+   }
+  },
+  {
+   "client": "chromium",
+   "scenario": "S1",
+   "label": "IPv6 blackhole",
+   "reference": "core",
+   "veth": {
+    "n": 20,
+    "winners": {
+     "v6": 0,
+     "v4": 20,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 322.392,
+      "q1": 322.115,
+      "q3": 323.402,
+      "min": 321.231,
+      "max": 324.766
+     },
+     "ci95": [
+      322.131,
+      323.289
+     ],
+     "not_observed": 0
+    },
+    "inter_family": {
+     "stats": {
+      "n": 20,
+      "median": 301.067,
+      "q1": 300.69,
+      "q3": 301.305,
+      "min": 300.23,
+      "max": 302.905
+     },
+     "ci95": [
+      300.808,
+      301.233
+     ],
+     "not_observed": 0
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 0.957,
+     "q1": 0.727,
+     "q3": 1.097,
+     "min": 0.503,
+     "max": 1.306
+    },
+    "rtt_win_ms": {
+     "n": 20,
+     "median": 21.1,
+     "q1": 21.1,
+     "q3": 21.2,
+     "min": 20.9,
+     "max": 21.2
+    }
+   },
+   "wifi": {
+    "n": 20,
+    "winners": {
+     "v6": 0,
+     "v4": 20,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 321.893,
+      "q1": 321.536,
+      "q3": 323.228,
+      "min": 320.459,
+      "max": 326.21
+     },
+     "ci95": [
+      321.562,
+      322.94
+     ],
+     "not_observed": 0
+    },
+    "inter_family": {
+     "stats": {
+      "n": 20,
+      "median": 300.951,
+      "q1": 300.464,
+      "q3": 301.363,
+      "min": 300.187,
+      "max": 303.04
+     },
+     "ci95": [
+      300.534,
+      301.313
+     ],
+     "not_observed": 0
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 0.884,
+     "q1": 0.785,
+     "q3": 0.98,
+     "min": 0.589,
+     "max": 1.154
+    },
+    "rtt_win_ms": {
+     "n": 20,
+     "median": 21.05,
+     "q1": 20.887,
+     "q3": 21.1,
+     "min": 20.7,
+     "max": 21.2
+    }
+   },
+   "checks": {
+    "winning_family": {
+     "veth": {
+      "v6": 0,
+      "v4": 20,
+      "none": 0
+     },
+     "wifi": {
+      "v6": 0,
+      "v4": 20,
+      "none": 0
+     },
+     "match": true
+    },
+    "inter_family": {
+     "delta_median_ms": -0.116,
+     "cis_overlap": true,
+     "match": true
+    },
+    "tcp_setup": {
+     "delta_median_ms": -0.499,
+     "cis_overlap": true,
+     "match": true
+    }
+   },
+   "derived": {
+    "rtt_shift_ms": -0.05,
+    "setup_minus_rtt_shift_ms": -0.449
+   }
+  },
+  {
+   "client": "chromium",
+   "scenario": "S2",
+   "label": "IPv6 +600 ms RTT",
+   "reference": "core",
+   "veth": {
+    "n": 20,
+    "winners": {
+     "v6": 0,
+     "v4": 20,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 321.986,
+      "q1": 321.593,
+      "q3": 322.708,
+      "min": 320.474,
+      "max": 323.948
+     },
+     "ci95": [
+      321.642,
+      322.577
+     ],
+     "not_observed": 0
+    },
+    "inter_family": {
+     "stats": {
+      "n": 20,
+      "median": 301.12,
+      "q1": 300.576,
+      "q3": 301.517,
+      "min": 300.333,
+      "max": 302.543
+     },
+     "ci95": [
+      300.753,
+      301.43
+     ],
+     "not_observed": 0
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 0.887,
+     "q1": 0.698,
+     "q3": 1.102,
+     "min": 0.52,
+     "max": 1.29
+    },
+    "rtt_win_ms": {
+     "n": 20,
+     "median": 21.1,
+     "q1": 21.1,
+     "q3": 21.15,
+     "min": 20.65,
+     "max": 21.2
+    }
+   },
+   "wifi": {
+    "n": 20,
+    "winners": {
+     "v6": 0,
+     "v4": 20,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 321.84,
+      "q1": 321.273,
+      "q3": 323.425,
+      "min": 320.53,
+      "max": 324.986
+     },
+     "ci95": [
+      321.337,
+      323.236
+     ],
+     "not_observed": 0
+    },
+    "inter_family": {
+     "stats": {
+      "n": 20,
+      "median": 301.072,
+      "q1": 300.738,
+      "q3": 301.719,
+      "min": 300.25,
+      "max": 303.688
+     },
+     "ci95": [
+      300.764,
+      301.575
+     ],
+     "not_observed": 0
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 0.796,
+     "q1": 0.75,
+     "q3": 0.932,
+     "min": 0.513,
+     "max": 1.039
+    },
+    "rtt_win_ms": {
+     "n": 20,
+     "median": 20.725,
+     "q1": 20.65,
+     "q3": 20.9,
+     "min": 20.2,
+     "max": 21.2
+    }
+   },
+   "checks": {
+    "winning_family": {
+     "veth": {
+      "v6": 0,
+      "v4": 20,
+      "none": 0
+     },
+     "wifi": {
+      "v6": 0,
+      "v4": 20,
+      "none": 0
+     },
+     "match": true
+    },
+    "inter_family": {
+     "delta_median_ms": -0.048,
+     "cis_overlap": true,
+     "match": true
+    },
+    "tcp_setup": {
+     "delta_median_ms": -0.146,
+     "cis_overlap": true,
+     "match": true
+    }
+   },
+   "derived": {
+    "rtt_shift_ms": -0.375,
+    "setup_minus_rtt_shift_ms": 0.229
+   }
+  },
+  {
+   "client": "chromium",
+   "scenario": "S3",
+   "label": "IPv6 +150 ms RTT",
+   "reference": "core",
+   "veth": {
+    "n": 20,
+    "winners": {
+     "v6": 20,
+     "v4": 0,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 171.109,
+      "q1": 170.672,
+      "q3": 172.36,
+      "min": 170.145,
+      "max": 172.785
+     },
+     "ci95": [
+      170.678,
+      172.148
+     ],
+     "not_observed": 0
+    },
+    "inter_family": {
+     "stats": null,
+     "ci95": null,
+     "not_observed": 20
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 0.844,
+     "q1": 0.748,
+     "q3": 1.018,
+     "min": 0.472,
+     "max": 1.195
+    },
+    "rtt_win_ms": {
+     "n": 20,
+     "median": 171.0,
+     "q1": 171.0,
+     "q3": 171.0,
+     "min": 171.0,
+     "max": 171.0
+    }
+   },
+   "wifi": {
+    "n": 20,
+    "winners": {
+     "v6": 20,
+     "v4": 0,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 170.478,
+      "q1": 170.234,
+      "q3": 171.041,
+      "min": 170.208,
+      "max": 172.125
+     },
+     "ci95": [
+      170.248,
+      170.859
+     ],
+     "not_observed": 0
+    },
+    "inter_family": {
+     "stats": null,
+     "ci95": null,
+     "not_observed": 20
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 0.931,
+     "q1": 0.811,
+     "q3": 0.988,
+     "min": 0.65,
+     "max": 1.113
+    },
+    "rtt_win_ms": {
+     "n": 20,
+     "median": 171.0,
+     "q1": 170.375,
+     "q3": 171.0,
+     "min": 170.0,
+     "max": 171.0
+    }
+   },
+   "checks": {
+    "winning_family": {
+     "veth": {
+      "v6": 20,
+      "v4": 0,
+      "none": 0
+     },
+     "wifi": {
+      "v6": 20,
+      "v4": 0,
+      "none": 0
+     },
+     "match": true
+    },
+    "inter_family": {
+     "delta_median_ms": null,
+     "cis_overlap": null,
+     "match": true,
+     "note": "not observed in either"
+    },
+    "tcp_setup": {
+     "delta_median_ms": -0.631,
+     "cis_overlap": true,
+     "match": true
+    }
+   },
+   "derived": {
+    "rtt_shift_ms": 0.0,
+    "setup_minus_rtt_shift_ms": -0.631
+   }
+  },
+  {
+   "client": "chromium",
+   "scenario": "S4",
+   "label": "IPv4 blackhole",
+   "reference": "core",
+   "veth": {
+    "n": 20,
+    "winners": {
+     "v6": 20,
+     "v4": 0,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 20.139,
+      "q1": 20.124,
+      "q3": 20.147,
+      "min": 20.104,
+      "max": 20.176
+     },
+     "ci95": [
+      20.124,
+      20.145
+     ],
+     "not_observed": 0
+    },
+    "inter_family": {
+     "stats": null,
+     "ci95": null,
+     "not_observed": 20
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 0.966,
+     "q1": 0.719,
+     "q3": 1.035,
+     "min": 0.436,
+     "max": 1.232
+    },
+    "rtt_win_ms": {
+     "n": 20,
+     "median": 21.1,
+     "q1": 21.1,
+     "q3": 21.2,
+     "min": 20.95,
+     "max": 21.2
+    }
+   },
+   "wifi": {
+    "n": 20,
+    "winners": {
+     "v6": 20,
+     "v4": 0,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 20.176,
+      "q1": 20.171,
+      "q3": 20.188,
+      "min": 20.138,
+      "max": 20.212
+     },
+     "ci95": [
+      20.172,
+      20.183
+     ],
+     "not_observed": 0
+    },
+    "inter_family": {
+     "stats": null,
+     "ci95": null,
+     "not_observed": 20
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 0.966,
+     "q1": 0.848,
+     "q3": 1.031,
+     "min": 0.706,
+     "max": 2.093
+    },
+    "rtt_win_ms": {
+     "n": 20,
+     "median": 20.575,
+     "q1": 20.488,
+     "q3": 20.7,
+     "min": 20.2,
+     "max": 21.1
+    }
+   },
+   "checks": {
+    "winning_family": {
+     "veth": {
+      "v6": 20,
+      "v4": 0,
+      "none": 0
+     },
+     "wifi": {
+      "v6": 20,
+      "v4": 0,
+      "none": 0
+     },
+     "match": true
+    },
+    "inter_family": {
+     "delta_median_ms": null,
+     "cis_overlap": null,
+     "match": true,
+     "note": "not observed in either"
+    },
+    "tcp_setup": {
+     "delta_median_ms": 0.037,
+     "cis_overlap": false,
+     "match": true
+    }
+   },
+   "derived": {
+    "rtt_shift_ms": -0.525,
+    "setup_minus_rtt_shift_ms": 0.562
+   }
+  },
+  {
+   "client": "chromium",
+   "scenario": "S5",
+   "label": "IPv4 +600 ms RTT",
+   "reference": "core",
+   "veth": {
+    "n": 20,
+    "winners": {
+     "v6": 20,
+     "v4": 0,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 20.139,
+      "q1": 20.13,
+      "q3": 20.146,
+      "min": 20.115,
+      "max": 20.159
+     },
+     "ci95": [
+      20.133,
+      20.143
+     ],
+     "not_observed": 0
+    },
+    "inter_family": {
+     "stats": null,
+     "ci95": null,
+     "not_observed": 20
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 0.939,
+     "q1": 0.736,
+     "q3": 1.125,
+     "min": 0.606,
+     "max": 1.322
+    },
+    "rtt_win_ms": {
+     "n": 20,
+     "median": 21.1,
+     "q1": 21.1,
+     "q3": 21.113,
+     "min": 20.8,
+     "max": 21.25
+    }
+   },
+   "wifi": {
+    "n": 20,
+    "winners": {
+     "v6": 20,
+     "v4": 0,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 20.18,
+      "q1": 20.169,
+      "q3": 20.185,
+      "min": 20.157,
+      "max": 20.213
+     },
+     "ci95": [
+      20.169,
+      20.184
+     ],
+     "not_observed": 0
+    },
+    "inter_family": {
+     "stats": null,
+     "ci95": null,
+     "not_observed": 20
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 0.923,
+     "q1": 0.819,
+     "q3": 1.036,
+     "min": 0.627,
+     "max": 1.566
+    },
+    "rtt_win_ms": {
+     "n": 20,
+     "median": 20.875,
+     "q1": 20.637,
+     "q3": 20.912,
+     "min": 20.2,
+     "max": 21.35
+    }
+   },
+   "checks": {
+    "winning_family": {
+     "veth": {
+      "v6": 20,
+      "v4": 0,
+      "none": 0
+     },
+     "wifi": {
+      "v6": 20,
+      "v4": 0,
+      "none": 0
+     },
+     "match": true
+    },
+    "inter_family": {
+     "delta_median_ms": null,
+     "cis_overlap": null,
+     "match": true,
+     "note": "not observed in either"
+    },
+    "tcp_setup": {
+     "delta_median_ms": 0.041,
+     "cis_overlap": false,
+     "match": true
+    }
+   },
+   "derived": {
+    "rtt_shift_ms": -0.225,
+    "setup_minus_rtt_shift_ms": 0.266
+   }
+  },
+  {
+   "client": "chromium",
+   "scenario": "S6",
+   "label": "AAAA answer delayed 300 ms",
+   "reference": "core",
+   "veth": {
+    "n": 20,
+    "winners": {
+     "v6": 20,
+     "v4": 0,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 21.317,
+      "q1": 20.701,
+      "q3": 22.179,
+      "min": 20.166,
+      "max": 22.739
+     },
+     "ci95": [
+      20.812,
+      22.154
+     ],
+     "not_observed": 0
+    },
+    "inter_family": {
+     "stats": null,
+     "ci95": null,
+     "not_observed": 20
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 301.851,
+     "q1": 301.507,
+     "q3": 302.389,
+     "min": 300.577,
+     "max": 304.467
+    },
+    "rtt_win_ms": {
+     "n": 20,
+     "median": 21.1,
+     "q1": 21.1,
+     "q3": 21.2,
+     "min": 21.0,
+     "max": 21.35
+    }
+   },
+   "wifi": {
+    "n": 20,
+    "winners": {
+     "v6": 20,
+     "v4": 0,
+     "none": 0
+    },
+    "tcp_setup": {
+     "stats": {
+      "n": 20,
+      "median": 20.687,
+      "q1": 20.229,
+      "q3": 21.174,
+      "min": 20.128,
+      "max": 22.529
+     },
+     "ci95": [
+      20.253,
+      21.073
+     ],
+     "not_observed": 0
+    },
+    "inter_family": {
+     "stats": null,
+     "ci95": null,
+     "not_observed": 20
+    },
+    "dns_ms": {
+     "n": 20,
+     "median": 301.4,
+     "q1": 301.12,
+     "q3": 301.866,
+     "min": 300.707,
+     "max": 303.139
+    },
+    "rtt_win_ms": {
+     "n": 20,
+     "median": 20.65,
+     "q1": 20.5,
+     "q3": 20.712,
+     "min": 20.15,
+     "max": 21.05
+    }
+   },
+   "checks": {
+    "winning_family": {
+     "veth": {
+      "v6": 20,
+      "v4": 0,
+      "none": 0
+     },
+     "wifi": {
+      "v6": 20,
+      "v4": 0,
+      "none": 0
+     },
+     "match": true
+    },
+    "inter_family": {
+     "delta_median_ms": null,
+     "cis_overlap": null,
+     "match": true,
+     "note": "not observed in either"
+    },
+    "tcp_setup": {
+     "delta_median_ms": -0.63,
+     "cis_overlap": true,
+     "match": true
+    }
+   },
+   "derived": {
+    "rtt_shift_ms": -0.45,
+    "setup_minus_rtt_shift_ms": -0.18
+   }
+  }
+ ],
+ "mismatches": [],
+ "same_kernel": {
+  "cells": [
+   {
+    "client": "curl",
+    "scenario": "C0",
+    "label": "Healthy baseline (control)",
+    "reference": "veth-control-43",
+    "veth": {
+     "n": 20,
+     "winners": {
+      "v6": 20,
+      "v4": 0,
+      "none": 0
+     },
+     "tcp_setup": {
+      "stats": {
+       "n": 20,
+       "median": 20.203,
+       "q1": 20.174,
+       "q3": 20.381,
+       "min": 20.124,
+       "max": 21.121
+      },
+      "ci95": [
+       20.177,
+       20.316
+      ],
+      "not_observed": 0
+     },
+     "inter_family": {
+      "stats": null,
+      "ci95": null,
+      "not_observed": 20
+     },
+     "dns_ms": {
+      "n": 20,
+      "median": 1.211,
+      "q1": 0.935,
+      "q3": 1.251,
+      "min": 0.848,
+      "max": 1.707
+     },
+     "rtt_win_ms": {
+      "n": 20,
+      "median": 20.5,
+      "q1": 20.188,
+      "q3": 20.85,
+      "min": 20.1,
+      "max": 21.1
+     }
+    },
+    "wifi": {
+     "n": 20,
+     "winners": {
+      "v6": 20,
+      "v4": 0,
+      "none": 0
+     },
+     "tcp_setup": {
+      "stats": {
+       "n": 20,
+       "median": 20.261,
+       "q1": 20.178,
+       "q3": 20.701,
+       "min": 20.118,
+       "max": 22.305
+      },
+      "ci95": [
+       20.187,
+       20.479
+      ],
+      "not_observed": 0
+     },
+     "inter_family": {
+      "stats": null,
+      "ci95": null,
+      "not_observed": 20
+     },
+     "dns_ms": {
+      "n": 20,
+      "median": 0.859,
+      "q1": 0.767,
+      "q3": 1.072,
+      "min": 0.569,
+      "max": 1.178
+     },
+     "rtt_win_ms": {
+      "n": 20,
+      "median": 20.65,
+      "q1": 20.375,
+      "q3": 20.9,
+      "min": 20.2,
+      "max": 21.25
+     }
+    },
+    "checks": {
+     "winning_family": {
+      "veth": {
+       "v6": 20,
+       "v4": 0,
+       "none": 0
+      },
+      "wifi": {
+       "v6": 20,
+       "v4": 0,
+       "none": 0
+      },
+      "match": true
+     },
+     "inter_family": {
+      "delta_median_ms": null,
+      "cis_overlap": null,
+      "match": true,
+      "note": "not observed in either"
+     },
+     "tcp_setup": {
+      "delta_median_ms": 0.058,
+      "cis_overlap": true,
+      "match": true
+     }
+    },
+    "derived": {
+     "rtt_shift_ms": 0.15,
+     "setup_minus_rtt_shift_ms": -0.092
+    }
+   },
+   {
+    "client": "curl",
+    "scenario": "S1",
+    "label": "IPv6 blackhole",
+    "reference": "veth-control-43",
+    "veth": {
+     "n": 20,
+     "winners": {
+      "v6": 0,
+      "v4": 20,
+      "none": 0
+     },
+     "tcp_setup": {
+      "stats": {
+       "n": 20,
+       "median": 221.366,
+       "q1": 220.695,
+       "q3": 222.302,
+       "min": 220.508,
+       "max": 223.009
+      },
+      "ci95": [
+       220.706,
+       221.962
+      ],
+      "not_observed": 0
+     },
+     "inter_family": {
+      "stats": {
+       "n": 20,
+       "median": 200.459,
+       "q1": 200.423,
+       "q3": 201.483,
+       "min": 200.352,
+       "max": 201.896
+      },
+      "ci95": [
+       200.426,
+       201.453
+      ],
+      "not_observed": 0
+     },
+     "dns_ms": {
+      "n": 20,
+      "median": 1.046,
+      "q1": 0.9,
+      "q3": 1.238,
+      "min": 0.739,
+      "max": 1.574
+     },
+     "rtt_win_ms": {
+      "n": 20,
+      "median": 20.6,
+      "q1": 20.2,
+      "q3": 20.925,
+      "min": 20.1,
+      "max": 21.1
+     }
+    },
+    "wifi": {
+     "n": 20,
+     "winners": {
+      "v6": 0,
+      "v4": 20,
+      "none": 0
+     },
+     "tcp_setup": {
+      "stats": {
+       "n": 20,
+       "median": 222.076,
+       "q1": 221.699,
+       "q3": 222.714,
+       "min": 221.211,
+       "max": 223.27
+      },
+      "ci95": [
+       221.772,
+       222.605
+      ],
+      "not_observed": 0
+     },
+     "inter_family": {
+      "stats": {
+       "n": 20,
+       "median": 200.921,
+       "q1": 200.855,
+       "q3": 201.007,
+       "min": 200.371,
+       "max": 201.695
+      },
+      "ci95": [
+       200.861,
+       200.983
+      ],
+      "not_observed": 0
+     },
+     "dns_ms": {
+      "n": 20,
+      "median": 0.797,
+      "q1": 0.764,
+      "q3": 1.014,
+      "min": 0.55,
+      "max": 1.06
+     },
+     "rtt_win_ms": {
+      "n": 20,
+      "median": 21.1,
+      "q1": 20.887,
+      "q3": 21.1,
+      "min": 20.7,
+      "max": 21.2
+     }
+    },
+    "checks": {
+     "winning_family": {
+      "veth": {
+       "v6": 0,
+       "v4": 20,
+       "none": 0
+      },
+      "wifi": {
+       "v6": 0,
+       "v4": 20,
+       "none": 0
+      },
+      "match": true
+     },
+     "inter_family": {
+      "delta_median_ms": 0.462,
+      "cis_overlap": true,
+      "match": true
+     },
+     "tcp_setup": {
+      "delta_median_ms": 0.71,
+      "cis_overlap": true,
+      "match": true
+     }
+    },
+    "derived": {
+     "rtt_shift_ms": 0.5,
+     "setup_minus_rtt_shift_ms": 0.21
+    }
+   },
+   {
+    "client": "chromium",
+    "scenario": "C0",
+    "label": "Healthy baseline (control)",
+    "reference": "veth-control-43",
+    "veth": {
+     "n": 20,
+     "winners": {
+      "v6": 20,
+      "v4": 0,
+      "none": 0
+     },
+     "tcp_setup": {
+      "stats": {
+       "n": 20,
+       "median": 20.154,
+       "q1": 20.128,
+       "q3": 20.18,
+       "min": 20.083,
+       "max": 20.249
+      },
+      "ci95": [
+       20.13,
+       20.175
+      ],
+      "not_observed": 0
+     },
+     "inter_family": {
+      "stats": null,
+      "ci95": null,
+      "not_observed": 20
+     },
+     "dns_ms": {
+      "n": 20,
+      "median": 1.315,
+      "q1": 1.12,
+      "q3": 1.555,
+      "min": 0.75,
+      "max": 1.972
+     },
+     "rtt_win_ms": {
+      "n": 20,
+      "median": 20.475,
+      "q1": 20.288,
+      "q3": 20.625,
+      "min": 20.2,
+      "max": 21.1
+     }
+    },
+    "wifi": {
+     "n": 20,
+     "winners": {
+      "v6": 20,
+      "v4": 0,
+      "none": 0
+     },
+     "tcp_setup": {
+      "stats": {
+       "n": 20,
+       "median": 20.188,
+       "q1": 20.178,
+       "q3": 20.197,
+       "min": 20.163,
+       "max": 20.21
+      },
+      "ci95": [
+       20.18,
+       20.195
+      ],
+      "not_observed": 0
+     },
+     "inter_family": {
+      "stats": null,
+      "ci95": null,
+      "not_observed": 20
+     },
+     "dns_ms": {
+      "n": 20,
+      "median": 0.873,
+      "q1": 0.801,
+      "q3": 0.965,
+      "min": 0.694,
+      "max": 1.095
+     },
+     "rtt_win_ms": {
+      "n": 20,
+      "median": 21.0,
+      "q1": 20.9,
+      "q3": 21.1,
+      "min": 20.75,
+      "max": 21.45
+     }
+    },
+    "checks": {
+     "winning_family": {
+      "veth": {
+       "v6": 20,
+       "v4": 0,
+       "none": 0
+      },
+      "wifi": {
+       "v6": 20,
+       "v4": 0,
+       "none": 0
+      },
+      "match": true
+     },
+     "inter_family": {
+      "delta_median_ms": null,
+      "cis_overlap": null,
+      "match": true,
+      "note": "not observed in either"
+     },
+     "tcp_setup": {
+      "delta_median_ms": 0.034,
+      "cis_overlap": false,
+      "match": true
+     }
+    },
+    "derived": {
+     "rtt_shift_ms": 0.525,
+     "setup_minus_rtt_shift_ms": -0.491
+    }
+   },
+   {
+    "client": "chromium",
+    "scenario": "S1",
+    "label": "IPv6 blackhole",
+    "reference": "veth-control-43",
+    "veth": {
+     "n": 20,
+     "winners": {
+      "v6": 0,
+      "v4": 20,
+      "none": 0
+     },
+     "tcp_setup": {
+      "stats": {
+       "n": 20,
+       "median": 321.684,
+       "q1": 321.111,
+       "q3": 322.079,
+       "min": 320.459,
+       "max": 323.515
+      },
+      "ci95": [
+       321.188,
+       321.852
+      ],
+      "not_observed": 0
+     },
+     "inter_family": {
+      "stats": {
+       "n": 20,
+       "median": 300.868,
+       "q1": 300.568,
+       "q3": 301.277,
+       "min": 300.234,
+       "max": 302.471
+      },
+      "ci95": [
+       300.605,
+       301.238
+      ],
+      "not_observed": 0
+     },
+     "dns_ms": {
+      "n": 20,
+      "median": 1.179,
+      "q1": 1.019,
+      "q3": 1.361,
+      "min": 0.49,
+      "max": 1.699
+     },
+     "rtt_win_ms": {
+      "n": 20,
+      "median": 20.5,
+      "q1": 20.2,
+      "q3": 20.688,
+      "min": 20.1,
+      "max": 21.1
+     }
+    },
+    "wifi": {
+     "n": 20,
+     "winners": {
+      "v6": 0,
+      "v4": 20,
+      "none": 0
+     },
+     "tcp_setup": {
+      "stats": {
+       "n": 20,
+       "median": 321.893,
+       "q1": 321.536,
+       "q3": 323.228,
+       "min": 320.459,
+       "max": 326.21
+      },
+      "ci95": [
+       321.562,
+       322.94
+      ],
+      "not_observed": 0
+     },
+     "inter_family": {
+      "stats": {
+       "n": 20,
+       "median": 300.951,
+       "q1": 300.464,
+       "q3": 301.363,
+       "min": 300.187,
+       "max": 303.04
+      },
+      "ci95": [
+       300.534,
+       301.313
+      ],
+      "not_observed": 0
+     },
+     "dns_ms": {
+      "n": 20,
+      "median": 0.884,
+      "q1": 0.785,
+      "q3": 0.98,
+      "min": 0.589,
+      "max": 1.154
+     },
+     "rtt_win_ms": {
+      "n": 20,
+      "median": 21.05,
+      "q1": 20.887,
+      "q3": 21.1,
+      "min": 20.7,
+      "max": 21.2
+     }
+    },
+    "checks": {
+     "winning_family": {
+      "veth": {
+       "v6": 0,
+       "v4": 20,
+       "none": 0
+      },
+      "wifi": {
+       "v6": 0,
+       "v4": 20,
+       "none": 0
+      },
+      "match": true
+     },
+     "inter_family": {
+      "delta_median_ms": 0.083,
+      "cis_overlap": true,
+      "match": true
+     },
+     "tcp_setup": {
+      "delta_median_ms": 0.209,
+      "cis_overlap": true,
+      "match": true
+     }
+    },
+    "derived": {
+     "rtt_shift_ms": 0.55,
+     "setup_minus_rtt_shift_ms": -0.341
+    }
+   }
+  ],
+  "mismatches": []
+ },
+ "provenance": {
+  "core": {
+   "dataset": "docs/dataset.md",
+   "sessions": 14,
+   "link": "veth",
+   "cells": [
+    "chromium C0",
+    "chromium S1",
+    "chromium S2",
+    "chromium S3",
+    "chromium S4",
+    "chromium S5",
+    "chromium S6",
+    "curl C0",
+    "curl S1",
+    "curl S2",
+    "curl S3",
+    "curl S4",
+    "curl S5",
+    "curl S6"
+   ],
+   "client_versions": {
+    "curl": [
+     "curl 8.5.0 (x86_64-pc-linux-gnu) libcurl/8.5.0 OpenSSL/3.0.13 zlib/1.3 brotli/1.1.0 zstd/1.5.5 libidn2/2.3.7 libpsl/0.21.2 (+libidn2/2.3.7) libssh/0.10.6/openssl/zlib nghttp2/1.59.0 librtmp/2.3 OpenLDAP/2.6.10"
+    ],
+    "chromium": [
+     "Chromium 156.0.8078.4"
+    ]
+   },
+   "code_versions": [
+    "ecba28c"
+   ],
+   "kernels": [
+    "7.0.0-38-generic"
+   ]
+  },
+  "wifi": {
+   "dataset": "docs/datasets/wifi-sim.md",
+   "sessions": 14,
+   "link": "wifi-hwsim",
+   "cells": [
+    "chromium C0",
+    "chromium S1",
+    "chromium S2",
+    "chromium S3",
+    "chromium S4",
+    "chromium S5",
+    "chromium S6",
+    "curl C0",
+    "curl S1",
+    "curl S2",
+    "curl S3",
+    "curl S4",
+    "curl S5",
+    "curl S6"
+   ],
+   "client_versions": {
+    "curl": [
+     "curl 8.5.0 (x86_64-pc-linux-gnu) libcurl/8.5.0 OpenSSL/3.0.13 zlib/1.3 brotli/1.1.0 zstd/1.5.5 libidn2/2.3.7 libpsl/0.21.2 (+libidn2/2.3.7) libssh/0.10.6/openssl/zlib nghttp2/1.59.0 librtmp/2.3 OpenLDAP/2.6.10"
+    ],
+    "chromium": [
+     "Chromium 156.0.8078.4"
+    ]
+   },
+   "code_versions": [
+    "429cde1"
+   ],
+   "kernels": [
+    "7.0.0-43-generic"
+   ]
+  },
+  "veth-control-43": {
+   "dataset": "docs/datasets/veth-control-43.md",
+   "sessions": 4,
+   "link": "veth",
+   "cells": [
+    "chromium C0",
+    "chromium S1",
+    "curl C0",
+    "curl S1"
+   ],
+   "client_versions": {
+    "curl": [
+     "curl 8.5.0 (x86_64-pc-linux-gnu) libcurl/8.5.0 OpenSSL/3.0.13 zlib/1.3 brotli/1.1.0 zstd/1.5.5 libidn2/2.3.7 libpsl/0.21.2 (+libidn2/2.3.7) libssh/0.10.6/openssl/zlib nghttp2/1.59.0 librtmp/2.3 OpenLDAP/2.6.10"
+    ],
+    "chromium": [
+     "Chromium 156.0.8078.4"
+    ]
+   },
+   "code_versions": [
+    "aa8eebf"
+   ],
+   "kernels": [
+    "7.0.0-43-generic"
+   ]
+  },
+  "variant-control": {
+   "dataset": "docs/datasets/variant-control.md",
+   "sessions": 2,
+   "link": "veth",
+   "cells": [
+    "curl S1"
+   ],
+   "client_versions": {
+    "curl": [
+     "curl 8.5.0 (x86_64-pc-linux-gnu) libcurl/8.5.0 OpenSSL/3.0.13 zlib/1.3 brotli/1.1.0 zstd/1.5.5 libidn2/2.3.7 libpsl/0.21.2 (+libidn2/2.3.7) libssh/0.10.6/openssl/zlib nghttp2/1.59.0 librtmp/2.3 OpenLDAP/2.6.10"
+    ]
+   },
+   "code_versions": [
+    "72be111"
+   ],
+   "kernels": [
+    "7.0.0-43-generic"
+   ]
+  }
+ },
+ "kernel_confound": {
+  "kernels": {
+   "veth": [
+    "7.0.0-38-generic"
+   ],
+   "wifi": [
+    "7.0.0-43-generic"
+   ]
+  },
+  "differ": true,
+  "known_shift": {
+   "cell": "curl S1, plain HTTP",
+   "delta_median_ms": -0.618,
+   "cis_overlap": false,
+   "kernels": [
+    "7.0.0-38-generic (core)",
+    "7.0.0-43-generic (variant-control)"
+   ],
+   "source": "docs/report.md L10; docs/datasets/variant-control.md"
+  },
+  "note": "The core and wifi-sim ran on different kernels, so every wifi − core difference mixes the link change with the kernel change (and the time between campaigns). The same-kernel veth cells, where they exist, separate the two."
+ }
+}

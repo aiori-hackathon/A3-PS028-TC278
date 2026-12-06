@@ -1,5 +1,7 @@
 # Python virtual environments
 .venv/
+# a worktree may symlink these to the main checkout; slash patterns do not match symlinks
+/.venv
 venv/
 env/
 
@@ -20,11 +22,13 @@ htmlcov/
 
 # Generated experiment data
 data/generated/
+/data/generated
 # Live demo runs (make demo): never part of a dataset, never committed
 data/demo/
 
 # Packet captures and their logs: never committed (small reviewer examples live in examples/)
 captures/
+/captures
 
 # Editor and operating-system files
 .vscode/

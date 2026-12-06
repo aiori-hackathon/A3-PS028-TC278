@@ -13,6 +13,8 @@ Checks, per run:
   - cross_checks agree
   - client and scenario match the batch, and the code version is not "-dirty"
   - the scheme matches (--scheme, default http: a plain-HTTP batch never accepts an HTTPS record)
+  - the lab link matches (--link, default veth: a veth batch never accepts a wifi-hwsim record, and the
+    other way round), and a wifi-hwsim record's per-run link checks all passed
 A repetition counts as good only if one of its records passes every check. Nothing is edited,
 deleted or re-labelled: flagged runs stay on disk as evidence, and missing or flagged
 repetitions are listed with the command to run them again under new run IDs.
@@ -32,7 +34,7 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from analysis.names import FILE_TOKEN_PATTERN, InvalidName, label_from_file_token, parse_client  # noqa: E402
-from analysis.validate_record import record_scheme, validate  # noqa: E402
+from analysis.validate_record import link_problems, record_link, record_scheme, validate  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 _RUN_RE = re.compile(rf"^(?P<ts>\d{{8}}T\d{{6}}Z)_(?P<scenario>[A-Za-z0-9-]+?)_(?P<client>{FILE_TOKEN_PATTERN})"
@@ -62,6 +64,7 @@ class BatchResult:
     runs: list[RunCheck]
     batch_problems: list[str]
     scheme: str = "http"
+    link: str = "veth"
 
     @property
     def good_reps(self) -> set[int]:
@@ -93,7 +96,7 @@ def runs_in_sessions(logs: Path, sessions: list[str]) -> list[str]:
 
 
 def check_run(run_id: str, client: str, scenario: str, runs: Path, captures: Path, repo: Path,
-              scheme: str = "http") -> tuple[RunCheck, bool, bool]:
+              scheme: str = "http", link: str = "veth") -> tuple[RunCheck, bool, bool]:
     """Returns (check, has_record, has_pcap)."""
     m = _RUN_RE.match(run_id)
     rc = RunCheck(run_id=run_id, rep=int(m["rep"]) if m else 0)
@@ -117,6 +120,9 @@ def check_run(run_id: str, client: str, scenario: str, runs: Path, captures: Pat
     rc.problems += [f"invalid record: {p}" for p in validate(rec)]
     if record_scheme(rec) != scheme:
         rc.problems.append(f"record is {record_scheme(rec)}, the batch is {scheme}")
+    if record_link(rec) != link:
+        rc.problems.append(f"record is over {record_link(rec)}, the batch is {link}")
+    rc.problems += link_problems(rec)
     ev = rec.get("evidence", {})
     sha = ev.get("pcap_sha256")
     if not sha:
@@ -139,12 +145,13 @@ def check_run(run_id: str, client: str, scenario: str, runs: Path, captures: Pat
 
 
 def check_batch(client: str, scenario: str, expect: int, sessions: list[str], repo: Path = REPO,
-                scheme: str = "http") -> BatchResult:
+                scheme: str = "http", link: str = "veth") -> BatchResult:
     gen = repo / "data" / "generated"
     started = runs_in_sessions(gen / "logs", sessions)
     checks, records, pcaps = [], 0, 0
     for run_id in started:
-        rc, has_record, has_pcap = check_run(run_id, client, scenario, gen / "runs", repo / "captures", repo, scheme)
+        rc, has_record, has_pcap = check_run(run_id, client, scenario, gen / "runs", repo / "captures", repo, scheme,
+                                             link)
         checks.append(rc)
         records += has_record
         pcaps += has_pcap
@@ -160,7 +167,7 @@ def check_batch(client: str, scenario: str, expect: int, sessions: list[str], re
     extra = sorted({c.rep for c in checks if c.rep > expect})
     if extra:
         problems.append(f"repetition number(s) above --expect {expect}: {extra}")
-    return BatchResult(client, scenario, expect, sessions, started, records, pcaps, checks, problems, scheme)
+    return BatchResult(client, scenario, expect, sessions, started, records, pcaps, checks, problems, scheme, link)
 
 
 def rerun_commands(res: BatchResult) -> list[str]:
@@ -173,13 +180,15 @@ def rerun_commands(res: BatchResult) -> list[str]:
             j += 1
         cmds.append(f"sudo .venv/bin/python src/runner/orchestrate.py --client {res.client} "
                     f"--scenario {res.scenario} --first-rep {missing[i]} --reps {j - i + 1}"
-                    + (f" --scheme {res.scheme}" if res.scheme != "http" else ""))
+                    + (f" --scheme {res.scheme}" if res.scheme != "http" else "")
+                    + (" --link wifi" if res.link == "wifi-hwsim" else ""))
         i = j + 1
     return cmds
 
 
 def report(res: BatchResult) -> str:
     lines = [f"BATCH {res.client}/{res.scenario}" + (f" ({res.scheme})" if res.scheme != "http" else "")
+             + (f" ({res.link})" if res.link != "veth" else "")
              + f"  sessions {', '.join(res.sessions)}",
              f"  runs started {len(res.started)}, records {res.records}, pcaps {res.pcaps}, "
              f"good repetitions {len(res.good_reps)}/{res.expect}"]
@@ -203,12 +212,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--expect", type=int, default=20)
     ap.add_argument("--session", action="append", required=True, help="session ID (repeatable)")
     ap.add_argument("--scheme", choices=("http", "https"), default="http")
+    ap.add_argument("--link", choices=("veth", "wifi"), default="veth")
     a = ap.parse_args(argv)
     try:
         parse_client(a.client)
     except InvalidName as exc:
         ap.error(str(exc))
-    res = check_batch(a.client, a.scenario, a.expect, a.session, scheme=a.scheme)
+    res = check_batch(a.client, a.scenario, a.expect, a.session, scheme=a.scheme,
+                      link="wifi-hwsim" if a.link == "wifi" else "veth")
     print(report(res))
     return 0 if res.ok else 1
 

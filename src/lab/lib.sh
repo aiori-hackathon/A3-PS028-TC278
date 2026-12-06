@@ -6,6 +6,8 @@
 HL_LAB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lab.env
 source "$HL_LAB_DIR/lab.env"
+# shellcheck source=family_netem.sh
+source "$HL_LAB_DIR/family_netem.sh"
 
 # Host routes must never mention these lab prefixes.
 HL_HOST_LAB_RE='192\.0\.2\.|198\.51\.100\.|2001:db8:28:'
@@ -14,6 +16,24 @@ HL_HOST_LAB_RE='192\.0\.2\.|198\.51\.100\.|2001:db8:28:'
 run() {
     printf '+ %s\n' "$*"
     "$@"
+}
+
+write_file() {  # write_file PATH (contents on stdin), mode 0644, atomic
+    printf '+ write %s\n' "$1"
+    cat > "$1.tmp"
+    chmod 0644 "$1.tmp"
+    mv -f "$1.tmp" "$1"
+}
+
+remove_dir_if_empty() {
+    if [[ ! -d $1 ]]; then
+        echo "absent: $1"
+    elif [[ -z $(ls -A "$1") ]]; then
+        run rmdir "$1"
+    else
+        echo "WARNING: $1 is not empty, left in place:" >&2
+        ls -A "$1" >&2
+    fi
 }
 
 need_root() {
@@ -25,6 +45,16 @@ need_root() {
 
 ns_exists() {
     [[ -e "/run/netns/$1" ]]
+}
+
+# hl_link_type: which lab variant is up. "wifi-hwsim" if hl-server holds the wifi AP interface
+# (setup.sh --link wifi), otherwise "veth" (the default lab, and also when no lab is up).
+hl_link_type() {
+    if ns_exists "$NS_SERVER" && ip -n "$NS_SERVER" link show dev "$WIFI_IF_S" >/dev/null 2>&1; then
+        echo wifi-hwsim
+    else
+        echo veth
+    fi
 }
 
 # Contents of the lab-only files in /etc/netns/hl-client/.
@@ -43,7 +73,8 @@ hl_gai_conf() {
 # explicitly ("distribution normal"; tc-netem(8): JITTER is the spread around DELAY), so the
 # result never depends on netem's default. With JITTER_MS 0 or absent the netem arguments are
 # exactly what they were before jitter existed (C0 and S1-S6 are pinned by a test).
-# Impair one link (v4 or v6) equally in both directions, without touching the client:
+# Impair one link (v4 or v6) equally in both directions, without touching the client
+# (wifi variant: one family's band on the shared link, see family_netem.sh):
 #   server->client: netem on the server end's egress (hl-v4s / hl-v6s)
 #   client->server: netem on the ifb device that receives the server end's ingress
 # The client interfaces stay qdisc-free, so a capture in hl-client sees every packet
@@ -69,6 +100,12 @@ hl_set_link() {
     local netem=(netem delay "${delay}ms")
     if ((jitter > 0)); then netem+=("${jitter}ms" distribution normal); fi
     if ((loss > 0)); then netem+=(loss "${loss}%"); fi
+    # wifi variant: both families share one link, so the netem goes into that family's band
+    # (family_netem.sh). The netem arguments are the same as on veth.
+    if [[ $(hl_link_type) == wifi-hwsim ]]; then
+        hl_fam_set "$NS_SERVER" "$WIFI_IF_S" "$WIFI_IFB" "$family" "${netem[@]}"
+        return
+    fi
     run tc -n "$NS_SERVER" qdisc replace dev "$dev" root "${netem[@]}"
     run tc -n "$NS_SERVER" qdisc replace dev "$ifb" root "${netem[@]}"
 }

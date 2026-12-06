@@ -83,6 +83,23 @@ TCP setup time excludes DNS, so S6's delay shows only in dns_time_ms; always rep
   `data/generated/tls/`. Chromium trusts the lab CA through `HOME=data/generated/tls/chromium-home`
   for the browser process only. Never use `--ignore-certificate-errors`, `ignoreHTTPSErrors` or
   `curl -k`. Plain-HTTP records stay schema 0.5; HTTPS records are 0.6.
+- wifi-hwsim lab variant (`setup.sh --link wifi`): radios are created by name over netlink inside
+  hl-server (`src/lab/hwsim_radio.py`), never with `modprobe mac80211_hwsim radios=N` (those appear in
+  the host namespace, where NetworkManager takes them). Teardown deletes radios by name before the
+  namespaces; never rely on namespace deletion to remove a radio. `/sys/class/ieee80211` is
+  namespace-tagged: read a lab phy's sysfs through `ip netns exec` (the host's /sys never lists it).
+  Never end a pipeline with `grep -q` under `pipefail` (SIGPIPE makes it fail; use `grep ... >/dev/null`).
+  The module is loaded with `radios=0`. Address phys only by their `hl-phy*` names, never by index.
+  rfkill is global: NetworkManager sees the lab radios' rfkill switches (it manages no lab interface),
+  and Wi-Fi off or airplane mode on the host blocks them. Never toggle either while the wifi lab is up;
+  every run checks both radios are unblocked. Read a lab radio's rfkill state from
+  `/sys/class/ieee80211/<phy>/rfkillN` in its namespace: the `rfkill` CLI in the host namespace cannot
+  name it. `make demo` stops only its own run's client processes, never hostapd, wpa_supplicant, nginx
+  or the DNS server (`scripts/demo_procs.sh`). Decode lab pcaps per interface with
+  `src/lab/sll2_table.py` (it names interfaces from the namespace's ifmap).
+  Never set a `country_code` or 802.11d in hostapd: the regulatory domain is global and would change
+  the host's own Wi-Fi. wpa_supplicant runs without `-u` (no D-Bus). Per-family netem on the shared
+  link lives in `src/lab/family_netem.sh`; the client interface keeps its default qdisc.
 - `gh pr edit` fails on this repo (classic Projects deprecation error). Edit PR bodies with
   `gh api -X PATCH repos/aiori-hackathon/A3-PS028-TC278/pulls/<n> -F body=@file`.
 

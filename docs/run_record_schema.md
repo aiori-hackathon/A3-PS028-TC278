@@ -1,5 +1,9 @@
-# Run-record schema (version 0.6)
+# Run-record schema (version 0.7)
 
+Version 0.7 adds runs over the wifi-hwsim lab variant (`orchestrate.py --link wifi`): the top-level
+`link` block, required in 0.7 and only there (see [Runs over the wifi-hwsim link](#runs-over-the-wifi-hwsim-link-07)).
+A 0.7 run is plain HTTP; every 0.5 rule applies to it. Veth runs are written exactly as before
+(0.5 for plain HTTP, 0.6 for HTTPS), with no `link` block: a record without one is a veth record.
 Version 0.6 adds HTTPS runs (`orchestrate.py --scheme https`): the top-level `tls` block and
 `metrics.time_to_secure_connection_ms`, required together and only in a run whose URL is
 `https://` (see [HTTPS runs](#https-runs-06)). Plain-HTTP runs are still written as 0.5, exactly as
@@ -62,7 +66,7 @@ So a null always says *why* it is null, and "not observed" is never confused wit
 
 | Key | Type | Notes |
 |---|---|---|
-| `schema_version` | string | `"0.5"` for plain-HTTP runs, `"0.6"` for HTTPS runs (`"0.4"`, `"0.3"`, `"0.2"` and `"0.1"` accepted for old records) |
+| `schema_version` | string | `"0.5"` for plain-HTTP runs, `"0.6"` for HTTPS runs, `"0.7"` for runs over the wifi-hwsim link (`"0.4"`, `"0.3"`, `"0.2"` and `"0.1"` accepted for old records) |
 | `run_id` | string | `<UTC yyyymmddThhmmssZ>_<scenario>_<client>_r<NN>`, e.g. `20261026T101500Z_C0_curl_r01`. `<client>` is the client label in its file-name form (`@` written as `-`), e.g. `20261121T101500Z_S1_curl-he200_r01` |
 | `scenario` | object | see below |
 | `client` | object | see below |
@@ -76,6 +80,7 @@ So a null always says *why* it is null, and "not observed" is never confused wit
 | `profile` | object | 0.3 and later, optional: measurement cost of this run, see below |
 | `adaptive` | object | 0.3 and later, optional: present only in adaptive sessions, see below |
 | `tls` | object | 0.6 only, required for an `https://` run and absent otherwise, see [HTTPS runs](#https-runs-06) |
+| `link` | object | 0.7 only, required there: the lab link when it is not the veth pair, see [Runs over the wifi-hwsim link](#runs-over-the-wifi-hwsim-link-07) |
 
 ### `scenario`
 
@@ -374,3 +379,41 @@ headers.
 - **curl's report:** an HTTPS run also reports `time_appconnect_s` and `ssl_verify_result`
   (0 = certificate verified). Both are client-reported.
 
+## Runs over the wifi-hwsim link (0.7)
+
+`sudo src/lab/setup.sh --link wifi` replaces the v4 and v6 veths with one dual-stack 802.11 link
+between two mac80211_hwsim radios: hostapd (AP, `hl-wap`) in hl-server, wpa_supplicant (station,
+`hl-wsta`) in hl-client, 2.4 GHz channel 1, 802.11n, WPA2-PSK with CCMP, station power save off.
+Addresses, DNS (on the ctl veth), nginx and the scenarios are those of the veth lab. Impairment
+stays server-side: each family has its own netem band on `hl-wap` and on its ifb `hl-ifbw`
+(`src/lab/family_netem.sh`). The client interface keeps the kernel's default qdisc and is never
+shaped.
+
+hwsim is an ideal medium (no wmediumd, so no interference, fading, contention, loss or airtime
+model). These runs show whether the 802.11 stack and a shared dual-stack link change the race, not
+how a real radio behaves. Their label is "Simulated 802.11 (mac80211_hwsim)".
+
+### `link` block
+
+| Key | Type | Notes |
+|---|---|---|
+| `type` | string | `"wifi-hwsim"` (a veth run has no `link` block) |
+| `label`, `limitation` | string | how the link is named everywhere, and what it cannot show |
+| `static` | object | read once per session by `src/lab/wifi_state.sh static`. Phys and their driver (`phy_ap_driver`, `phy_sta_driver`: read in each phy's own namespace, and must be `mac80211_hwsim`; `*_driver_ethtool` as a second source), interfaces, hostapd, wpa_supplicant and iw versions. Reported for the association: BSSID, frequency, WPA state and ciphers, `sta_link_*` and `ap_station_*` bitrates (rates of the last frames; hwsim has no airtime model, so they do not set timing), the AP's `ap_sta_flags` and `ap_sta_ht_negotiated`. Configured: `configured_channel`, `configured_standard`, `configured_security`. Power save |
+| `pre_capture`, `post_capture` | object | `wifi_state.sh` just before the capture starts and just after it stops: per-band intake counters (sent + dropped + backlog) on `hl-wap` (`ap_counts`) and `hl-ifbw` (`ifb_counts`), the client interface's qdisc kinds and counters, the station dump, power save, `rfkill` (per phy: `rfkill` node, `name`, `soft`, `hard`, read from the phy's sysfs in its namespace; `NA` = could not be read) |
+| `band_deltas` | object | per band (`default`, `v4`, `v6`) and device (`ap`, `ifb`): post minus pre, over the capture window |
+| `checks` | object | five booleans, all must be true for the run to be used: `default_band_quiet` (no packet in the unimpaired default band during the capture, so every packet went to its family's band), `client_qdisc_clean` (the client qdisc dropped nothing: a drop there would be invisible to tcpdump), `no_reassociation` (one station, its connected time grew), `power_save_off`, `rfkill_unblocked` (both radios' rfkill switches soft- and hard-unblocked before and after; rfkill is global, so the host's Wi-Fi switch or airplane mode would block them; a state that could not be read fails it too, and the batch check names it "could not read rfkill state" apart from "blocked") |
+
+A failed link check stops the session (the record is kept), and `check_batch.py --link wifi` and
+the dataset loader refuse the run. The band counters and the station dump are kernel
+counters, not captures; they are reported as lab state, like the ping RTTs.
+
+`link.static` also holds the session's C0 reference for the isolation check (`isolation_ref_v4_*`,
+`isolation_ref_v6_*`: median, sd, pings sent, loss; `isolation_ref_utc`), measured by
+`src/lab/wifi_isoref.sh` at the start of the session.
+
+The verify step for this link also prints, per scenario, an isolation line (while the other family is
+impaired, the unimpaired family's 50-ping median within 1 ms of its own C0 reference from the same
+session) and four
+classification lines (during each family's pings, only that family's band grew). See
+`src/lab/verify.sh`.

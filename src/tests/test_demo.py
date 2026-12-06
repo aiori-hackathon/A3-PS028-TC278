@@ -222,7 +222,7 @@ def test_fingerprint_leaves_out_the_demo_tree_and_covers_every_dataset():
     names = fp.dataset_names()
     assert names[0] == "core" and "README" not in names
     assert set(names) == {"core", "variant-control", "jitter-loss", "latency-sweep", "he-sweep",
-                          "https-core", "veth-control-43"}
+                          "https-core", "veth-control-43", "wifi-sim"}
 
 
 # --- the scripts ---------------------------------------------------------------------------------------
@@ -285,8 +285,76 @@ def test_demo_check_expects_the_recorded_client_versions():
 
 def test_make_targets_exist():
     mk = (REPO / "Makefile").read_text(encoding="utf-8")
-    assert re.search(r"^demo:\n\tSCENARIO=\$\(SCENARIO\) CLIENT=\$\(CLIENT\) scripts/demo.sh$", mk, re.M)
-    assert re.search(r"^demo-check:\n\tscripts/demo_check.sh$", mk, re.M)
+    assert re.search(r"^demo:\n\tSCENARIO=\$\(SCENARIO\) CLIENT=\$\(CLIENT\) LINK=\$\(LINK\) scripts/demo.sh$", mk, re.M)
+    assert re.search(r"^demo-check:\n\tLINK=\$\(LINK\) scripts/demo_check.sh$", mk, re.M)
     assert "SCENARIO ?= S1" in mk and "CLIENT   ?= curl" in mk
+    assert "LINK     ?= veth" in mk   # the default demo is the veth lab, exactly as before
     recipes = [x for x in mk.splitlines() if x.startswith("\t") and "scripts/demo.sh" in x]
     assert len(recipes) == 3   # demo, and twice in demo-isolation-check
+
+
+# --- 6 Dec 2026: the demo stops only its own client processes, never a lab daemon ---------------------
+
+PROCS_SH = REPO / "scripts" / "demo_procs.sh"
+PS_NOW = """\
+  252054 hostapd -B -t -P /run/hl-wifi/hostapd.pid -f /run/hl-wifi/hostapd.log /run/hl-wifi/hostapd.conf
+  252056 wpa_supplicant -B -t -D nl80211 -i hl-wsta -c /run/hl-wifi/wpa_supplicant.conf
+  260001 nginx: master process nginx -p /home/u/data/generated/nginx -c /repo/src/config/nginx.conf
+  260002 nginx: worker process
+  260003 /repo/.venv/bin/python -I /repo/src/dns/hl_dns.py --port 53
+  260010 tcpdump -i any --immediate-mode -n -s 65535 -w /repo/captures/x.pcap
+  260011 runuser -u u -- curl -q -sS --noproxy * http://hl.test/
+  260012 curl -q -sS --noproxy * http://hl.test/
+  260013 /repo/.venv/bin/python /repo/src/runner/client_chromium.py --url http://hl.test/
+  260014 /home/u/.cache/ms-playwright/chromium-1200/chrome-linux/chrome --type=renderer
+  260015 /home/u/.cache/ms-playwright/chromium_headless_shell-1200/chrome-linux/headless_shell --headless
+  260020 sleep 1000
+  250000 curl -q http://hl.test/
+"""
+
+
+def _plan(before: str, ps: str) -> dict[str, str]:
+    out = subprocess.run(["bash", "-c", f'source "{PROCS_SH}"; demo_proc_plan "$1"', "_", before],
+                         input=ps, capture_output=True, text=True, check=True).stdout
+    return {line.split()[1]: line.split()[0] for line in out.splitlines()}
+
+
+def test_lab_daemons_are_never_stopped_even_if_they_started_during_the_run():
+    plan = _plan("252054 252056", PS_NOW)
+    for pid in ("252054", "252056", "260001", "260002", "260003"):     # hostapd, wpa_supplicant, nginx x2, hl_dns
+        assert plan[pid] == "daemon", pid
+    assert _plan("", PS_NOW)["252054"] == "daemon"                      # not in the snapshot: still a daemon
+
+
+def test_only_client_processes_started_by_the_run_are_stopped():
+    plan = _plan("252054 252056 250000", PS_NOW)
+    for pid in ("260010", "260011", "260012", "260013", "260014", "260015"):
+        assert plan[pid] == "stop", pid
+    assert plan["260020"] == "other"        # not a client process: named, left running
+    assert plan["250000"] == "other"        # a curl that was there before the run is not the run's
+
+
+def test_demo_cleanup_goes_through_the_plan_only():
+    text = DEMO_SH.read_text(encoding="utf-8")
+    code = "\n".join(_code(DEMO_SH))
+    assert "stop_lab_processes" not in text
+    # the only kills are of the plan's "stop" PIDs
+    kills = [x for x in text.splitlines() if re.search(r"\bsudo -n kill\b", x) and not x.lstrip().startswith("#")]
+    assert kills and all('"${stop[@]}"' in x or '"${still[@]}"' in x for x in kills), kills
+    fn = text[text.index("stop_demo_processes() {"):text.index("restore_lab() {")]
+    assert "if ((!DEMO_RUN_STARTED)); then" in fn and "demo_proc_plan \"$DEMO_PIDS_BEFORE\"" in fn
+    # the snapshot is taken after the lab step and just before the run
+    assert text.index('DEMO_PIDS_BEFORE=$(lab_ns_procs') < text.index("DEMO_RUN_STARTED=1") \
+        < text.index("src/runner/orchestrate.py --demo --scenario")
+    assert text.index("# --- 1. lab") < text.index('DEMO_PIDS_BEFORE=$(lab_ns_procs')
+    assert code.count("stop_demo_processes") == 3     # the definition, restore_lab and step 5
+    assert 'source "$REPO/scripts/demo_procs.sh"' in text
+
+
+def test_demo_lab_step_text_names_the_link():
+    text = DEMO_SH.read_text(encoding="utf-8")
+    assert 'step "Lab is down: building it ($LAB_PARTS) and verifying it"' in text
+    case = text[text.index("case $LINK in"):text.index("esac")]
+    veth, wifi = case.split("\n    wifi)")
+    assert "veths" in veth and "veths" not in wifi and "hwsim radios" in wifi
+    assert "both links" not in text.replace('BASE_WHERE="on both links"', "")

@@ -3,6 +3,7 @@
 #
 #   make demo                          # S1 (IPv6 blackhole) with curl
 #   make demo SCENARIO=S4 CLIENT=chromium
+#   make demo LINK=wifi                # over the wifi-hwsim lab variant (setup.sh --link wifi)
 #   DEMO_OPEN=0 make demo              # do not open the timeline in a browser
 #
 # Run as your normal user (never with sudo): it asks for the sudo password once, up front, then uses
@@ -18,8 +19,8 @@
 # Demo runs are written only to data/demo/ (gitignored) with a "demo-" session ID, so no dataset manifest,
 # summary or batch check can pick them up (see `make demo-isolation-check`).
 #
-# On any error, timeout or Ctrl-C: leftover lab processes are stopped, both links are set back to the
-# baseline and verified. If that verify fails, setup.sh converges the lab; if that fails too, teardown.sh
+# On any error, timeout or Ctrl-C: the client processes the run left are stopped (never a lab daemon:
+# scripts/demo_procs.sh), both families are set back to the baseline and verified. If that verify fails, setup.sh converges the lab; if that fails too, teardown.sh
 # removes it, so the lab is never left half-impaired. Every step has a time limit: nothing waits forever.
 set -euo pipefail
 
@@ -28,6 +29,15 @@ cd "$REPO"
 
 SCENARIO=${SCENARIO:-S1}
 CLIENT=${CLIENT:-curl}
+LINK=${LINK:-veth}
+case $LINK in
+    veth) SETUP_ARGS=() ORCH_LINK=() LAB_PARTS="namespaces, veths, netem baseline, lab DNS files"
+          BASE_WHERE="on both links" ;;
+    wifi) SETUP_ARGS=(--link wifi) ORCH_LINK=(--link wifi)
+          LAB_PARTS="namespaces, ctl veth, hwsim radios, 802.11 association, per-family netem baseline, lab DNS files"
+          BASE_WHERE="for both families on the 802.11 link" ;;
+    *) echo "error: LINK must be veth or wifi, got '$LINK'" >&2; exit 2 ;;
+esac
 DEMO_OPEN=${DEMO_OPEN:-1}
 BUDGET_S=60
 PY=(env -u PYTHONPATH -u LD_LIBRARY_PATH "$REPO/.venv/bin/python")
@@ -35,6 +45,8 @@ LAB_DIR=src/lab
 DEMO_DIR=data/demo
 # shellcheck source=../src/lab/lab.env
 source "$LAB_DIR/lab.env"
+# shellcheck source=demo_procs.sh
+source "$REPO/scripts/demo_procs.sh"
 
 if [[ $EUID -eq 0 ]]; then
     echo "error: run make demo as your normal user, not with sudo (it calls sudo itself)" >&2
@@ -90,24 +102,44 @@ lab_present() { [[ -e /run/netns/$NS_CLIENT || -e /run/netns/$NS_SERVER ]]; }
 lab_complete() { [[ -e /run/netns/$NS_CLIENT && -e /run/netns/$NS_SERVER ]]; }
 
 # --- clean-up: on error, timeout or Ctrl-C ------------------------------------------------------
-stop_lab_processes() {
-    local ns pids
-    for ns in "$NS_CLIENT" "$NS_SERVER"; do
-        [[ -e /run/netns/$ns ]] || continue
-        pids=$(timeout 5 sudo -n ip netns pids "$ns" 2>/dev/null | tr '\n' ' ' || true)
-        if [[ -n ${pids// /} ]]; then
-            say "stopping processes left in $ns: $pids"
-            # shellcheck disable=SC2086  # the PID list is meant to split
-            timeout 5 sudo -n kill $pids 2>/dev/null || true
-            sleep 1
-            pids=$(timeout 5 sudo -n ip netns pids "$ns" 2>/dev/null | tr '\n' ' ' || true)
-            # shellcheck disable=SC2086
-            [[ -n ${pids// /} ]] && { timeout 5 sudo -n kill -9 $pids 2>/dev/null || true; }
-        fi
-    done
+DEMO_RUN_STARTED=0    # set just before the run (step 2): before that, the demo has started no process
+DEMO_PIDS_BEFORE=""   # the lab namespaces' PIDs just before the run (the lab daemons, on the wifi link)
+
+lab_ns_procs() {   # "PID ARGS" for every process in the lab namespaces
+    local pids
+    pids=$( { timeout 5 sudo -n ip netns pids "$NS_CLIENT"; timeout 5 sudo -n ip netns pids "$NS_SERVER"; } 2>/dev/null \
+            | tr -s '[:space:]' ' ' || true)
+    pids=${pids# }
+    pids=${pids% }
+    [[ -n $pids ]] || return 0
+    ps -o pid=,args= -p "${pids// /,}" 2>/dev/null || true
 }
 
-restore_lab() {   # set both links to the baseline and verify; converge or remove the lab if that fails
+# stop_demo_processes: stop the client-side processes this demo's run started, and nothing else
+# (demo_proc_plan in scripts/demo_procs.sh). Lab daemons are never stopped.
+stop_demo_processes() {
+    local kind pid args stop=() still=()
+    if ((!DEMO_RUN_STARTED)); then
+        say "the demo started no client, so no process in the lab is stopped"
+        return 0
+    fi
+    while read -r kind pid args; do
+        case $kind in
+            stop) stop+=("$pid"); say "stopping $pid, left by the run: $args" ;;
+            other) say "${Y}left running (not a client process of this run):${R} $pid $args" ;;
+            *) ;;   # daemon: never stopped
+        esac
+    done < <(lab_ns_procs | demo_proc_plan "$DEMO_PIDS_BEFORE")
+    ((${#stop[@]})) || return 0
+    timeout 5 sudo -n kill "${stop[@]}" 2>/dev/null || true
+    sleep 1
+    for pid in "${stop[@]}"; do
+        if [[ -d /proc/$pid ]]; then still+=("$pid"); fi
+    done
+    if ((${#still[@]})); then timeout 5 sudo -n kill -9 "${still[@]}" 2>/dev/null || true; fi
+}
+
+restore_lab() {   # set both families back to the baseline and verify; converge or remove the lab if that fails
     if ! timeout 5 sudo -n true 2>/dev/null; then
         big_fail "sudo needs a password again, so the lab could not be restored automatically."
         say "Run:  sudo src/lab/netem.sh v4 $BASELINE_DELAY_MS 0 && sudo src/lab/netem.sh v6 $BASELINE_DELAY_MS 0"
@@ -118,9 +150,9 @@ restore_lab() {   # set both links to the baseline and verify; converge or remov
         say "the lab is not up, so there is nothing to restore"
         return 0
     fi
-    stop_lab_processes
+    stop_demo_processes
     if lab_complete; then
-        say "restoring the baseline (${BASELINE_DELAY_MS} ms each way on both links) and verifying it"
+        say "restoring the baseline (${BASELINE_DELAY_MS} ms each way $BASE_WHERE) and verifying it"
         if run_step 15 '/^\+ tc/' sudo -n "$LAB_DIR/netem.sh" v4 "$BASELINE_DELAY_MS" 0 \
             && run_step 15 '/^\+ tc/' sudo -n "$LAB_DIR/netem.sh" v6 "$BASELINE_DELAY_MS" 0 \
             && run_step 40 '/^(PASS RTT|FAIL|VERIFY)/' sudo -n "$LAB_DIR/verify.sh" up "$BASELINE_RTT_MS" "$BASELINE_RTT_MS"; then
@@ -129,7 +161,7 @@ restore_lab() {   # set both links to the baseline and verify; converge or remov
         fi
     fi
     say "${Y}the lab is not at a verified baseline: rebuilding it with setup.sh${R}"
-    if run_step 60 '/^(PASS RTT|FAIL|VERIFY)/' sudo -n "$LAB_DIR/setup.sh"; then
+    if run_step 60 '/^(PASS RTT|FAIL|VERIFY)/' sudo -n "$LAB_DIR/setup.sh" "${SETUP_ARGS[@]}"; then
         big_pass "lab rebuilt and verified at baseline; make demo can run again"
         return 0
     fi
@@ -176,7 +208,7 @@ printf '%sHappyLab live demo: %s with %s%s  %s(machine-time budget %d s; full lo
     "$B" "$SCENARIO" "$CLIENT" "$R" "$D" "$BUDGET_S" "$LOG" "$R"
 
 # --- 0. arguments and sudo, before anything changes -------------------------------------------
-if ! out=$("${PY[@]}" src/runner/orchestrate.py --demo --dry-run --scenario "$SCENARIO" --client "$CLIENT" 2>&1); then
+if ! out=$("${PY[@]}" src/runner/orchestrate.py --demo --dry-run --scenario "$SCENARIO" --client "$CLIENT" "${ORCH_LINK[@]}" 2>&1); then
     big_fail "SCENARIO=$SCENARIO CLIENT=$CLIENT is not a valid demo cell; nothing was changed"
     printf '%s\n' "$out" | grep -E 'error|ERROR|invalid' | sed 's/^/  /' || true
     exit 2
@@ -195,11 +227,11 @@ if lab_complete; then
     step "Lab is up: verifying it (real RTT by ping on every link, interfaces, routes, qdiscs)"
     if ! run_step 40 '/^(PASS RTT|FAIL|VERIFY)/' sudo -n "$LAB_DIR/verify.sh" up "$BASELINE_RTT_MS" "$BASELINE_RTT_MS"; then
         say "${Y}verify failed: converging the lab with setup.sh (idempotent)${R}"
-        run_step 60 '/^(PASS RTT|FAIL|VERIFY)/' sudo -n "$LAB_DIR/setup.sh"
+        run_step 60 '/^(PASS RTT|FAIL|VERIFY)/' sudo -n "$LAB_DIR/setup.sh" "${SETUP_ARGS[@]}"
     fi
 else
-    step "Lab is down: building it (namespaces, veths, netem baseline, lab DNS files) and verifying it"
-    run_step 60 '/^(PASS RTT|FAIL|VERIFY)/' sudo -n "$LAB_DIR/setup.sh"
+    step "Lab is down: building it ($LAB_PARTS) and verifying it"
+    run_step 60 '/^(PASS RTT|FAIL|VERIFY)/' sudo -n "$LAB_DIR/setup.sh" "${SETUP_ARGS[@]}"
 fi
 checks=$(grep -Eo 'VERIFY up: PASS \([0-9]+ checks\)' "$LOG" | tail -1 || true)
 big_pass "lab verified at baseline: ${checks#VERIFY up: PASS }"
@@ -208,8 +240,10 @@ big_pass "lab verified at baseline: ${checks#VERIFY up: PASS }"
 step "Running $SCENARIO once with $CLIENT (scenario applied, verified, captured, then baseline restored)"
 # awk here may be mawk: no {n} intervals in the patterns
 orch_rc=0
+DEMO_PIDS_BEFORE=$(lab_ns_procs | awk '{ printf "%s ", $1 }')
+DEMO_RUN_STARTED=1
 run_step 90 '/^  \[orchestrator\]|^(STOPPED|ERROR|  CONFLICT|WARNING)|^[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]T/' \
-    sudo -n "${PY[@]}" src/runner/orchestrate.py --demo --scenario "$SCENARIO" --client "$CLIENT" || orch_rc=$?
+    sudo -n "${PY[@]}" src/runner/orchestrate.py --demo --scenario "$SCENARIO" --client "$CLIENT" "${ORCH_LINK[@]}" || orch_rc=$?
 # exit 3: the run finished and the lab was restored, but the client log and the capture disagree. The numbers
 # are still shown, flagged; anything else is a failure.
 if ((orch_rc != 0 && orch_rc != 3)); then
@@ -240,18 +274,15 @@ fi
 
 # --- 5. lab stays up --------------------------------------------------------------------------------
 step "Leaving the lab up at baseline for the next run"
-# The orchestrator has stopped nginx and the DNS server, so anything still running in the namespaces was left
-# by the run (a browser helper, say): name it and stop it, so the next run starts from the same state.
-pids=$( { timeout 5 sudo -n ip netns pids "$NS_CLIENT"; timeout 5 sudo -n ip netns pids "$NS_SERVER"; } 2>/dev/null || true)
-if [[ -n ${pids//[[:space:]]/} ]]; then
-    say "${Y}left by the run:${R} $(ps -o comm= -p "$(tr -s '[:space:]' ',' <<<"$pids" | sed 's/^,//; s/,$//')" 2>/dev/null | tr '\n' ' ')"
-    stop_lab_processes
-fi
+# The orchestrator has stopped nginx and the DNS server. A client-side process still in the namespaces was
+# left by the run (a browser helper, say): name it and stop it, so the next run starts from the same state.
+# The wifi link's hostapd and wpa_supplicant belong to the lab and stay.
+stop_demo_processes
 qd=$(timeout 10 sudo -n tc -n "$NS_SERVER" qdisc show 2>/dev/null | grep netem || true)
 # baseline: exactly "delay 10ms" at the end of all four netem lines (no jitter, no loss)
 at_base=$(grep -cE "delay ${BASELINE_DELAY_MS}ms *\$" <<<"$qd" || true)
 if [[ $at_base -eq 4 && $(grep -c netem <<<"$qd" || true) -eq 4 ]]; then
-    say "PASS netem back to ${BASELINE_DELAY_MS} ms each way, no loss, on all four impaired qdiscs; nothing left running in the lab"
+    say "PASS netem back to ${BASELINE_DELAY_MS} ms each way, no loss, on all four impaired qdiscs; no client process of the run left in the lab"
     say "(the orchestrator's post-run verify measured the baseline RTT, above)"
 else
     say "${RD}FAIL the netem configuration is not the baseline after the run:${R}"
