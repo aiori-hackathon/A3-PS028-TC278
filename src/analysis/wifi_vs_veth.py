@@ -331,7 +331,7 @@ def fig_report(d: dict):
     for a in fig.layout.annotations:
         a.font = {"size": F.F_AXIS, "color": F.INK}
     for col in (1, 2):
-        _band(fig, lim, col, "rgba(11,11,11,0.06)")
+        _band(fig, lim, col, "rgba(18,38,200,0.09)")   # visible on the report's grey plot background
     for block, hollow in (("cells", False), ("same", True)):
         cells_all = d["cells"] if block == "cells" else d["same_kernel"]["cells"]
         for c in CLIENTS:
@@ -347,17 +347,17 @@ def fig_report(d: dict):
                                          mode="markers", marker=marker, name=name, legendgroup=f"{c}{block}",
                                          showlegend=col == 1), row=1, col=col)
     lay = F._base_layout(F.FULL, f"{LINK_LABEL} against the veth lab, per cell",
-                         margin={"l": 90, "r": 30, "t": 130, "b": 175})
-    lay["legend"].update({"orientation": "h", "x": 1, "xanchor": "right", "y": 1.22, "yanchor": "bottom",
+                         margin={"l": 90, "r": 30, "t": 175, "b": 215})
+    # legend in its own band between the title and the panel titles
+    lay["legend"].update({"orientation": "h", "x": 0, "xanchor": "left", "y": 1.13, "yanchor": "bottom",
                           "borderwidth": 0, "bgcolor": "rgba(0,0,0,0)"})
-    lay["title"]["y"] = 0.985
     fig.update_layout(**lay)
     fig.update_yaxes(F._axis("", tickvals=[ys[s] for s in SCENARIOS], ticktext=list(SCENARIOS),
                              range=[0.4, len(SCENARIOS) + 0.6]))
     for col, (key, _) in enumerate(PANELS, start=1):
         vals = _deltas(d["cells"], key) + _deltas(d["same_kernel"]["cells"], key)
         fig.update_xaxes(F._axis("ms, Packet-level (pcap)", range=_xrange(vals, lim)), row=1, col=col)
-    fig.add_annotation(x=0, y=-0.27, xref="paper", yref="paper", xanchor="left", yanchor="top", showarrow=False,
+    fig.add_annotation(x=0, y=-0.36, xref="paper", yref="paper", xanchor="left", yanchor="top", showarrow=False,
                        align="left", font={"size": F.F_NOTE, "color": F.INK2},
                        text=f"Shaded: |difference| ≤ {lim:g} ms, the expectation fixed before the wifi runs. "
                             "No marker: not observed in either dataset.<br>hwsim is an ideal medium (no loss, "

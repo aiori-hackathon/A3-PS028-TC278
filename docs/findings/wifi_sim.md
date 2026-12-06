@@ -352,4 +352,48 @@ sends multicast during a run is not settled by one run; every campaign run keeps
 
 ## Results
 
-Pending the campaign.
+Dataset [`wifi-sim`](../datasets/wifi-sim.md): 14 sessions, 280 runs, 2026-12-06, code `429cde1`.
+Every batch check passed; 280/280 cross-checks agree; every per-run link check passed; no packet
+entered either default band during any capture; 200/200 isolation checks passed (largest difference
++0.95 ms, chromium S2, against a low session reference of 20.20 ms). Comparison:
+`src/analysis/wifi_vs_veth.py`, data `docs/figures/wifi_vs_veth_data.json`, figures
+`docs/figures/fig6_wifi_vs_veth_full.svg` and `docs/figures/slides/slide_wifi_vs_veth.svg`.
+
+![wifi − veth, per cell](../figures/fig6_wifi_vs_veth_full.svg)
+
+**Against the pre-registered expectations: 0 mismatches in 14 cells against the core, and 0 in the 4
+cells with a same-kernel veth reference.**
+
+**Packet-level (pcap):**
+- **Winning family:** identical counts in all 14 cells (IPv6 won all 20 runs in C0, S3, S4, S5 and S6
+  for both clients; IPv4 all 20 in S1 and S2).
+- **Inter-family attempt delay** (S1 and S2, the only cells where it is observed, in both datasets):
+  wifi − core −0.035 and −0.072 ms (curl), −0.116 and −0.048 ms (Chromium); CIs overlap in all four.
+  Against `veth-control-43` (S1): +0.462 ms (curl), +0.083 ms (Chromium), CIs overlap.
+- **TCP setup time**, wifi − core medians: curl −0.145 to −0.572 ms in every cell; Chromium −0.146 to
+  −0.631 ms in S1, S2, S3 and S6 and +0.037 to +0.053 ms in C0, S4 and S5. All within ±1 ms. Against
+  `veth-control-43`: curl C0 +0.058, curl S1 +0.710, Chromium C0 +0.034, Chromium S1 +0.209 ms.
+- **CIs that do not overlap although |difference| < 1 ms** (so not a mismatch under the rule):
+  against the core, curl C0, S4, S5 and S6 (−0.44 to −0.57 ms) and Chromium C0, S4 and S5 (+0.04 to
+  +0.05 ms, where both datasets' CIs are under 0.03 ms wide); against `veth-control-43`, Chromium C0
+  (+0.034 ms).
+- **DNS time** (over the ctl veth in both labs): S6 medians 301.2 ms (curl) and 301.4 ms (Chromium)
+  over wifi against 302.1 and 301.9 ms in the core; the 300 ms AAAA delay shows there, as in the
+  core, and not in TCP setup time.
+
+**Derived (pcap − lab RTT):** subtracting the shift in the winning family's measured ping RTT leaves
+−0.63 to +0.56 ms of the setup difference per cell (column "−RTT" in the script's output).
+
+**Interpretation:**
+- Within this lab, the simulated 802.11 link and the one shared dual-stack link did not change which
+  family won, when the second family's first SYN went out, or TCP setup time by more than the
+  pre-registered 1 ms, for either client in any scenario.
+- The curl shifts of about −0.5 ms against the core in the single-family cells are not seen against
+  the same-kernel veth reference in C0 (+0.058 ms, CIs overlap). They are more likely the kernel
+  change and the time between campaigns than the link; S3–S6 have no same-kernel reference to test
+  that. curl's DNS time, which never crosses the 802.11 link, is also lower over wifi in every cell
+  (medians −0.08 to −0.86 ms), and in C0 the setup shift matches the shift in measured ping RTT
+  (derived residual +0.014 ms).
+- This says nothing about a real radio: hwsim has no loss, contention, retries or airtime, power save
+  was off, and DNS did not cross the 802.11 link. It is "Simulated 802.11 (mac80211_hwsim)", not a
+  Wi-Fi measurement.
