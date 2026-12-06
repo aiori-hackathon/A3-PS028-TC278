@@ -32,6 +32,15 @@ same content from src/config/nginx_https.conf; curl trusts the lab CA with --cac
 the NSS store of the HOME the runner gives its browser process. Records are schema 0.6, with a tls
 block and metrics.time_to_secure_connection_ms. The default, http, is exactly the plain-HTTP session.
 
+--scheme quic: Chromium (chromium or chromium@hev3) fetching the HTTPS page over HTTP/3, with QUIC forced
+for www.hl.test:443 by --origin-to-force-quic-on (a test flag). Veth lab only; scenarios C0, S1, S2, S3, S6.
+Needs src/lab/tls.sh setup and src/lab/quic_server.sh install (both as the user, no sudo); both are
+verified at session start. Caddy (src/config/caddy_quic.json, h3 only, no TCP listener) replaces nginx
+in hl-server. Every verify adds the UDP 443 probe (verify.sh --quic). Records are schema 0.8 with a quic
+block and the metrics quic_setup_time_ms and quic_inter_family_attempt_delay_ms; a load that fails is
+recorded like any other run. --pilot marks the records as pilot runs (environment.purpose), which no
+dataset uses; --qlog (pilot only) also writes the server's qlog files.
+
 --link wifi: the same plain-HTTP session over the wifi-hwsim lab variant (sudo src/lab/setup.sh --link
 wifi): one dual-stack 802.11 link from mac80211_hwsim radios instead of the v4 and v6 veths. The session
 refuses to start if the lab that is up is not the link asked for (either way round). Around each capture
@@ -72,16 +81,16 @@ if __package__ in (None, ""):  # run as a script: make src/ importable
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 
-from analysis import metrics  # noqa: E402
+from analysis import metrics, quic_metrics  # noqa: E402
 from analysis.metrics import FAILED_EXCLUDED, FAILED_RANKED, FAILURE_RATE_CAVEAT, adaptive_decision  # noqa: E402
 from analysis.names import InvalidName, file_token, parse_client  # noqa: E402
 from analysis.scenario_config import AUTO, SCENARIOS_FILE, load_config  # noqa: E402
 from analysis.parse_pcap import parse  # noqa: E402
-from analysis.validate_record import (HTTPS_SCHEMA_VERSION, LINK_SCHEMA_VERSION, SCHEMA_VERSION,  # noqa: E402
-                                      TLS_METRIC, link_problems, validate)
-from runner import tls_lab, wifi_lab  # noqa: E402
+from analysis.validate_record import (HTTPS_SCHEMA_VERSION, LINK_SCHEMA_VERSION, QUIC_SCHEMA_VERSION,  # noqa: E402
+                                      SCHEMA_VERSION, TLS_METRIC, link_problems, validate)
+from runner import client_chromium, quic_lab, tls_lab, wifi_lab  # noqa: E402
 from runner.child_env import STRIPPED_VARS, child_env_with_removed, describe  # noqa: E402
-from runner.clients import (CLIENTS, CURL_FORMAT, CURL_URL, SCHEMES, curl_argv,  # noqa: E402,F401
+from runner.clients import (CLIENTS, CURL_FORMAT, CURL_URL, QUIC_SCHEME, SCHEMES, curl_argv,  # noqa: E402,F401
                             get_client, parse_curl_report)
 
 REPO = Path(__file__).resolve().parents[2]
@@ -109,6 +118,9 @@ RSS_SCOPE = ("ru_maxrss from wait4 on the client command (ip netns exec ... runu
 DEMO_ROOT = REPO / "data" / "demo"
 DEMO_SESSION_PREFIX = "demo-"
 DEMO_PURPOSE = "live demo (make demo): not part of any dataset"
+# QUIC sessions: the pre-registered scenarios (docs/findings/quic.md) and the pilot marker.
+QUIC_SCENARIOS = ("C0", "S1", "S2", "S3", "S6")
+PILOT_PURPOSE = "pilot (--pilot): checks the harness; not part of any dataset"
 
 
 class OrchestratorError(Exception):
@@ -223,8 +235,9 @@ def netem_for(family: str, link: dict) -> list[str]:
     return cmd_netem(family, link["delay_ms_each_way"], link["loss_pct"], link.get("jitter_ms_each_way", 0))
 
 
-def cmd_verify(v4_target, v6_target) -> list[str]:
-    return [str(LAB / "verify.sh"), "up", verify_arg(v4_target), verify_arg(v6_target)]
+def cmd_verify(v4_target, v6_target, quic: bool = False) -> list[str]:
+    """verify.sh up; quic adds the UDP 443 probe (--quic), for QUIC sessions only."""
+    return [str(LAB / "verify.sh"), "up", verify_arg(v4_target), verify_arg(v6_target)] + (["--quic"] if quic else [])
 
 
 def cmd_tcpdump(ns: str, pcap: Path, user: str) -> list[str]:
@@ -251,6 +264,16 @@ def cmd_nginx(lab: dict, user: str, prefix: Path, conf: Path = NGINX_CONF) -> li
         "nginx", "-p", str(prefix), "-c", str(conf), "-e", str(prefix / "logs" / "error.log")])
 
 
+def cmd_caddy(lab: dict, user: str, config: Path, qlog_dir: Path | None = None) -> list[str]:
+    """The QUIC server inside hl-server as the user (it binds UDP 443: ip_unprivileged_port_start is 0 there)."""
+    return in_ns_as_user(lab["NS_SERVER"], user, quic_lab.server_argv(config, qlog_dir=qlog_dir))
+
+
+def cmd_quic_server_verify(user: str) -> list[str]:
+    """src/lab/quic_server.sh verify as the user (it refuses root), in the host namespace; no network."""
+    return ["runuser", "-u", user, "--", str(LAB / "quic_server.sh"), "verify"]
+
+
 def nginx_conf_for(scheme: str, prefix: Path) -> Path:
     """The config nginx runs with: nginx.conf for http; the rendered HTTPS template for https."""
     return NGINX_CONF if scheme == "http" else prefix / "nginx_https.conf"
@@ -262,7 +285,7 @@ def cmd_tls_verify(user: str) -> list[str]:
 
 
 def server_port(scheme: str) -> int:
-    return tls_lab.TLS_PORT if scheme == "https" else 80
+    return tls_lab.TLS_PORT if scheme in ("https", QUIC_SCHEME) else 80
 
 
 def make_run_id(start: datetime, scenario: str, repetition: int, client: str = "curl") -> str:
@@ -290,6 +313,28 @@ def parse_verify_rtt(output: str) -> dict[str, dict]:
             fields = dict(kv.split("=", 1) for kv in m.group(3).split() if "=" in kv)
             out[m.group(2)] = {"verdict": m.group(1), **fields}
     return out
+
+
+_QUICVN_RE = re.compile(r"^(PASS|FAIL) QUICVN (v4|v6) (.*)$")
+
+
+def parse_verify_quic(output: str) -> dict[str, dict]:
+    """The QUICVN lines of verify.sh --quic: {"v4": {"verdict": "PASS", "median_ms": "20.61", ...}}."""
+    out = {}
+    for line in output.splitlines():
+        m = _QUICVN_RE.match(line.strip())
+        if m:
+            fields = dict(kv.split("=", 1) for kv in m.group(3).split() if "=" in kv)
+            out[m.group(2)] = {"verdict": m.group(1), **fields}
+    return out
+
+
+def verify_udp_block(pre_quic: dict, targets: dict) -> dict:
+    """quic.verify_udp: the pre-run UDP 443 probe per family (packet-level: QUIC Version Negotiation)."""
+    return {"method": ("src/lab/quic_vn_probe.py from hl-client: 1200-byte QUIC packets with a reserved version "
+                       "to the server's UDP 443, timed to the Version Negotiation reply; checked against the "
+                       "scenario's verify target"),
+            "observed": verify_observed(pre_quic, targets)}
 
 
 def measured_rtt_field(rtt: dict | None, target) -> dict:
@@ -375,21 +420,36 @@ def build_record(*, run_id: str, scenario_id: str, sc: dict, repetition: int, ru
                  returncode: int, stdout: str, stderr: str, pre_rtt: dict, pre_ok: bool, post_ok: bool,
                  pcap_rel: str, pcap_sha256: str, log_rel: str, timeline, capture_stats: dict,
                  client: str = "curl", client_info: dict | None = None, scheme: str = "http",
-                 tls_context: dict | None = None, link: dict | None = None) -> dict:
+                 tls_context: dict | None = None, link: dict | None = None, quic_context: dict | None = None,
+                 pre_quic: dict | None = None, seen_dcids: set[str] | None = None) -> dict:
     """tls_context (https only): {"trust": tls_lab.trust_block(...), "server_config": {...}}.
-    link (wifi-hwsim only): wifi_lab.link_block(...); the record is then schema 0.7. A veth run has none."""
+    link (wifi-hwsim only): wifi_lab.link_block(...); the record is then schema 0.7. A veth run has none.
+    quic_context (quic only): {"server": quic_lab.server_block(...), "server_addrs": (v4, v6)}; pre_quic is
+    the pre-run verify's QUICVN lines and seen_dcids the session's earlier original DCIDs. Schema 0.8."""
     spec = get_client(client, scheme)
     outcome = spec.outcome(returncode, stdout, stderr)
     report = outcome["client_report"]
 
     https = scheme == "https"
-    m = metrics.compute(timeline, metrics.TLS_PORT, tls=True) if https else metrics.compute(timeline)
-    obs, met = metrics.record_fields(m, timeline)
-    tls_block = None
-    if https:
-        met[TLS_METRIC], packet_tls = metrics.tls_fields(m)
-        tls_block = {"scheme": "https", "port": metrics.TLS_PORT, **packet_tls, **(tls_context or {})}
-    cc = metrics.cross_check(outcome, report, m)
+    quic = scheme == QUIC_SCHEME
+    tls_block = quic_block = None
+    if quic:
+        qctx = quic_context or {}
+        m = quic_metrics.compute(timeline, tuple(qctx.get("server_addrs", ())))
+        obs, met = quic_metrics.record_fields(m)
+        cc = quic_metrics.cross_check(outcome, report, m)
+        quic_block = quic_metrics.quic_block(m, seen_dcids, context={
+            "framing": quic_lab.FRAMING, "limitation": quic_lab.LIMITATION,
+            "server": qctx.get("server") or {},
+            "client_settings": quic_client_settings(spec, report),
+            "verify_udp": verify_udp_block(pre_quic or {}, dict(zip(("v4", "v6"), verify_targets(sc))))})
+    else:
+        m = metrics.compute(timeline, metrics.TLS_PORT, tls=True) if https else metrics.compute(timeline)
+        obs, met = metrics.record_fields(m, timeline)
+        if https:
+            met[TLS_METRIC], packet_tls = metrics.tls_fields(m)
+            tls_block = {"scheme": "https", "port": metrics.TLS_PORT, **packet_tls, **(tls_context or {})}
+        cc = metrics.cross_check(outcome, report, m)
     problem = capture_problem(capture_stats)
     if problem:
         cc["conflicts"].append({"field": "capture", "log_value": capture_stats,
@@ -399,7 +459,8 @@ def build_record(*, run_id: str, scenario_id: str, sc: dict, repetition: int, ru
 
     v4_t, v6_t = verify_targets(sc)
     record = {
-        "schema_version": HTTPS_SCHEMA_VERSION if https else LINK_SCHEMA_VERSION if link else SCHEMA_VERSION,
+        "schema_version": (QUIC_SCHEMA_VERSION if quic else HTTPS_SCHEMA_VERSION if https
+                           else LINK_SCHEMA_VERSION if link else SCHEMA_VERSION),
         "run_id": run_id,
         "scenario": {
             "id": scenario_id, "label": sc["label"], "repetition": repetition,
@@ -429,9 +490,28 @@ def build_record(*, run_id: str, scenario_id: str, sc: dict, repetition: int, ru
     }
     if tls_block is not None:
         record["tls"] = tls_block
+    if quic_block is not None:
+        record["quic"] = quic_block
     if link is not None:
         record["link"] = link
     return record
+
+
+def quic_client_settings(spec, report: dict) -> dict:
+    """quic.client_settings: what the runner asked Chromium for, and what its NetLog recorded (client log)."""
+    q = report.get("quic") or {}
+    netlog = q.get("netlog") or {}
+    counts = netlog.get("event_counts") or {}
+    return {
+        "forced_origin": client_chromium.QUIC_ORIGIN, "switch": client_chromium.FORCE_QUIC_SWITCH,
+        "happy_eyeballs_v3": "enabled (--enable-features=HappyEyeballsV3)" if getattr(spec, "hev3", False)
+        else "default (not set by the runner)",
+        "nav_timeout_ms": client_chromium.NAV_TIMEOUT_QUIC_MS,
+        "netlog_command_line": netlog.get("command_line"),
+        "netlog_active_field_trials": netlog.get("active_field_trials"),
+        "netlog_http_stream_pool_events": sum(v for k, v in counts.items() if k.startswith("HTTP_STREAM_POOL")),
+        "source": "Client log (the run's NetLog) for the netlog_* values; the rest is runner configuration",
+    }
 
 
 # --- execution ------------------------------------------------------------------------------
@@ -451,6 +531,10 @@ class Ctx:
     tls_context: dict | None = None   # https: the record's tls.trust and tls.server_config
     link: str = "veth"                # the lab link the session runs over (wifi_lab.LINK_CHOICES values)
     link_static: dict | None = None   # wifi-hwsim: wifi_state.sh static, read once per session
+    quic_context: dict | None = None  # quic: quic_lab.server_block and the lab server addresses
+    quic_config: Path | None = None   # quic: the rendered Caddy config
+    qlog_dir: Path | None = None      # quic pilot with --qlog: where the server writes qlog files
+    seen_dcids: set = field(default_factory=set)  # quic: original DCIDs of this session's earlier runs
 
     def chown(self, path: Path) -> None:
         try:
@@ -662,6 +746,35 @@ class Services:
         _wait_for(lambda: '"event": "listening"' in path.read_text(encoding="utf-8"), 5,
                   f"DNS server did not start (see {path})", self.dns)
 
+    def ensure_server(self, log: RunLog) -> None:
+        """nginx for http and https; Caddy (HTTP/3 only) for quic."""
+        if self.ctx.scheme == QUIC_SCHEME:
+            self.ensure_caddy(log)
+        else:
+            self.ensure_nginx(log)
+
+    def ensure_caddy(self, log: RunLog) -> None:
+        if self.nginx is not None and self.nginx.poll() is None:
+            return
+        argv = cmd_caddy(self.ctx.lab, self.ctx.user, self.ctx.quic_config, self.ctx.qlog_dir)
+        path = self.logs / f"{self.ctx.session_id}_caddy_stdout.log"
+        out = path.open("a", encoding="utf-8")
+        self.ctx.created.append(path)
+        log.write(f"+ {shlex.join(argv)} > {path}")
+        self.nginx = subprocess.Popen(argv, stdout=out, stderr=subprocess.STDOUT, env=self.ctx.env,
+                                      start_new_session=True)
+        lab = self.ctx.lab
+
+        def listening() -> bool:
+            ss = subprocess.run(["ip", "netns", "exec", lab["NS_SERVER"], "ss", "-Hlun"],
+                                capture_output=True, text=True, env=self.ctx.env).stdout
+            return quic_lab.udp_listening(ss, (lab["V4_ADDR_S"], lab["V6_ADDR_S"]))
+        _wait_for(listening, 10, f"Caddy did not start (see {path})", self.nginx)
+        tcp = subprocess.run(["ip", "netns", "exec", lab["NS_SERVER"], "ss", "-Hltn"],
+                             capture_output=True, text=True, env=self.ctx.env).stdout
+        if any(f":{p} " in line for line in tcp.splitlines() for p in (80, 443)):
+            raise OrchestratorError(f"a TCP listener on port 80 or 443 in hl-server during a QUIC session: {tcp!r}")
+
     def ensure_nginx(self, log: RunLog) -> None:
         if self.nginx is not None and self.nginx.poll() is None:
             return
@@ -789,8 +902,10 @@ def run_one(ctx: Ctx, client: str, sid: str, sc: dict, rep: int, base: dict, cli
         sh(ctx, netem_for("v4", sc["v4"]), log)
         sh(ctx, netem_for("v6", sc["v6"]), log)
         ctx.say(f"verifying {sid} with real pings (targets: IPv4 {v4_t}, IPv6 {v6_t})")
-        pre = sh(ctx, cmd_verify(v4_t, v6_t), log, check=False)
+        quic = ctx.scheme == QUIC_SCHEME
+        pre = sh(ctx, cmd_verify(v4_t, v6_t, quic), log, check=False)
         pre_ok, pre_rtt = pre.returncode == 0, parse_verify_rtt(pre.stdout)
+        pre_quic = parse_verify_quic(pre.stdout) if quic else None
         ctx.say(f"{'PASS' if pre_ok else 'FAIL'} {rtt_said(pre_rtt, {'v4': v4_t, 'v6': v6_t})}")
         if not pre_ok:
             raise OrchestratorError(f"pre-run verify failed for {run_id}; see {log_path}")
@@ -827,7 +942,7 @@ def run_one(ctx: Ctx, client: str, sid: str, sc: dict, rep: int, base: dict, cli
         ctx.say(f"restoring the baseline ({base['rtt_ms']} ms RTT on both links) and verifying it")
         restore_baseline(ctx, base["delay_ms_each_way"], log)
         applied = False
-        post = sh(ctx, cmd_verify(base["rtt_ms"], base["rtt_ms"]), log, check=False)
+        post = sh(ctx, cmd_verify(base["rtt_ms"], base["rtt_ms"], quic), log, check=False)
         post_ok = post.returncode == 0
         post_rtt = parse_verify_rtt(post.stdout)
         ctx.say(f"{'PASS' if post_ok else 'FAIL'} baseline {rtt_said(post_rtt, {})}")
@@ -863,7 +978,11 @@ def run_one(ctx: Ctx, client: str, sid: str, sc: dict, rep: int, base: dict, cli
         timeline=timeline, capture_stats=parse_tcpdump_stats(tcpdump_err),
         scheme=ctx.scheme, tls_context=ctx.tls_context,
         link=(wifi_lab.link_block(ctx.link_static or {}, wifi_pre, wifi_post)
-              if ctx.link == wifi_lab.WIFI else None))
+              if ctx.link == wifi_lab.WIFI else None),
+        quic_context=ctx.quic_context, pre_quic=pre_quic, seen_dcids=ctx.seen_dcids if quic else None)
+    if quic:
+        for a in (record["quic"]["attempts_detail"].get("value") or []):
+            ctx.seen_dcids.add(a["original_dcid"])
     if netlog is not None:
         record["outcome"]["client_report"]["netlog_path"] = (
             str(netlog.relative_to(REPO)) if netlog.exists() else None)
@@ -907,6 +1026,14 @@ def summary_line(r: dict, wall_s: float | None = None) -> str:
     def v(f):
         return f["value"] if f["status"] == "computed" else f["status"]
     secure = f"  secure_ms={v(met[TLS_METRIC])}" if TLS_METRIC in met else ""
+    if "quic" in r:
+        q = r["quic"]
+        return (f"{r['run_id']}  http={r['outcome']['http_status']}  win={v(obs['winning_family'])}  "
+                f"quic_setup_ms={v(met[quic_metrics.QUIC_SETUP])}  "
+                f"quic_inter_family_ms={v(met[quic_metrics.QUIC_INTER])}  "
+                f"failed/abandoned={v(obs['failed_or_abandoned_attempts'])}  retry={q['retry_packets']}  "
+                f"error={r['outcome']['error'] if not r['outcome']['success'] else None}  "
+                f"cross_checks={r['cross_checks']['status']}" + (f"  wall_s={wall_s:.2f}" if wall_s is not None else ""))
     return (f"{r['run_id']}  http={r['outcome']['http_status']}  win={v(obs['winning_family'])}  "
             f"setup_ms={v(met['tcp_setup_time_ms'])}{secure}  "
             f"inter_family_ms={v(met['inter_family_attempt_delay_ms'])}  "
@@ -929,6 +1056,17 @@ def dry_run(scenarios: dict, reps: int, user: str, lab: dict, client: str = "cur
         print(f"session start: {shlex.join(cmd_tls_verify(user))}")
         print(f"session start: render {tls_lab.NGINX_HTTPS_TEMPLATE.relative_to(REPO)} -> "
               f"{(dirs['nginx'] / 'nginx_https.conf').relative_to(REPO)}")
+    quic = scheme == QUIC_SCHEME
+    if quic:
+        print(f"Framing: results are {quic_lab.FRAMING}.")
+        gone = tls_lab.missing() + quic_lab.missing()
+        print("TLS material and QUIC server: " + ("complete" if not gone else
+              f"MISSING {', '.join(gone)}: run src/lab/tls.sh setup and src/lab/quic_server.sh install "
+              f"(as {user}, no sudo)"))
+        print(f"session start: {shlex.join(cmd_tls_verify(user))}")
+        print(f"session start: {shlex.join(cmd_quic_server_verify(user))}")
+        print(f"session start: render {quic_lab.TEMPLATE.relative_to(REPO)} -> "
+              f"{(dirs['nginx'] / 'caddy_quic.json').relative_to(REPO)}")
     if adaptive:
         lo, hi, w, f = adaptive_settings(adaptive)
         print(f"Adaptive repetitions per scenario: at least {lo}, at most {hi}; stop once the 95% bootstrap CI "
@@ -944,7 +1082,10 @@ def dry_run(scenarios: dict, reps: int, user: str, lab: dict, client: str = "cur
               "(C0 reference for the isolation check)")
     print(f"session start: {shlex.join(in_ns_as_user(lab['NS_CLIENT'], user, spec.version_argv()))}")
     print(f"session start: {shlex.join(cmd_dns(lab, user, {}))}")
-    print(f"session start: {shlex.join(cmd_nginx(lab, user, dirs['nginx'], nginx_conf_for(scheme, dirs['nginx'])))}")
+    if quic:
+        print(f"session start: {shlex.join(cmd_caddy(lab, user, dirs['nginx'] / 'caddy_quic.json'))}")
+    else:
+        print(f"session start: {shlex.join(cmd_nginx(lab, user, dirs['nginx'], nginx_conf_for(scheme, dirs['nginx'])))}")
     if demo:
         print(f"demo session: ID {new_session_id(datetime.now(timezone.utc), True)}, "
               f"everything under {DEMO_ROOT.relative_to(REPO)}/")
@@ -958,7 +1099,7 @@ def dry_run(scenarios: dict, reps: int, user: str, lab: dict, client: str = "cur
             ("dns", cmd_dns(lab, user, sc["dns"]["delay_ms"])),
             ("apply", netem_for("v4", sc["v4"])),
             ("apply", netem_for("v6", sc["v6"])),
-            ("verify", cmd_verify(*verify_targets(sc))),
+            ("verify", cmd_verify(*verify_targets(sc), quic)),
             ("ifmap", ["ip", "-n", lab["NS_CLIENT"], "-o", "link", "show"]),
             *([("linkstat", wifi_lab.cmd_state())] if link != "veth" else []),
             ("capture", cmd_tcpdump(lab["NS_CLIENT"], pcap, user)),
@@ -968,7 +1109,7 @@ def dry_run(scenarios: dict, reps: int, user: str, lab: dict, client: str = "cur
             *([("linkstat", wifi_lab.cmd_state())] if link != "veth" else []),
             ("restore", cmd_netem("v4", base["delay_ms_each_way"], 0)),
             ("restore", cmd_netem("v6", base["delay_ms_each_way"], 0)),
-            ("verify", cmd_verify(base["rtt_ms"], base["rtt_ms"])),
+            ("verify", cmd_verify(base["rtt_ms"], base["rtt_ms"], quic)),
         ]
         for label, argv in steps:
             print(f"  {label:8} {shlex.join(argv)}")
@@ -992,9 +1133,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--first-rep", type=int, default=1,
                    help="number of the first repetition (to complete a batch that stopped early)")
     p.add_argument("--dry-run", action="store_true", help="print the commands, execute nothing (no sudo needed)")
-    p.add_argument("--scheme", choices=SCHEMES, default="http",
-                   help="http (default, the plain-HTTP session as always) or https (TLS 1.3 on port 443; "
-                        "needs src/lab/tls.sh setup)")
+    p.add_argument("--scheme", choices=SCHEMES + (QUIC_SCHEME,), default="http",
+                   help="http (default, the plain-HTTP session as always), https (TLS 1.3 on port 443; "
+                        "needs src/lab/tls.sh setup) or quic (Chromium only, HTTP/3 with QUIC forced by a test "
+                        "flag; also needs src/lab/quic_server.sh install)")
+    p.add_argument("--pilot", action="store_true",
+                   help="mark the records as pilot runs (environment.purpose); no dataset uses them")
+    p.add_argument("--qlog", action="store_true", help="with --scheme quic --pilot: the server also writes qlog files")
     p.add_argument("--link", choices=tuple(wifi_lab.LINK_CHOICES), default="veth",
                    help="veth (default, the lab as always) or wifi (the wifi-hwsim variant: sudo src/lab/setup.sh "
                         "--link wifi first; plain HTTP only)")
@@ -1035,6 +1180,24 @@ def main(argv: list[str] | None = None) -> int:
         p.error("--scheme https is for curl and chromium; curl variants are measured over plain HTTP only")
     if args.scheme == "https" and args.link != "veth":
         p.error("--link wifi is measured over plain HTTP only")
+    cn = parse_client(args.client)
+    if args.scheme == QUIC_SCHEME:
+        if cn.implementation != "chromium":
+            p.error("--scheme quic is Chromium only (chromium or chromium@hev3): Ubuntu's curl 8.5.0 has no HTTP/3")
+        if args.link != "veth":
+            p.error("--scheme quic runs on the veth lab only (--link wifi is refused)")
+        if adaptive:
+            p.error("--reps-adaptive is not defined for QUIC runs (its rule reads the TCP setup time)")
+        out_of_scope = [s for s in args.scenario if s not in QUIC_SCENARIOS]
+        if out_of_scope:
+            p.error(f"--scheme quic: scenarios {', '.join(out_of_scope)} are not pre-registered "
+                    f"(QUIC scenarios: {', '.join(QUIC_SCENARIOS)})")
+    elif cn.implementation == "chromium" and cn.variant is not None:
+        p.error(f"{args.client} is measured over QUIC only (--scheme quic)")
+    if args.qlog and not (args.pilot and args.scheme == QUIC_SCHEME):
+        p.error("--qlog is for QUIC pilot runs only (--scheme quic --pilot)")
+    if args.pilot and args.demo:
+        p.error("--pilot and --demo are different purposes; use one")
     link = wifi_lab.LINK_CHOICES[args.link]
 
     try:
@@ -1044,10 +1207,12 @@ def main(argv: list[str] | None = None) -> int:
         if args.dry_run:
             dry_run(scenarios, args.reps, user, lab, args.client, adaptive, demo=args.demo, scheme=args.scheme,
                     link=link)
+            if args.pilot:
+                print(f"\nenvironment.purpose: {PILOT_PURPOSE}" + ("; server qlog on" if args.qlog else ""))
             return 0
         return run_session(args.scenario, args.reps, scenarios, lab, user, uid, gid, args.client,
                            first_rep=args.first_rep, adaptive=adaptive, demo=args.demo, scheme=args.scheme,
-                           link=link)
+                           link=link, pilot=args.pilot, qlog=args.qlog)
     except OrchestratorError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
@@ -1087,7 +1252,8 @@ def lab_link_mismatch(requested: str, wifi_up: bool) -> str | None:
 
 
 def run_session(ids, reps, scenarios, lab, user, uid, gid, client: str = "curl", first_rep: int = 1,
-                adaptive: tuple | None = None, demo: bool = False, scheme: str = "http", link: str = "veth") -> int:
+                adaptive: tuple | None = None, demo: bool = False, scheme: str = "http", link: str = "veth",
+                pilot: bool = False, qlog: bool = False) -> int:
     if not Path(f"/run/netns/{lab['NS_CLIENT']}").exists():
         raise OrchestratorError("lab is not up: run sudo src/lab/setup.sh"
                                 + (" --link wifi" if link == wifi_lab.WIFI else "") + " first")
@@ -1096,9 +1262,12 @@ def run_session(ids, reps, scenarios, lab, user, uid, gid, client: str = "curl",
     problem = lab_link_mismatch(link, wifi_up)
     if problem:
         raise OrchestratorError(problem)
-    if scheme == "https" and tls_lab.missing():
+    if scheme in ("https", QUIC_SCHEME) and tls_lab.missing():
         raise OrchestratorError(f"TLS material missing ({', '.join(tls_lab.missing())}): "
                                 f"run src/lab/tls.sh setup as {user} (no sudo) first")
+    if scheme == QUIC_SCHEME and quic_lab.missing():
+        raise OrchestratorError(f"QUIC server missing ({', '.join(quic_lab.missing())}): "
+                                f"run src/lab/quic_server.sh install as {user} (no sudo) first")
     env, removed = child_env_with_removed()
     session_id = new_session_id(datetime.now(timezone.utc), demo)
     ctx = Ctx(user=user, uid=uid, gid=gid, lab=lab, session_id=session_id, env=env, env_removed=removed,
@@ -1131,6 +1300,22 @@ def run_session(ids, reps, scenarios, lab, user, uid, gid, client: str = "curl",
                 "trust": tls_lab.trust_block(spec.name),
                 "server_config": {"template": str(tls_lab.NGINX_HTTPS_TEMPLATE.relative_to(REPO)),
                                   "rendered": str(conf.relative_to(REPO)), "rendered_sha256": conf_sha}}
+        if scheme == QUIC_SCHEME:
+            sh(ctx, cmd_tls_verify(user), session_log)            # stops the session on any FAIL
+            sh(ctx, cmd_quic_server_verify(user), session_log)    # binary, version, quic-go, config
+            conf, conf_sha = quic_lab.render_caddy_config(dirs["nginx"])
+            ctx.created += [conf, dirs["nginx"] / "logs"]
+            ctx.quic_config = conf
+            session_log.write(f"rendered {conf.relative_to(REPO)} sha256 {conf_sha}")
+            if qlog:
+                ctx.qlog_dir = dirs["lab"] / f"{session_id}_qlog"
+                ctx.qlog_dir.mkdir(parents=True, exist_ok=True)
+                ctx.chown(ctx.qlog_dir)
+                ctx.created.append(ctx.qlog_dir)
+            ctx.quic_context = {"server": {**quic_lab.server_block(conf_sha),
+                                           "rendered": str(conf.relative_to(REPO)),
+                                           "qlog": str(ctx.qlog_dir.relative_to(REPO)) if ctx.qlog_dir else None},
+                                "server_addrs": (lab["V4_ADDR_S"], lab["V6_ADDR_S"])}
         ctx.say(f"session {session_id}: reading the {client} version inside hl-client")
         out = sh(ctx, in_ns_as_user(lab["NS_CLIENT"], user, spec.version_argv()), session_log,
                  timeout=spec.timeout_s).stdout
@@ -1166,10 +1351,20 @@ def run_session(ids, reps, scenarios, lab, user, uid, gid, client: str = "curl",
             environment["server"] = (f"{nginx_version}, src/config/nginx_https.conf rendered per session "
                                      "(HTTP/1.1 over TLS 1.3 on port 443, keep-alive off, no session resumption)")
             environment["scheme"] = "https"
+        if scheme == QUIC_SCHEME:
+            server = ctx.quic_context["server"]
+            environment["server"] = (f"Caddy v{quic_lab.CADDY_VERSION} (quic-go {server['build_info'].get('quic_go')}), "
+                                     "src/config/caddy_quic.json rendered per session (HTTP/3 only on UDP 443, "
+                                     "TLS 1.3, no session tickets, no 0-RTT)")
+            environment["scheme"] = QUIC_SCHEME
+            environment["framing"] = quic_lab.FRAMING
+            environment["python_packages"] = {"cryptography": _package_version("cryptography")}
         if demo:
             environment["purpose"] = DEMO_PURPOSE
-        ctx.say(f"{client_version}; starting nginx and the lab DNS server in hl-server")
-        services.ensure_nginx(session_log)
+        if pilot:
+            environment["purpose"] = PILOT_PURPOSE
+        ctx.say(f"{client_version}; starting the server and the lab DNS server in hl-server")
+        services.ensure_server(session_log)
         for sid in ids:
             sc = scenarios[sid]
             setups: list[float | None] = []
@@ -1188,7 +1383,7 @@ def run_session(ids, reps, scenarios, lab, user, uid, gid, client: str = "curl",
                     break
                 t0 = time.monotonic()
                 services.ensure_dns(sc["dns"]["delay_ms"], session_log)
-                services.ensure_nginx(session_log)
+                services.ensure_server(session_log)
                 annotate = None
                 if adaptive:
                     def annotate(rec, prev=list(setups), prev_w=list(winners)):
@@ -1243,7 +1438,7 @@ def run_session(ids, reps, scenarios, lab, user, uid, gid, client: str = "curl",
         session_log.close()
         for path in ctx.created:
             ctx.chown(path)
-        for d in (dirs["nginx"] / "logs", dirs["nginx"] / "tmp"):
+        for d in (dirs["nginx"] / "logs", dirs["nginx"] / "tmp", *([ctx.qlog_dir] if ctx.qlog_dir else [])):
             for f in [d, *d.rglob("*")]:
                 ctx.chown(f)
     print(f"\n{len(records)} record(s) written; session log {session_log.path.relative_to(REPO)}")
@@ -1253,6 +1448,14 @@ def run_session(ids, reps, scenarios, lab, user, uid, gid, client: str = "curl",
     if status == 3:
         print("Some runs have log/pcap conflicts: review them before using the data.")
     return status
+
+
+def _package_version(name: str) -> str | None:
+    from importlib import metadata
+    try:
+        return metadata.version(name)
+    except metadata.PackageNotFoundError:
+        return None
 
 
 if __name__ == "__main__":
