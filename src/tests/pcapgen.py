@@ -141,3 +141,88 @@ def server_hello(version: int = 0x0304, hrr: bool = False, group: int = 0x001d, 
     body = (b"\x03\x03" + (HRR_RANDOM if hrr else bytes(range(32))) + b"\x00" + cipher.to_bytes(2, "big")
             + b"\x00" + len(ext).to_bytes(2, "big") + ext)
     return b"\x02" + len(body).to_bytes(3, "big") + body
+
+
+# --- QUIC (src/analysis/quic_packets.py) ------------------------------------------------------
+
+def quic_long(ptype_bits: int, dcid: bytes, scid: bytes, payload: bytes, pn: int = 0, version: int = 0x00000001,
+              token: bytes | None = None, keys=None) -> bytes:
+    """One long-header packet. ptype_bits is the 2-bit type (v1: 0 Initial, 1 0-RTT, 2 Handshake).
+    With keys (quic_packets.Keys) the packet is protected as an Initial; without, the payload stands
+    for ciphertext (Handshake and 0-RTT, which the parser never decrypts). A 2-byte packet number."""
+    from analysis.quic_packets import encode_varint, protect
+    first = 0xC0 | (ptype_bits << 4) | 0x01                          # packet number length 2
+    head = first.to_bytes(1, "big") + version.to_bytes(4, "big") + bytes([len(dcid)]) + dcid + bytes([len(scid)]) + scid
+    if token is not None:
+        head += encode_varint(len(token)) + token
+    tag = 16 if keys is not None else 0
+    length = (2 + len(payload) + tag) | 0x4000                       # always a 2-byte varint
+    head += length.to_bytes(2, "big")
+    pn_offset = len(head)
+    head += (pn & 0xFFFF).to_bytes(2, "big")
+    if keys is None:
+        return head + payload
+    return protect(head, pn_offset, pn, payload, keys)
+
+
+def quic_initial(dcid: bytes, scid: bytes, frames: bytes, pn: int = 0, keys=None, pad_to: int | None = 1200,
+                 original_dcid: bytes | None = None, server: bool = False) -> bytes:
+    """A protected Initial. keys default to the client's (or server's) Initial keys for original_dcid
+    (default: dcid). pad_to pads the payload with PADDING frames so the packet is that many bytes."""
+    from analysis.quic_packets import initial_keys
+    if keys is None:
+        ck, sk = initial_keys(original_dcid or dcid)
+        keys = sk if server else ck
+    token = None if server else b""
+    if pad_to:
+        bare = quic_long(0, dcid, scid, frames, pn, token=b"" if token is not None else None, keys=keys)
+        frames = frames + bytes(max(0, pad_to - len(bare)))
+    return quic_long(0, dcid, scid, frames, pn, token=token if token is not None else None, keys=keys)
+
+
+def crypto_frame(offset: int, data: bytes) -> bytes:
+    from analysis.quic_packets import encode_varint
+    return b"\x06" + encode_varint(offset) + encode_varint(len(data)) + data
+
+
+def ack_frame(largest: int) -> bytes:
+    return b"\x02" + bytes([largest]) + b"\x00\x00\x00"
+
+
+def quic_short(dcid: bytes, size: int = 60) -> bytes:
+    """A short-header (1-RTT) packet: first byte 0x40, the DCID, then stand-in ciphertext."""
+    return b"\x40" + dcid + (bytes(range(256)) * (size // 256 + 1))[:max(0, size - 1 - len(dcid))]
+
+
+def quic_handshake(c: str, s: str, sport: int, t0: int, rtt_ms: float = 20, dcid: bytes = bytes(range(8)),
+                   scid: bytes = b"\xc1" * 8, server_cid: bytes = b"\x5e" * 8, hello: bytes | None = None,
+                   complete: bool = True, initial_retx_ms: tuple[float, ...] = (), server_answers: bool = True,
+                   client_overhead_ms: float = 6.0) -> list[tuple[int, bytes]]:
+    """A client capture of one QUIC attempt: client Initial (ClientHello) at t0, optional retransmissions
+    of the same CRYPTO data at t0 + each initial_retx_ms, the server's Initial (ServerHello) + Handshake one
+    RTT after t0, then the client's Initial (ACK) + Handshake + 1-RTT coalesced client_overhead_ms later,
+    and server 1-RTT packets one RTT after that. complete=False stops after the server's first flight."""
+    from analysis.quic_packets import initial_keys
+    ch = hello if hello is not None else client_hello(400)
+    ck, sk = initial_keys(dcid)
+    frames = [(t0, ip_udp(c, s, sport, 443, quic_initial(dcid, scid, crypto_frame(0, ch), pn=0, keys=ck)))]
+    for k, retx in enumerate(initial_retx_ms, start=1):
+        frames.append((t0 + int(retx * MS), ip_udp(c, s, sport, 443,
+                                                   quic_initial(dcid, scid, crypto_frame(0, ch), pn=k, keys=ck))))
+    if not server_answers:
+        return frames
+    t_s = t0 + int(rtt_ms * MS)
+    sh = server_hello(group=0x001D, cipher=0x1301)
+    s_init = quic_initial(scid, server_cid, ack_frame(0) + crypto_frame(0, sh), pn=0, keys=sk, pad_to=None)
+    s_hs = quic_long(2, scid, server_cid, bytes(300), pn=0)
+    frames.append((t_s, ip_udp(s, c, 443, sport, s_init + s_hs)))
+    if not complete:
+        return frames
+    t_c = t_s + int(client_overhead_ms * MS)
+    c_init = quic_initial(server_cid, scid, ack_frame(0), pn=len(initial_retx_ms) + 1, keys=ck, pad_to=None)
+    c_hs = quic_long(2, server_cid, scid, bytes(60), pn=0)
+    dgram = c_init + c_hs + quic_short(server_cid, 80)
+    dgram += bytes(max(0, 1200 - len(dgram)))
+    frames.append((t_c, ip_udp(c, s, sport, 443, dgram)))
+    frames.append((t_c + int(rtt_ms * MS), ip_udp(s, c, 443, sport, quic_short(scid, 300))))
+    return frames

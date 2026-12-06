@@ -6,7 +6,9 @@ A client label is an implementation, optionally with a variant:
 
     curl            curl as installed, no Happy Eyeballs option given ("default (not set)")
     curl@he<N>      curl with --happy-eyeballs-timeout-ms N (N a whole number, 1-60000, no leading zero)
-    chromium        Chromium via Playwright (takes no variants)
+    chromium        Chromium via Playwright
+    chromium@hev3   Chromium with --enable-features=HappyEyeballsV3 (QUIC runs only, schema 0.8);
+                    everything else identical to chromium
 
 A variant is a configuration of an implementation, not another client: PS-028's "2 client
 implementations or versions" are curl and Chromium. Records keep the two apart (client.name is the
@@ -34,8 +36,9 @@ IMPLEMENTATIONS = ("curl", "chromium")
 HE_TIMEOUT_MIN_MS, HE_TIMEOUT_MAX_MS = 1, 60_000
 _VARIANT_RE = re.compile(r"he([1-9]\d*)")
 VARIANT_PATTERN = r"he[1-9]\d*"                 # for building other regexes
-CLIENT_LABEL_PATTERN = rf"curl(?:@{VARIANT_PATTERN})?|chromium"
-FILE_TOKEN_PATTERN = rf"curl(?:-{VARIANT_PATTERN})?|chromium"
+CHROMIUM_VARIANTS = ("hev3",)                  # chromium@hev3: --enable-features=HappyEyeballsV3
+CLIENT_LABEL_PATTERN = rf"curl(?:@{VARIANT_PATTERN})?|chromium(?:@hev3)?"
+FILE_TOKEN_PATTERN = rf"curl(?:-{VARIANT_PATTERN})?|chromium(?:-hev3)?"
 
 CORE_SCENARIOS = ("C0", "S1", "S2", "S3", "S4", "S5", "S6")
 OTHER_DEFINED_SCENARIOS = ("X1", "harness-test")   # reserved IDs that are not generated
@@ -72,8 +75,12 @@ def parse_client(label: str) -> ClientName:
         raise InvalidName(f"unknown client implementation {impl!r} in {label!r}; known: {', '.join(IMPLEMENTATIONS)}")
     if not sep:
         return ClientName(impl)
-    if impl != "curl":
-        raise InvalidName(f"{label!r}: {impl} takes no variants (only curl does, e.g. curl@he200)")
+    if impl == "chromium":
+        if variant not in CHROMIUM_VARIANTS:
+            raise InvalidName(f"{label!r}: chromium takes no variants other than "
+                              + ", ".join(f"chromium@{v}" for v in CHROMIUM_VARIANTS)
+                              + " (curl takes he<N>, e.g. curl@he200)")
+        return ClientName(impl, variant)
     m = _VARIANT_RE.fullmatch(variant)
     if not m:
         raise InvalidName(f"{label!r}: unknown variant {variant!r}; use he<N> for --happy-eyeballs-timeout-ms N")

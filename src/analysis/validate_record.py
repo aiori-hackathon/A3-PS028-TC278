@@ -1,4 +1,4 @@
-"""Validate HappyLab run records against schema versions 0.1-0.6.
+"""Validate HappyLab run records against schema versions 0.1-0.8.
 
 The schema is documented in docs/run_record_schema.md. Standard library only.
 
@@ -27,6 +27,8 @@ SCHEMA_VERSION = "0.5"
 HTTPS_SCHEMA_VERSION = "0.6"
 # Written for runs over the wifi-hwsim lab variant (orchestrate.py --link wifi; plain HTTP only).
 LINK_SCHEMA_VERSION = "0.7"
+# Written for QUIC runs (orchestrate.py --scheme quic; Chromium only, veth only).
+QUIC_SCHEMA_VERSION = "0.8"
 # 0.1 records (Milestone 1 harness runs) stay valid; 0.2 adds the required cross_checks block;
 # 0.3 adds two optional blocks: profile (measurement cost) and adaptive (stopping-rule state);
 # 0.4 adds the optional client.variant (curl@he<N>) and allows generated extension scenario IDs;
@@ -37,10 +39,22 @@ LINK_SCHEMA_VERSION = "0.7"
 # 0.7 adds the top-level link block, required in 0.7 and only there: a run over a lab link other than
 # the veth pair (wifi-hwsim). Every 0.5 rule applies to 0.7; a 0.7 run is plain HTTP (no tls block).
 # A record without a link block is a veth record (record_link).
-SUPPORTED_VERSIONS = {"0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7"}
-SINCE_0_3 = {"0.3", "0.4", "0.5", "0.6", "0.7"}
-SINCE_0_4 = {"0.4", "0.5", "0.6", "0.7"}
-SINCE_0_5 = {"0.5", "0.6", "0.7"}
+# 0.8 adds QUIC runs: the top-level quic block, required in 0.8 and only there, and the metrics
+# quic_setup_time_ms and quic_inter_family_attempt_delay_ms. In 0.8 tcp_setup_time_ms and
+# inter_family_attempt_delay_ms are 'not_applicable' (no TCP), packet_observations.attempts holds QUIC
+# attempts, there is no tls block, and the URL is https://. The only client is chromium or chromium@hev3.
+# Every 0.5 rule not named here applies to 0.8. Records of every earlier version validate unchanged.
+SUPPORTED_VERSIONS = {"0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8"}
+SINCE_0_3 = {"0.3", "0.4", "0.5", "0.6", "0.7", "0.8"}
+SINCE_0_4 = {"0.4", "0.5", "0.6", "0.7", "0.8"}
+SINCE_0_5 = {"0.5", "0.6", "0.7", "0.8"}
+QUIC_METRICS = ("quic_setup_time_ms", "quic_inter_family_attempt_delay_ms")
+QUIC_KEYS = {"port", "evidence", "hidden_by_protection", "version", "attempts_detail", "retry_packets",
+             "version_negotiation_packets", "zero_rtt_packets", "resumption_checks", "datagram_anomalies", "notes",
+             "framing", "limitation", "server", "client_settings", "verify_udp"}
+QUIC_COUNTS = ("retry_packets", "version_negotiation_packets", "zero_rtt_packets")
+QUIC_FRAMING = "with QUIC forced by --origin-to-force-quic-on (a test flag)"
+HEV3_FLAG = "--hev3"
 LINK_TYPES = {"veth", "wifi-hwsim"}
 LINK_KEYS = {"type", "label", "limitation", "static", "pre_capture", "post_capture", "band_deltas", "checks"}
 LINK_CHECKS = {"default_band_quiet", "client_qdisc_clean", "no_reassociation", "power_save_off", "rfkill_unblocked"}
@@ -129,7 +143,10 @@ def _require_keys(errors: list[str], path: str, obj: Any, keys: set[str]) -> boo
     return True
 
 
-def _check_attempt(errors: list[str], path: str, a: Any) -> None:
+def _check_attempt(errors: list[str], path: str, a: Any, quic: bool = False) -> None:
+    if quic:
+        _check_quic_attempt(errors, path, a)
+        return
     keys = {"family", "dst", "src_port", "first_syn_ns", "syn_retransmits", "result"}
     if not _require_keys(errors, path, a, keys):
         return
@@ -142,6 +159,64 @@ def _check_attempt(errors: list[str], path: str, a: Any) -> None:
             errors.append(f"{path}.{k}: must be a non-negative integer")
     if a.get("result") not in ATTEMPT_RESULTS:
         errors.append(f"{path}.result: must be one of {sorted(ATTEMPT_RESULTS)}")
+
+
+def _check_quic_attempt(errors: list[str], path: str, a: Any) -> None:
+    keys = {"family", "dst", "src_port", "original_dcid", "first_initial_ns", "initial_retransmits", "result"}
+    if not _require_keys(errors, path, a, keys):
+        return
+    if a.get("family") not in FAMILIES:
+        errors.append(f"{path}.family: must be one of {sorted(FAMILIES)}")
+    if not isinstance(a.get("dst"), str):
+        errors.append(f"{path}.dst: must be a string")
+    if not (isinstance(a.get("original_dcid"), str) and re.fullmatch(r"[0-9a-f]{0,40}", a["original_dcid"])):
+        errors.append(f"{path}.original_dcid: must be hex (at most 20 bytes)")
+    for k in ("src_port", "first_initial_ns"):
+        if k in a and not (_is_int(a[k]) and a[k] >= 0):
+            errors.append(f"{path}.{k}: must be a non-negative integer")
+    r = a.get("initial_retransmits")
+    if r is not None and not (_is_int(r) and r >= 0):
+        errors.append(f"{path}.initial_retransmits: must be a non-negative integer or null (no Initial decrypted)")
+    if a.get("result") not in ATTEMPT_RESULTS:
+        errors.append(f"{path}.result: must be one of {sorted(ATTEMPT_RESULTS)}")
+
+
+def _check_quic(errors: list[str], q: Any) -> None:
+    """The 0.8 quic block: packet-level QUIC facts plus the run's server and client QUIC settings."""
+    if not _require_keys(errors, "quic", q, QUIC_KEYS):
+        return
+    extra = q.keys() - QUIC_KEYS
+    if extra:
+        errors.append(f"quic: unexpected keys {sorted(extra)}")
+    if q.get("port") != 443:
+        errors.append("quic.port: must be 443")
+    if q.get("framing") != QUIC_FRAMING:
+        errors.append(f"quic.framing: must be {QUIC_FRAMING!r}")
+    for k in ("evidence", "hidden_by_protection", "limitation"):
+        if not (isinstance(q.get(k), str) and q[k]):
+            errors.append(f"quic.{k}: must be a non-empty string")
+    if "version" in q and _check_wrapped(errors, "quic.version", q["version"]) \
+            and not isinstance(q["version"]["value"], str):
+        errors.append("quic.version.value: must be a string")
+    if "attempts_detail" in q and _check_wrapped(errors, "quic.attempts_detail", q["attempts_detail"]) \
+            and not isinstance(q["attempts_detail"]["value"], list):
+        errors.append("quic.attempts_detail.value: must be a list")
+    for k in QUIC_COUNTS:
+        if k in q and not (_is_int(q[k]) and q[k] >= 0):
+            errors.append(f"quic.{k}: must be a non-negative integer")
+    rc = q.get("resumption_checks")
+    if not isinstance(rc, dict) or not rc:
+        errors.append("quic.resumption_checks: must be a non-empty object")
+    else:
+        for k, v in rc.items():
+            if _check_wrapped(errors, f"quic.resumption_checks.{k}", v) and not isinstance(v["value"], bool):
+                errors.append(f"quic.resumption_checks.{k}.value: must be true or false")
+    for k in ("datagram_anomalies", "notes"):
+        if not (isinstance(q.get(k), list) and all(isinstance(x, str) for x in q[k])):
+            errors.append(f"quic.{k}: must be a list of strings")
+    for k in ("server", "client_settings", "verify_udp"):
+        if not isinstance(q.get(k), dict):
+            errors.append(f"quic.{k}: must be an object")
 
 
 def _check_cross_checks(errors: list[str], cc: Any) -> None:
@@ -313,12 +388,35 @@ def _check_verify_observed(errors: list[str], vo: Any) -> None:
                 errors.append(f"{p}.observed.{k}: must be a non-negative number or null")
 
 
-def _check_variant(errors: list[str], cl: dict) -> None:
-    """client.variant (0.4): a curl variant must say so in its config and pass the flag; plain curl must not."""
+def _check_variant(errors: list[str], cl: dict, version: str | None = None) -> None:
+    """client.variant (0.4): a curl variant must say so in its config and pass the flag; plain curl must not.
+    chromium@hev3 (0.8 only): the runner gets --hev3 and the config says HappyEyeballsV3 is enabled."""
     variant = cl.get("variant")
     argv = cl.get("argv") if isinstance(cl.get("argv"), list) else []
     cfg = cl.get("config") if isinstance(cl.get("config"), dict) else {}
     flag_values = [argv[i + 1] for i, a in enumerate(argv[:-1]) if a == HE_FLAG]
+    if cl.get("name") == "chromium" and ("variant" in cl or version == QUIC_SCHEMA_VERSION):
+        hev3 = cfg.get("happy_eyeballs_v3") if isinstance(cfg.get("happy_eyeballs_v3"), dict) else {}
+        setting = hev3.get("setting") if isinstance(hev3.get("setting"), str) else ""
+        if "variant" in cl:
+            try:
+                parse_client(f"chromium@{variant}")
+            except InvalidName as exc:
+                errors.append(f"client.variant: {exc}")
+                return
+            if version != QUIC_SCHEMA_VERSION:
+                errors.append(f"client.variant: chromium@{variant} is measured over QUIC only "
+                              f"(schema {QUIC_SCHEMA_VERSION})")
+            if argv.count(HEV3_FLAG) != 1:
+                errors.append(f"client.argv: variant {variant} needs exactly one '{HEV3_FLAG}'")
+            if not setting.startswith("enabled"):
+                errors.append("client.config.happy_eyeballs_v3.setting: must say 'enabled ...' for chromium@hev3")
+        else:
+            if HEV3_FLAG in argv:
+                errors.append(f"client.argv: '{HEV3_FLAG}' given but client.variant is missing")
+            if not setting.startswith("default"):
+                errors.append("client.config.happy_eyeballs_v3.setting: must say 'default ...' for plain chromium")
+        return
     if "variant" in cl:
         if not isinstance(variant, str):
             errors.append("client.variant: must be a string such as 'he200' (leave the key out for no variant)")
@@ -407,9 +505,10 @@ def validate(record: Any) -> list[str]:
     missing = top_keys - record.keys()
     if missing:
         errors.append(f"record: missing {sorted(missing)}")
+    quic = version == QUIC_SCHEMA_VERSION
     allowed = top_keys | (OPTIONAL_KEYS_0_3 if version in SINCE_0_3 else set()) | (
         {"tls"} if version == HTTPS_SCHEMA_VERSION else set()) | (
-        {"link"} if version == LINK_SCHEMA_VERSION else set())
+        {"link"} if version == LINK_SCHEMA_VERSION else set()) | ({"quic"} if quic else set())
     extra = record.keys() - allowed
     if extra:
         errors.append(f"record: unexpected keys {sorted(extra)}")
@@ -420,6 +519,11 @@ def validate(record: Any) -> list[str]:
             errors.append(f"link: required in schema {LINK_SCHEMA_VERSION}")
         else:
             _check_link(errors, record["link"])
+    if quic:
+        if "quic" not in record:
+            errors.append(f"quic: required in schema {QUIC_SCHEMA_VERSION}")
+        else:
+            _check_quic(errors, record["quic"])
     if version in SINCE_0_3:
         if "profile" in record:
             _check_profile(errors, record["profile"])
@@ -462,7 +566,7 @@ def validate(record: Any) -> list[str]:
         extra_cl = cl.keys() - {"name", "version", "argv", "config"} - ({"variant"} if version in SINCE_0_4 else set())
         if extra_cl:
             errors.append(f"client: unexpected keys {sorted(extra_cl)}")
-        _check_variant(errors, cl)
+        _check_variant(errors, cl, version)
         if not (isinstance(cl.get("version"), str) and cl.get("version")):
             errors.append("client.version: must be a non-empty string")
         argv = cl.get("argv")
@@ -561,7 +665,7 @@ def validate(record: Any) -> list[str]:
                 errors.append("packet_observations.attempts.value: must be a list")
             else:
                 for i, a in enumerate(val):
-                    _check_attempt(errors, f"packet_observations.attempts.value[{i}]", a)
+                    _check_attempt(errors, f"packet_observations.attempts.value[{i}]", a, quic)
         p = "packet_observations.failed_or_abandoned_attempts"
         if "failed_or_abandoned_attempts" in po and _check_wrapped(
                 errors, p, po["failed_or_abandoned_attempts"]):
@@ -572,7 +676,12 @@ def validate(record: Any) -> list[str]:
     # tls (0.6): an HTTPS run has the tls block and the secure-connection metric; a plain-HTTP run has neither
     has_tls = "tls" in record
     url = (cl.get("config") or {}).get("url") if isinstance(cl, dict) and isinstance(cl.get("config"), dict) else None
-    if has_tls:
+    if quic:
+        if isinstance(cl, dict) and cl.get("name") != "chromium":
+            errors.append("client.name: QUIC runs (schema 0.8) are Chromium only")
+        if not (isinstance(url, str) and url.startswith("https://")):
+            errors.append("client.config.url: a QUIC run fetches an https:// URL")
+    elif has_tls:
         _check_tls(errors, record["tls"])
         if isinstance(url, str) and not url.startswith("https://"):
             errors.append("tls: present but client.config.url is not https://")
@@ -583,7 +692,7 @@ def validate(record: Any) -> list[str]:
 
     # metrics
     me = record.get("metrics")
-    metric_keys = METRIC_KEYS | ({TLS_METRIC} if has_tls else set())
+    metric_keys = METRIC_KEYS | ({TLS_METRIC} if has_tls else set()) | (set(QUIC_METRICS) if quic else set())
     if _require_keys(errors, "metrics", me, metric_keys):
         extra = me.keys() - metric_keys
         if extra:
@@ -595,8 +704,13 @@ def validate(record: Any) -> list[str]:
                 v = me[k]["value"]
                 if not _is_number(v):
                     errors.append(f"{p}.value: must be a number")
-                elif (k in NON_NEGATIVE_METRICS or k == TLS_METRIC) and v < 0:
+                elif (k in NON_NEGATIVE_METRICS or k == TLS_METRIC or k in QUIC_METRICS) and v < 0:
                     errors.append(f"{p}.value: must be >= 0")
+        if quic:
+            for k in ("tcp_setup_time_ms", "inter_family_attempt_delay_ms"):
+                f = me.get(k)
+                if isinstance(f, dict) and f.get("status") != "not_applicable":
+                    errors.append(f"metrics.{k}: must be 'not_applicable' in a QUIC run (schema {QUIC_SCHEMA_VERSION})")
         pen = me.get("scenario_penalty_ms")
         if isinstance(pen, dict) and pen.get("status") != "not_applicable":
             errors.append("metrics.scenario_penalty_ms: must be 'not_applicable' in a per-run record")
@@ -648,7 +762,10 @@ def _rfkill_detail(link: dict) -> str:
 
 
 def record_scheme(record: dict) -> str:
-    """'https' for a run with a tls block (schema 0.6), else 'http' (every record before 0.6)."""
+    """'quic' for a run with a quic block (schema 0.8), 'https' for one with a tls block (schema 0.6), else
+    'http' (every other record)."""
+    if isinstance(record, dict) and "quic" in record:
+        return "quic"
     return "https" if isinstance(record, dict) and "tls" in record else "http"
 
 
