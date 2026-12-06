@@ -1,5 +1,10 @@
-# Run-record schema (version 0.7)
+# Run-record schema (version 0.8)
 
+Version 0.8 adds QUIC runs (`orchestrate.py --scheme quic`, Chromium only, veth lab only): the top-level
+`quic` block, required in 0.8 and only there, and two new metrics, `quic_setup_time_ms` and
+`quic_inter_family_attempt_delay_ms` (see [QUIC runs](#quic-runs-08)). In a 0.8 record the TCP metrics
+are `not_applicable`; none is redefined. Records of every earlier version are written and validated
+exactly as before.
 Version 0.7 adds runs over the wifi-hwsim lab variant (`orchestrate.py --link wifi`): the top-level
 `link` block, required in 0.7 and only there (see [Runs over the wifi-hwsim link](#runs-over-the-wifi-hwsim-link-07)).
 A 0.7 run is plain HTTP; every 0.5 rule applies to it. Veth runs are written exactly as before
@@ -66,7 +71,7 @@ So a null always says *why* it is null, and "not observed" is never confused wit
 
 | Key | Type | Notes |
 |---|---|---|
-| `schema_version` | string | `"0.5"` for plain-HTTP runs, `"0.6"` for HTTPS runs, `"0.7"` for runs over the wifi-hwsim link (`"0.4"`, `"0.3"`, `"0.2"` and `"0.1"` accepted for old records) |
+| `schema_version` | string | `"0.5"` for plain-HTTP runs, `"0.6"` for HTTPS runs, `"0.7"` for runs over the wifi-hwsim link, `"0.8"` for QUIC runs (`"0.4"`, `"0.3"`, `"0.2"` and `"0.1"` accepted for old records) |
 | `run_id` | string | `<UTC yyyymmddThhmmssZ>_<scenario>_<client>_r<NN>`, e.g. `20261026T101500Z_C0_curl_r01`. `<client>` is the client label in its file-name form (`@` written as `-`), e.g. `20261121T101500Z_S1_curl-he200_r01` |
 | `scenario` | object | see below |
 | `client` | object | see below |
@@ -81,6 +86,7 @@ So a null always says *why* it is null, and "not observed" is never confused wit
 | `adaptive` | object | 0.3 and later, optional: present only in adaptive sessions, see below |
 | `tls` | object | 0.6 only, required for an `https://` run and absent otherwise, see [HTTPS runs](#https-runs-06) |
 | `link` | object | 0.7 only, required there: the lab link when it is not the veth pair, see [Runs over the wifi-hwsim link](#runs-over-the-wifi-hwsim-link-07) |
+| `quic` | object | 0.8 only, required there: QUIC packet-level facts and the run's QUIC settings, see [QUIC runs](#quic-runs-08) |
 
 ### `scenario`
 
@@ -417,3 +423,141 @@ impaired, the unimpaired family's 50-ping median within 1 ms of its own C0 refer
 session) and four
 classification lines (during each family's pings, only that family's band grew). See
 `src/lab/verify.sh`.
+
+## QUIC runs (0.8)
+
+`orchestrate.py --client chromium|chromium@hev3 --scheme quic` fetches `https://www.hl.test/chromium.html`
+over HTTP/3. All results are **with QUIC forced by --origin-to-force-quic-on (a test flag)**: the runner
+passes `--origin-to-force-quic-on=www.hl.test:443` and not `--disable-quic`, and the lab server (Caddy
+v2.11.9, `src/config/caddy_quic.json`, installed by `src/lab/quic_server.sh`) offers HTTP/3 only, with no
+TCP listener. These runs say nothing about normal browsing, where Chromium learns HTTP/3 from Alt-Svc
+or an HTTPS DNS record and TCP stays available. `chromium@hev3` adds `--enable-features=HappyEyeballsV3`
+and is otherwise identical. Only C0, S1, S2, S3 and S6 are run (pre-registered in `docs/findings/quic.md`),
+on the veth lab only.
+
+A load that never connects is a valid outcome. Chromium's error goes to `outcome.error` (Client log),
+`outcome.success` is false, and the record is written and validated like any other run.
+
+### What the capture shows of QUIC, and what it hides
+
+Packet-level (pcap): the QUIC headers of every UDP 443 datagram (long or short form, version, packet
+type, connection IDs, and the Length field that separates coalesced packets).
+
+The client's and server's Initial packets are protected with keys derived from a public salt and the
+client's first Destination Connection ID (RFC 9001 section 5.2). The parser therefore decrypts them
+(`src/analysis/quic_packets.py`, `cryptography`): packet numbers, CRYPTO offsets, the ClientHello and
+ServerHello, and any Initial CONNECTION_CLOSE.
+
+Header protection hides the packet number and the low bits of the first byte. Handshake and 1-RTT
+packets cannot be decrypted from the capture, so the certificate, the Finished messages, any session
+ticket, the HTTP request, the response and its status are not visible. Which 1-RTT packet carries
+what is interpretation.
+
+### Attempts, winner and results (`src/analysis/quic_metrics.py`)
+
+- **Attempt**: one client 4-tuple plus the client's original DCID (the DCID of its first Initial).
+- **Initial retransmission**: a client Initial whose CRYPTO data had all been sent before on that
+  attempt (`initial_retransmits`; `null` if no client Initial could be decrypted).
+- **Winner**: the attempt that carries client 1-RTT (short-header) packets. If two attempts carry
+  them, the run is ambiguous, and `winning_family` and `quic_setup_time_ms` are `not_yet_computed`.
+- **Result**:
+  - `won`: the winning attempt.
+  - `failed`: an ICMP error came from the attempt's server address, or the server sent an Initial
+    CONNECTION_CLOSE.
+  - `abandoned`: any other attempt, when there is a winner.
+  - `no_reply`: otherwise.
+- **Unexpected traffic** (a cross-check conflict): any TCP; UDP that is neither DNS nor QUIC to port
+  443; QUIC to an address that is not a lab server address; any Retry, Version Negotiation or 0-RTT
+  packet.
+
+In 0.8, `packet_observations.attempts` holds QUIC attempts, each with `family`, `dst`, `src_port`,
+`original_dcid` (hex), `first_initial_ns`, `initial_retransmits` and `result`.
+
+### New metrics (project metrics, new names)
+
+| Key | Definition |
+|---|---|
+| `quic_setup_time_ms` | From the run's first client Initial to the first client 1-RTT packet on the winning attempt. `not_observed` when no attempt won. DNS is separate: `dns_time_ms` is measured as for TCP, with the first Initial in place of the first SYN |
+| `quic_inter_family_attempt_delay_ms` | The second family's first client Initial minus the first family's first client Initial. `not_observed` if only one family sent an Initial |
+
+In 0.8, `tcp_setup_time_ms` and `inter_family_attempt_delay_ms` are `not_applicable`; their definitions
+are unchanged.
+
+`quic_setup_time_ms` ends at the client's first 1-RTT packet, which the client sends after the server's
+first flight (Initial and Handshake). With no loss it is about one RTT plus the client's processing.
+It does not compare one-to-one with TCP setup time, which ends at the ACK of a TCP handshake and
+includes no TLS.
+
+### `quic` block
+
+| Key | Type | Notes |
+|---|---|---|
+| `port` | int | 443 |
+| `framing` | string | Exactly `with QUIC forced by --origin-to-force-quic-on (a test flag)` |
+| `limitation` | string | What these runs cannot show (normal browsing, Alt-Svc, TCP fallback) |
+| `evidence`, `hidden_by_protection` | string | What the capture shows and what it hides (see above) |
+| `version` | wrapped string | QUIC version(s) in the client Initials, e.g. `QUIC v1 (RFC 9000)` |
+| `attempts_detail` | wrapped list | One entry per attempt; contents listed below the table |
+| `retry_packets`, `version_negotiation_packets`, `zero_rtt_packets` | int | Counted in the capture; all must be 0 |
+| `resumption_checks` | object of wrapped booleans | Packet-level; checks listed below the table |
+| `datagram_anomalies` | list of strings | E.g. a client Initial datagram under 1200 bytes, a datagram larger than the link MTU (GSO), an undecodable header |
+| `notes` | list of strings | E.g. why a run is ambiguous |
+| `server` | object | The Caddy server and its configuration; contents listed below the table |
+| `client_settings` | object | What the runner asked Chromium for and what its NetLog recorded; contents listed below the table |
+| `verify_udp` | object | The pre-run UDP 443 probe per family (`verify.sh --quic`, `src/lab/quic_vn_probe.py`). It sends 1200-byte QUIC packets with a reserved version and times the server's Version Negotiation reply. The result is checked against the same targets as the ICMP RTT |
+
+Each `attempts_detail` entry holds:
+
+- everything in `packet_observations.attempts`, plus the QUIC version, the server SCIDs and the
+  datagram counts;
+- times in ms after the run's first client Initial: each client Initial datagram, each retransmission,
+  the first server packet, Initial and Handshake, the first client Handshake, the first client and
+  server 1-RTT packets, and the last client packet;
+- the decrypted Initial packets (packet number and frame summary);
+- the ClientHello (size, SNI, ALPN, offered versions, key-share groups, `pre_shared_key`,
+  `early_data`, extensions) and the ServerHello;
+- any Initial CONNECTION_CLOSE, the 0-RTT, Retry and Version Negotiation counts, and any decryption
+  errors.
+
+`resumption_checks` holds five booleans:
+
+- `no_client_0rtt_packets`
+- `client_hello_without_pre_shared_key`
+- `client_hello_without_early_data`
+- `server_hello_without_pre_shared_key`
+- `original_dcids_new_in_session`: no original DCID repeats one from an earlier run in the session.
+
+`server` holds:
+
+- the Caddy version, the binary's SHA-256 and `build_info` (Go, Caddy and quic-go versions);
+- the rendered config and its SHA-256;
+- the settings: h3 only, TLS 1.3, x25519, session tickets disabled, 0-RTT refused, GSO off;
+- the lab certificate fingerprints;
+- `qlog` (pilot only);
+- `retry`: when the server would send a Retry, given as an Interpretation from Caddy's source
+  (`listeners.go:474-480`). The packet-level evidence is `retry_packets`.
+
+`client_settings` holds:
+
+- the forced origin and the switch that forces it;
+- the HappyEyeballsV3 state (`enabled (...)` for chromium@hev3, `default (...)` otherwise);
+- the navigation limit (60 s);
+- from the run's NetLog (Client log): the verbatim command line, the active field trials, and the
+  count of `HTTP_STREAM_POOL_*` events.
+
+`client.config.happy_eyeballs_v3.setting` starts with `enabled` for chromium@hev3 and with `default`
+for plain chromium. The validator checks both against the runner arguments (`--hev3`).
+
+### Winner, cross-checks and the client report
+
+The HTTP status is encrypted, so on the capture side a run succeeded when the winning attempt's client
+1-RTT packets are followed by server 1-RTT packets. Each of these is a conflict:
+
+- the client reports success, but the capture shows no such exchange;
+- the client reports failure, but the capture shows one;
+- the connected address the client reports (`remote_ip`) is not the winning attempt's destination;
+- the capture contains unexpected traffic.
+
+In 0.8 only, the client report has a `quic` key with the NetLog summary (`client_chromium.netlog_quic`):
+the command line, the field trials, the QUIC and stream-pool event counts, and the parameters of any
+QUIC session close. It is a Client log, never packet-level evidence.
