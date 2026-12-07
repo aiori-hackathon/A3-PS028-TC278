@@ -1,0 +1,5824 @@
+{
+ "preregistration": "docs/findings/adaptive_timeout_preregistration.md",
+ "provenance": {
+  "dataset": "he-sweep",
+  "runs_used": 240,
+  "curl_version": [
+   "curl 8.5.0 (x86_64-pc-linux-gnu) libcurl/8.5.0 OpenSSL/3.0.13 zlib/1.3 brotli/1.1.0 zstd/1.5.5 libidn2/2.3.7 libpsl/0.21.2 (+libidn2/2.3.7) libssh/0.10.6/openssl/zlib nghttp2/1.59.0 librtmp/2.3 OpenLDAP/2.6.10"
+  ],
+  "code_versions": [
+   "9a6de27"
+  ]
+ },
+ "evidence": {
+  "slot": "Packet-level (pcap)",
+  "sequence_metrics": "Derived (pcap − lab RTT)",
+  "why": "Interpretation"
+ },
+ "grid_ms": [
+  50,
+  100,
+  150,
+  200,
+  250,
+  300,
+  400,
+  500
+ ],
+ "cells": [
+  {
+   "condition": "C0",
+   "order": "v6-first",
+   "wait_ms": 50,
+   "runs": 10,
+   "median_setup_ms": 20.892,
+   "winners": [
+    "v6"
+   ],
+   "syns": [
+    1
+   ],
+   "below_rfc_min": true
+  },
+  {
+   "condition": "C0",
+   "order": "v6-first",
+   "wait_ms": 100,
+   "runs": 10,
+   "median_setup_ms": 20.575,
+   "winners": [
+    "v6"
+   ],
+   "syns": [
+    1
+   ],
+   "below_rfc_min": false
+  },
+  {
+   "condition": "C0",
+   "order": "v6-first",
+   "wait_ms": 150,
+   "runs": 10,
+   "median_setup_ms": 20.582,
+   "winners": [
+    "v6"
+   ],
+   "syns": [
+    1
+   ],
+   "below_rfc_min": false
+  },
+  {
+   "condition": "C0",
+   "order": "v6-first",
+   "wait_ms": 200,
+   "runs": 10,
+   "median_setup_ms": 20.709,
+   "winners": [
+    "v6"
+   ],
+   "syns": [
+    1
+   ],
+   "below_rfc_min": false
+  },
+  {
+   "condition": "C0",
+   "order": "v6-first",
+   "wait_ms": 250,
+   "runs": 10,
+   "median_setup_ms": 20.566,
+   "winners": [
+    "v6"
+   ],
+   "syns": [
+    1
+   ],
+   "below_rfc_min": false
+  },
+  {
+   "condition": "C0",
+   "order": "v6-first",
+   "wait_ms": 300,
+   "runs": 10,
+   "median_setup_ms": 20.587,
+   "winners": [
+    "v6"
+   ],
+   "syns": [
+    1
+   ],
+   "below_rfc_min": false
+  },
+  {
+   "condition": "C0",
+   "order": "v6-first",
+   "wait_ms": 400,
+   "runs": 10,
+   "median_setup_ms": 20.115,
+   "winners": [
+    "v6"
+   ],
+   "syns": [
+    1
+   ],
+   "below_rfc_min": false
+  },
+  {
+   "condition": "C0",
+   "order": "v6-first",
+   "wait_ms": 500,
+   "runs": 10,
+   "median_setup_ms": 20.43,
+   "winners": [
+    "v6"
+   ],
+   "syns": [
+    1
+   ],
+   "below_rfc_min": false
+  },
+  {
+   "condition": "S1",
+   "order": "v6-first",
+   "wait_ms": 50,
+   "runs": 10,
+   "median_setup_ms": 71.577,
+   "winners": [
+    "v4"
+   ],
+   "syns": [
+    2
+   ],
+   "below_rfc_min": true
+  },
+  {
+   "condition": "S1",
+   "order": "v6-first",
+   "wait_ms": 100,
+   "runs": 10,
+   "median_setup_ms": 121.808,
+   "winners": [
+    "v4"
+   ],
+   "syns": [
+    2
+   ],
+   "below_rfc_min": false
+  },
+  {
+   "condition": "S1",
+   "order": "v6-first",
+   "wait_ms": 150,
+   "runs": 10,
+   "median_setup_ms": 171.798,
+   "winners": [
+    "v4"
+   ],
+   "syns": [
+    2
+   ],
+   "below_rfc_min": false
+  },
+  {
+   "condition": "S1",
+   "order": "v6-first",
+   "wait_ms": 200,
+   "runs": 10,
+   "median_setup_ms": 221.959,
+   "winners": [
+    "v4"
+   ],
+   "syns": [
+    2
+   ],
+   "below_rfc_min": false
+  },
+  {
+   "condition": "S1",
+   "order": "v6-first",
+   "wait_ms": 250,
+   "runs": 10,
+   "median_setup_ms": 271.887,
+   "winners": [
+    "v4"
+   ],
+   "syns": [
+    2
+   ],
+   "below_rfc_min": false
+  },
+  {
+   "condition": "S1",
+   "order": "v6-first",
+   "wait_ms": 300,
+   "runs": 10,
+   "median_setup_ms": 322.889,
+   "winners": [
+    "v4"
+   ],
+   "syns": [
+    2
+   ],
+   "below_rfc_min": false
+  },
+  {
+   "condition": "S1",
+   "order": "v6-first",
+   "wait_ms": 400,
+   "runs": 10,
+   "median_setup_ms": 422.193,
+   "winners": [
+    "v4"
+   ],
+   "syns": [
+    2
+   ],
+   "below_rfc_min": false
+  },
+  {
+   "condition": "S1",
+   "order": "v6-first",
+   "wait_ms": 500,
+   "runs": 10,
+   "median_setup_ms": 522.99,
+   "winners": [
+    "v4"
+   ],
+   "syns": [
+    2
+   ],
+   "below_rfc_min": false
+  },
+  {
+   "condition": "S3",
+   "order": "v6-first",
+   "wait_ms": 50,
+   "runs": 10,
+   "median_setup_ms": 71.812,
+   "winners": [
+    "v4"
+   ],
+   "syns": [
+    2
+   ],
+   "below_rfc_min": true
+  },
+  {
+   "condition": "S3",
+   "order": "v6-first",
+   "wait_ms": 100,
+   "runs": 10,
+   "median_setup_ms": 121.808,
+   "winners": [
+    "v4"
+   ],
+   "syns": [
+    2
+   ],
+   "below_rfc_min": false
+  },
+  {
+   "condition": "S3",
+   "order": "v6-first",
+   "wait_ms": 150,
+   "runs": 10,
+   "median_setup_ms": 170.827,
+   "winners": [
+    "v6"
+   ],
+   "syns": [
+    2
+   ],
+   "below_rfc_min": false
+  },
+  {
+   "condition": "S3",
+   "order": "v6-first",
+   "wait_ms": 200,
+   "runs": 10,
+   "median_setup_ms": 170.976,
+   "winners": [
+    "v6"
+   ],
+   "syns": [
+    1
+   ],
+   "below_rfc_min": false
+  },
+  {
+   "condition": "S3",
+   "order": "v6-first",
+   "wait_ms": 250,
+   "runs": 10,
+   "median_setup_ms": 170.942,
+   "winners": [
+    "v6"
+   ],
+   "syns": [
+    1
+   ],
+   "below_rfc_min": false
+  },
+  {
+   "condition": "S3",
+   "order": "v6-first",
+   "wait_ms": 300,
+   "runs": 10,
+   "median_setup_ms": 170.969,
+   "winners": [
+    "v6"
+   ],
+   "syns": [
+    1
+   ],
+   "below_rfc_min": false
+  },
+  {
+   "condition": "S3",
+   "order": "v6-first",
+   "wait_ms": 400,
+   "runs": 10,
+   "median_setup_ms": 170.94,
+   "winners": [
+    "v6"
+   ],
+   "syns": [
+    1
+   ],
+   "below_rfc_min": false
+  },
+  {
+   "condition": "S3",
+   "order": "v6-first",
+   "wait_ms": 500,
+   "runs": 10,
+   "median_setup_ms": 170.847,
+   "winners": [
+    "v6"
+   ],
+   "syns": [
+    1
+   ],
+   "below_rfc_min": false
+  }
+ ],
+ "effective_sample": "10 measured runs per cell; the bootstrap resamples runs within cells, never sequences",
+ "families": {
+  "A": {
+   "note": "IPv6 outage and recovery",
+   "spec": [
+    [
+     "C0",
+     20
+    ],
+    [
+     "S1",
+     20
+    ],
+    [
+     "C0",
+     20
+    ]
+   ]
+  },
+  "B": {
+   "note": "IPv6 slower but working",
+   "spec": [
+    [
+     "C0",
+     20
+    ],
+    [
+     "S3",
+     20
+    ],
+    [
+     "C0",
+     20
+    ]
+   ]
+  },
+  "C": {
+   "note": "broken IPv6 recovers through a slow phase",
+   "spec": [
+    [
+     "S1",
+     20
+    ],
+    [
+     "S3",
+     20
+    ],
+    [
+     "C0",
+     20
+    ]
+   ]
+  },
+  "D": {
+   "note": "Markov, mean dwell 10",
+   "spec": {
+    "markov": [
+     "C0",
+     "S1",
+     "S3"
+    ],
+    "dwell": 10
+   }
+  },
+  "E": {
+   "note": "Markov, mean dwell 3",
+   "spec": {
+    "markov": [
+     "C0",
+     "S1",
+     "S3"
+    ],
+    "dwell": 3
+   }
+  },
+  "F": {
+   "note": "IPv4 outage while a policy may be IPv4-first",
+   "spec": [
+    [
+     "C0",
+     20
+    ],
+    [
+     "S1",
+     10
+    ],
+    [
+     "S4",
+     10
+    ],
+    [
+     "C0",
+     20
+    ]
+   ]
+  }
+ },
+ "results": {
+  "A": {
+   "fixed 50": {
+    "slots": 60000,
+    "mean_ms": 37.75,
+    "median_ms": 21.116,
+    "p95_ms": 72.438,
+    "max_ms": 72.703,
+    "s1_mean_ms": 71.612,
+    "s3_mean_ms": null,
+    "ipv6_share": 0.6667,
+    "s3_ipv6_share": null,
+    "s3_moved_to_ipv4": 0,
+    "s3_saved_ms_per_moved_slot": null,
+    "syns_per_connection": 1.3333,
+    "share_waits_below_rfc_min": 1.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 87.95,
+    "oracle_mean_ms": 20.96,
+    "gap_denominator_ms": 66.99,
+    "gap_closed_share": 0.7494
+   },
+   "fixed 100": {
+    "slots": 60000,
+    "mean_ms": 54.379,
+    "median_ms": 20.603,
+    "p95_ms": 123.21,
+    "max_ms": 123.334,
+    "s1_mean_ms": 122.036,
+    "s3_mean_ms": null,
+    "ipv6_share": 0.6667,
+    "s3_ipv6_share": null,
+    "s3_moved_to_ipv4": 0,
+    "s3_saved_ms_per_moved_slot": null,
+    "syns_per_connection": 1.3333,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 87.95,
+    "oracle_mean_ms": 20.96,
+    "gap_denominator_ms": 66.99,
+    "gap_closed_share": 0.5011
+   },
+   "fixed 150": {
+    "slots": 60000,
+    "mean_ms": 71.177,
+    "median_ms": 21.029,
+    "p95_ms": 173.134,
+    "max_ms": 173.549,
+    "s1_mean_ms": 172.006,
+    "s3_mean_ms": null,
+    "ipv6_share": 0.6667,
+    "s3_ipv6_share": null,
+    "s3_moved_to_ipv4": 0,
+    "s3_saved_ms_per_moved_slot": null,
+    "syns_per_connection": 1.3333,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 87.95,
+    "oracle_mean_ms": 20.96,
+    "gap_denominator_ms": 66.99,
+    "gap_closed_share": 0.2504
+   },
+   "fixed 200": {
+    "slots": 60000,
+    "mean_ms": 87.95,
+    "median_ms": 21.287,
+    "p95_ms": 222.811,
+    "max_ms": 223.126,
+    "s1_mean_ms": 221.986,
+    "s3_mean_ms": null,
+    "ipv6_share": 0.6667,
+    "s3_ipv6_share": null,
+    "s3_moved_to_ipv4": 0,
+    "s3_saved_ms_per_moved_slot": null,
+    "syns_per_connection": 1.3333,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 87.95,
+    "oracle_mean_ms": 20.96,
+    "gap_denominator_ms": 66.99,
+    "gap_closed_share": 0.0
+   },
+   "fixed 250": {
+    "slots": 60000,
+    "mean_ms": 104.57,
+    "median_ms": 21.05,
+    "p95_ms": 272.989,
+    "max_ms": 274.107,
+    "s1_mean_ms": 272.228,
+    "s3_mean_ms": null,
+    "ipv6_share": 0.6667,
+    "s3_ipv6_share": null,
+    "s3_moved_to_ipv4": 0,
+    "s3_saved_ms_per_moved_slot": null,
+    "syns_per_connection": 1.3333,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 87.95,
+    "oracle_mean_ms": 20.96,
+    "gap_denominator_ms": 66.99,
+    "gap_closed_share": -0.2481
+   },
+   "fixed 300": {
+    "slots": 60000,
+    "mean_ms": 121.525,
+    "median_ms": 21.366,
+    "p95_ms": 324.092,
+    "max_ms": 324.73,
+    "s1_mean_ms": 322.865,
+    "s3_mean_ms": null,
+    "ipv6_share": 0.6667,
+    "s3_ipv6_share": null,
+    "s3_moved_to_ipv4": 0,
+    "s3_saved_ms_per_moved_slot": null,
+    "syns_per_connection": 1.3333,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 87.95,
+    "oracle_mean_ms": 20.96,
+    "gap_denominator_ms": 66.99,
+    "gap_closed_share": -0.5012
+   },
+   "fixed 400": {
+    "slots": 60000,
+    "mean_ms": 154.17,
+    "median_ms": 20.19,
+    "p95_ms": 422.96,
+    "max_ms": 423.345,
+    "s1_mean_ms": 422.236,
+    "s3_mean_ms": null,
+    "ipv6_share": 0.6667,
+    "s3_ipv6_share": null,
+    "s3_moved_to_ipv4": 0,
+    "s3_saved_ms_per_moved_slot": null,
+    "syns_per_connection": 1.3333,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 87.95,
+    "oracle_mean_ms": 20.96,
+    "gap_denominator_ms": 66.99,
+    "gap_closed_share": -0.9885
+   },
+   "fixed 500": {
+    "slots": 60000,
+    "mean_ms": 187.905,
+    "median_ms": 20.821,
+    "p95_ms": 523.728,
+    "max_ms": 523.847,
+    "s1_mean_ms": 522.756,
+    "s3_mean_ms": null,
+    "ipv6_share": 0.6667,
+    "s3_ipv6_share": null,
+    "s3_moved_to_ipv4": 0,
+    "s3_saved_ms_per_moved_slot": null,
+    "syns_per_connection": 1.3333,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 87.95,
+    "oracle_mean_ms": 20.96,
+    "gap_denominator_ms": 66.99,
+    "gap_closed_share": -1.4921
+   },
+   "trivial": {
+    "slots": 60000,
+    "mean_ms": 56.292,
+    "median_ms": 21.287,
+    "p95_ms": 123.21,
+    "max_ms": 223.126,
+    "s1_mean_ms": 127.031,
+    "s3_mean_ms": null,
+    "ipv6_share": 0.6667,
+    "s3_ipv6_share": null,
+    "s3_moved_to_ipv4": 0,
+    "s3_saved_ms_per_moved_slot": null,
+    "syns_per_connection": 1.3333,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 87.95,
+    "oracle_mean_ms": 20.96,
+    "gap_denominator_ms": 66.99,
+    "gap_closed_share": 0.4726
+   },
+   "adaptive": {
+    "slots": 60000,
+    "mean_ms": 59.624,
+    "median_ms": 21.287,
+    "p95_ms": 123.334,
+    "max_ms": 223.126,
+    "s1_mean_ms": 137.026,
+    "s3_mean_ms": null,
+    "ipv6_share": 0.6667,
+    "s3_ipv6_share": null,
+    "s3_moved_to_ipv4": 0,
+    "s3_saved_ms_per_moved_slot": null,
+    "syns_per_connection": 1.3333,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 87.95,
+    "oracle_mean_ms": 20.96,
+    "gap_denominator_ms": 66.99,
+    "gap_closed_share": 0.4228
+   },
+   "adaptive-rtt": {
+    "slots": 60000,
+    "mean_ms": 57.724,
+    "median_ms": 20.603,
+    "p95_ms": 123.334,
+    "max_ms": 223.126,
+    "s1_mean_ms": 132.03,
+    "s3_mean_ms": null,
+    "ipv6_share": 0.6667,
+    "s3_ipv6_share": null,
+    "s3_moved_to_ipv4": 0,
+    "s3_saved_ms_per_moved_slot": null,
+    "syns_per_connection": 1.3333,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 87.95,
+    "oracle_mean_ms": 20.96,
+    "gap_denominator_ms": 66.99,
+    "gap_closed_share": 0.4512
+   },
+   "adaptive-reorder": {
+    "unscored": "needs cell (S1, v4-first, 200 ms), not in he-sweep: dataset policy-cells"
+   },
+   "ucb1": {
+    "slots": 60000,
+    "mean_ms": 104.185,
+    "median_ms": 20.821,
+    "p95_ms": 422.242,
+    "max_ms": 523.847,
+    "s1_mean_ms": 271.308,
+    "s3_mean_ms": null,
+    "ipv6_share": 0.6667,
+    "s3_ipv6_share": null,
+    "s3_moved_to_ipv4": 0,
+    "s3_saved_ms_per_moved_slot": null,
+    "syns_per_connection": 1.3333,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 87.95,
+    "oracle_mean_ms": 20.96,
+    "gap_denominator_ms": 66.99,
+    "gap_closed_share": -0.2424
+   }
+  },
+  "B": {
+   "fixed 50": {
+    "slots": 60000,
+    "mean_ms": 37.859,
+    "median_ms": 21.116,
+    "p95_ms": 72.708,
+    "max_ms": 73.269,
+    "s1_mean_ms": null,
+    "s3_mean_ms": 71.939,
+    "ipv6_share": 0.6667,
+    "s3_ipv6_share": 0.0,
+    "s3_moved_to_ipv4": 20000,
+    "s3_saved_ms_per_moved_slot": 99.084,
+    "syns_per_connection": 1.3333,
+    "share_waits_below_rfc_min": 1.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 70.965,
+    "oracle_mean_ms": 70.996,
+    "gap_denominator_ms": -0.031,
+    "gap_closed_share": "undefined"
+   },
+   "fixed 100": {
+    "slots": 60000,
+    "mean_ms": 54.372,
+    "median_ms": 20.603,
+    "p95_ms": 122.791,
+    "max_ms": 123.023,
+    "s1_mean_ms": null,
+    "s3_mean_ms": 122.014,
+    "ipv6_share": 0.6667,
+    "s3_ipv6_share": 0.0,
+    "s3_moved_to_ipv4": 20000,
+    "s3_saved_ms_per_moved_slot": 49.009,
+    "syns_per_connection": 1.3333,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 70.965,
+    "oracle_mean_ms": 70.996,
+    "gap_denominator_ms": -0.031,
+    "gap_closed_share": "undefined"
+   },
+   "fixed 150": {
+    "slots": 60000,
+    "mean_ms": 70.838,
+    "median_ms": 21.029,
+    "p95_ms": 171.481,
+    "max_ms": 172.308,
+    "s1_mean_ms": null,
+    "s3_mean_ms": 171.001,
+    "ipv6_share": 1.0,
+    "s3_ipv6_share": 1.0,
+    "s3_moved_to_ipv4": 0,
+    "s3_saved_ms_per_moved_slot": null,
+    "syns_per_connection": 1.3333,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 70.965,
+    "oracle_mean_ms": 70.996,
+    "gap_denominator_ms": -0.031,
+    "gap_closed_share": "undefined"
+   },
+   "fixed 200": {
+    "slots": 60000,
+    "mean_ms": 70.965,
+    "median_ms": 21.287,
+    "p95_ms": 171.905,
+    "max_ms": 171.907,
+    "s1_mean_ms": null,
+    "s3_mean_ms": 171.022,
+    "ipv6_share": 1.0,
+    "s3_ipv6_share": 1.0,
+    "s3_moved_to_ipv4": 0,
+    "s3_saved_ms_per_moved_slot": null,
+    "syns_per_connection": 1.0,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 70.965,
+    "oracle_mean_ms": 70.996,
+    "gap_denominator_ms": -0.031,
+    "gap_closed_share": "undefined"
+   },
+   "fixed 250": {
+    "slots": 60000,
+    "mean_ms": 70.861,
+    "median_ms": 21.05,
+    "p95_ms": 172.065,
+    "max_ms": 172.869,
+    "s1_mean_ms": null,
+    "s3_mean_ms": 171.108,
+    "ipv6_share": 1.0,
+    "s3_ipv6_share": 1.0,
+    "s3_moved_to_ipv4": 0,
+    "s3_saved_ms_per_moved_slot": null,
+    "syns_per_connection": 1.0,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 70.965,
+    "oracle_mean_ms": 70.996,
+    "gap_denominator_ms": -0.031,
+    "gap_closed_share": "undefined"
+   },
+   "fixed 300": {
+    "slots": 60000,
+    "mean_ms": 70.87,
+    "median_ms": 21.366,
+    "p95_ms": 171.267,
+    "max_ms": 171.499,
+    "s1_mean_ms": null,
+    "s3_mean_ms": 170.901,
+    "ipv6_share": 1.0,
+    "s3_ipv6_share": 1.0,
+    "s3_moved_to_ipv4": 0,
+    "s3_saved_ms_per_moved_slot": null,
+    "syns_per_connection": 1.0,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 70.965,
+    "oracle_mean_ms": 70.996,
+    "gap_denominator_ms": -0.031,
+    "gap_closed_share": "undefined"
+   },
+   "fixed 400": {
+    "slots": 60000,
+    "mean_ms": 70.382,
+    "median_ms": 20.19,
+    "p95_ms": 171.077,
+    "max_ms": 171.079,
+    "s1_mean_ms": null,
+    "s3_mean_ms": 170.871,
+    "ipv6_share": 1.0,
+    "s3_ipv6_share": 1.0,
+    "s3_moved_to_ipv4": 0,
+    "s3_saved_ms_per_moved_slot": null,
+    "syns_per_connection": 1.0,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 70.965,
+    "oracle_mean_ms": 70.996,
+    "gap_denominator_ms": -0.031,
+    "gap_closed_share": "undefined"
+   },
+   "fixed 500": {
+    "slots": 60000,
+    "mean_ms": 70.671,
+    "median_ms": 20.821,
+    "p95_ms": 171.615,
+    "max_ms": 172.191,
+    "s1_mean_ms": null,
+    "s3_mean_ms": 171.055,
+    "ipv6_share": 1.0,
+    "s3_ipv6_share": 1.0,
+    "s3_moved_to_ipv4": 0,
+    "s3_saved_ms_per_moved_slot": null,
+    "syns_per_connection": 1.0,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 70.965,
+    "oracle_mean_ms": 70.996,
+    "gap_denominator_ms": -0.031,
+    "gap_closed_share": "undefined"
+   },
+   "trivial": {
+    "slots": 60000,
+    "mean_ms": 70.965,
+    "median_ms": 21.287,
+    "p95_ms": 171.905,
+    "max_ms": 171.907,
+    "s1_mean_ms": null,
+    "s3_mean_ms": 171.022,
+    "ipv6_share": 1.0,
+    "s3_ipv6_share": 1.0,
+    "s3_moved_to_ipv4": 0,
+    "s3_saved_ms_per_moved_slot": null,
+    "syns_per_connection": 1.0,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 70.965,
+    "oracle_mean_ms": 70.996,
+    "gap_denominator_ms": -0.031,
+    "gap_closed_share": "undefined"
+   },
+   "adaptive": {
+    "slots": 60000,
+    "mean_ms": 70.954,
+    "median_ms": 21.287,
+    "p95_ms": 171.499,
+    "max_ms": 172.869,
+    "s1_mean_ms": null,
+    "s3_mean_ms": 170.994,
+    "ipv6_share": 1.0,
+    "s3_ipv6_share": 1.0,
+    "s3_moved_to_ipv4": 0,
+    "s3_saved_ms_per_moved_slot": null,
+    "syns_per_connection": 1.0,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 70.965,
+    "oracle_mean_ms": 70.996,
+    "gap_denominator_ms": -0.031,
+    "gap_closed_share": "undefined"
+   },
+   "adaptive-rtt": {
+    "slots": 60000,
+    "mean_ms": 66.626,
+    "median_ms": 20.647,
+    "p95_ms": 171.7,
+    "max_ms": 171.907,
+    "s1_mean_ms": null,
+    "s3_mean_ms": 158.768,
+    "ipv6_share": 0.9167,
+    "s3_ipv6_share": 0.75,
+    "s3_moved_to_ipv4": 5000,
+    "s3_saved_ms_per_moved_slot": 49.018,
+    "syns_per_connection": 1.0833,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 70.965,
+    "oracle_mean_ms": 70.996,
+    "gap_denominator_ms": -0.031,
+    "gap_closed_share": "undefined"
+   },
+   "adaptive-reorder": {
+    "unscored": "needs cell (S3, v4-first, 200 ms), not in he-sweep: dataset policy-cells"
+   },
+   "ucb1": {
+    "slots": 60000,
+    "mean_ms": 68.303,
+    "median_ms": 20.821,
+    "p95_ms": 171.481,
+    "max_ms": 172.869,
+    "s1_mean_ms": null,
+    "s3_mean_ms": 163.647,
+    "ipv6_share": 0.95,
+    "s3_ipv6_share": 0.85,
+    "s3_moved_to_ipv4": 3000,
+    "s3_saved_ms_per_moved_slot": 48.985,
+    "syns_per_connection": 1.0966,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 70.965,
+    "oracle_mean_ms": 70.996,
+    "gap_denominator_ms": -0.031,
+    "gap_closed_share": "undefined"
+   }
+  },
+  "C": {
+   "fixed 50": {
+    "slots": 60000,
+    "mean_ms": 54.79,
+    "median_ms": 71.331,
+    "p95_ms": 72.708,
+    "max_ms": 73.269,
+    "s1_mean_ms": 71.618,
+    "s3_mean_ms": 71.935,
+    "ipv6_share": 0.3333,
+    "s3_ipv6_share": 0.0,
+    "s3_moved_to_ipv4": 20000,
+    "s3_saved_ms_per_moved_slot": 99.095,
+    "syns_per_connection": 1.6667,
+    "share_waits_below_rfc_min": 1.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 137.985,
+    "oracle_mean_ms": 70.962,
+    "gap_denominator_ms": 67.023,
+    "gap_closed_share": 1.2413
+   },
+   "fixed 100": {
+    "slots": 60000,
+    "mean_ms": 88.202,
+    "median_ms": 121.619,
+    "p95_ms": 123.21,
+    "max_ms": 123.334,
+    "s1_mean_ms": 122.041,
+    "s3_mean_ms": 122.021,
+    "ipv6_share": 0.3333,
+    "s3_ipv6_share": 0.0,
+    "s3_moved_to_ipv4": 20000,
+    "s3_saved_ms_per_moved_slot": 49.01,
+    "syns_per_connection": 1.6667,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 137.985,
+    "oracle_mean_ms": 70.962,
+    "gap_denominator_ms": 67.023,
+    "gap_closed_share": 0.7428
+   },
+   "fixed 150": {
+    "slots": 60000,
+    "mean_ms": 121.252,
+    "median_ms": 170.644,
+    "p95_ms": 173.134,
+    "max_ms": 173.549,
+    "s1_mean_ms": 172.01,
+    "s3_mean_ms": 171.0,
+    "ipv6_share": 0.6667,
+    "s3_ipv6_share": 1.0,
+    "s3_moved_to_ipv4": 0,
+    "s3_saved_ms_per_moved_slot": null,
+    "syns_per_connection": 1.6667,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 137.985,
+    "oracle_mean_ms": 70.962,
+    "gap_denominator_ms": 67.023,
+    "gap_closed_share": 0.2497
+   },
+   "fixed 200": {
+    "slots": 60000,
+    "mean_ms": 137.985,
+    "median_ms": 170.993,
+    "p95_ms": 222.811,
+    "max_ms": 223.126,
+    "s1_mean_ms": 221.989,
+    "s3_mean_ms": 171.03,
+    "ipv6_share": 0.6667,
+    "s3_ipv6_share": 1.0,
+    "s3_moved_to_ipv4": 0,
+    "s3_saved_ms_per_moved_slot": null,
+    "syns_per_connection": 1.3333,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 137.985,
+    "oracle_mean_ms": 70.962,
+    "gap_denominator_ms": 67.023,
+    "gap_closed_share": 0.0
+   },
+   "fixed 250": {
+    "slots": 60000,
+    "mean_ms": 154.698,
+    "median_ms": 170.943,
+    "p95_ms": 272.989,
+    "max_ms": 274.107,
+    "s1_mean_ms": 272.239,
+    "s3_mean_ms": 171.111,
+    "ipv6_share": 0.6667,
+    "s3_ipv6_share": 1.0,
+    "s3_moved_to_ipv4": 0,
+    "s3_saved_ms_per_moved_slot": null,
+    "syns_per_connection": 1.3333,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 137.985,
+    "oracle_mean_ms": 70.962,
+    "gap_denominator_ms": 67.023,
+    "gap_closed_share": -0.2494
+   },
+   "fixed 300": {
+    "slots": 60000,
+    "mean_ms": 171.543,
+    "median_ms": 170.968,
+    "p95_ms": 324.092,
+    "max_ms": 324.73,
+    "s1_mean_ms": 322.865,
+    "s3_mean_ms": 170.899,
+    "ipv6_share": 0.6667,
+    "s3_ipv6_share": 1.0,
+    "s3_moved_to_ipv4": 0,
+    "s3_saved_ms_per_moved_slot": null,
+    "syns_per_connection": 1.3333,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 137.985,
+    "oracle_mean_ms": 70.962,
+    "gap_denominator_ms": 67.023,
+    "gap_closed_share": -0.5007
+   },
+   "fixed 400": {
+    "slots": 60000,
+    "mean_ms": 204.414,
+    "median_ms": 170.945,
+    "p95_ms": 422.96,
+    "max_ms": 423.345,
+    "s1_mean_ms": 422.233,
+    "s3_mean_ms": 170.871,
+    "ipv6_share": 0.6667,
+    "s3_ipv6_share": 1.0,
+    "s3_moved_to_ipv4": 0,
+    "s3_saved_ms_per_moved_slot": null,
+    "syns_per_connection": 1.3333,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 137.985,
+    "oracle_mean_ms": 70.962,
+    "gap_denominator_ms": 67.023,
+    "gap_closed_share": -0.9911
+   },
+   "fixed 500": {
+    "slots": 60000,
+    "mean_ms": 238.095,
+    "median_ms": 170.781,
+    "p95_ms": 523.728,
+    "max_ms": 523.847,
+    "s1_mean_ms": 522.757,
+    "s3_mean_ms": 171.048,
+    "ipv6_share": 0.6667,
+    "s3_ipv6_share": 1.0,
+    "s3_moved_to_ipv4": 0,
+    "s3_saved_ms_per_moved_slot": null,
+    "syns_per_connection": 1.3333,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 137.985,
+    "oracle_mean_ms": 70.962,
+    "gap_denominator_ms": 67.023,
+    "gap_closed_share": -1.4937
+   },
+   "trivial": {
+    "slots": 60000,
+    "mean_ms": 89.992,
+    "median_ms": 121.619,
+    "p95_ms": 123.21,
+    "max_ms": 223.126,
+    "s1_mean_ms": 127.04,
+    "s3_mean_ms": 122.021,
+    "ipv6_share": 0.3333,
+    "s3_ipv6_share": 0.0,
+    "s3_moved_to_ipv4": 20000,
+    "s3_saved_ms_per_moved_slot": 49.01,
+    "syns_per_connection": 1.6667,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 137.985,
+    "oracle_mean_ms": 70.962,
+    "gap_denominator_ms": 67.023,
+    "gap_closed_share": 0.7161
+   },
+   "adaptive": {
+    "slots": 60000,
+    "mean_ms": 100.664,
+    "median_ms": 121.671,
+    "p95_ms": 171.907,
+    "max_ms": 223.126,
+    "s1_mean_ms": 137.037,
+    "s3_mean_ms": 144.025,
+    "ipv6_share": 0.4833,
+    "s3_ipv6_share": 0.45,
+    "s3_moved_to_ipv4": 11000,
+    "s3_saved_ms_per_moved_slot": 49.003,
+    "syns_per_connection": 1.5167,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 137.985,
+    "oracle_mean_ms": 70.962,
+    "gap_denominator_ms": 67.023,
+    "gap_closed_share": 0.5568
+   },
+   "adaptive-rtt": {
+    "slots": 60000,
+    "mean_ms": 107.213,
+    "median_ms": 121.671,
+    "p95_ms": 171.907,
+    "max_ms": 423.345,
+    "s1_mean_ms": 157.061,
+    "s3_mean_ms": 144.072,
+    "ipv6_share": 0.4833,
+    "s3_ipv6_share": 0.45,
+    "s3_moved_to_ipv4": 11000,
+    "s3_saved_ms_per_moved_slot": 49.003,
+    "syns_per_connection": 1.5167,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 137.985,
+    "oracle_mean_ms": 70.962,
+    "gap_denominator_ms": 67.023,
+    "gap_closed_share": 0.4591
+   },
+   "adaptive-reorder": {
+    "unscored": "needs cell (S1, v4-first, 200 ms), not in he-sweep: dataset policy-cells"
+   },
+   "ucb1": {
+    "slots": 60000,
+    "mean_ms": 154.706,
+    "median_ms": 170.567,
+    "p95_ms": 422.568,
+    "max_ms": 523.847,
+    "s1_mean_ms": 282.284,
+    "s3_mean_ms": 161.205,
+    "ipv6_share": 0.6,
+    "s3_ipv6_share": 0.8,
+    "s3_moved_to_ipv4": 4000,
+    "s3_saved_ms_per_moved_slot": 49.01,
+    "syns_per_connection": 1.45,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 137.985,
+    "oracle_mean_ms": 70.962,
+    "gap_denominator_ms": 67.023,
+    "gap_closed_share": -0.2495
+   }
+  },
+  "D": {
+   "fixed 50": {
+    "slots": 60000,
+    "mean_ms": 51.246,
+    "median_ms": 71.288,
+    "p95_ms": 72.708,
+    "max_ms": 73.269,
+    "s1_mean_ms": 71.614,
+    "s3_mean_ms": 71.932,
+    "ipv6_share": 0.4028,
+    "s3_ipv6_share": 0.0,
+    "s3_moved_to_ipv4": 17947,
+    "s3_saved_ms_per_moved_slot": 99.101,
+    "syns_per_connection": 1.5972,
+    "share_waits_below_rfc_min": 1.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 125.755,
+    "oracle_mean_ms": 65.833,
+    "gap_denominator_ms": 59.922,
+    "gap_closed_share": 1.2434
+   },
+   "fixed 100": {
+    "slots": 60000,
+    "mean_ms": 81.148,
+    "median_ms": 121.45,
+    "p95_ms": 123.21,
+    "max_ms": 123.334,
+    "s1_mean_ms": 122.034,
+    "s3_mean_ms": 122.023,
+    "ipv6_share": 0.4028,
+    "s3_ipv6_share": 0.0,
+    "s3_moved_to_ipv4": 17947,
+    "s3_saved_ms_per_moved_slot": 49.01,
+    "syns_per_connection": 1.5972,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 125.755,
+    "oracle_mean_ms": 65.833,
+    "gap_denominator_ms": 59.922,
+    "gap_closed_share": 0.7444
+   },
+   "fixed 150": {
+    "slots": 60000,
+    "mean_ms": 110.773,
+    "median_ms": 170.627,
+    "p95_ms": 173.134,
+    "max_ms": 173.549,
+    "s1_mean_ms": 172.004,
+    "s3_mean_ms": 170.999,
+    "ipv6_share": 0.702,
+    "s3_ipv6_share": 1.0,
+    "s3_moved_to_ipv4": 0,
+    "s3_saved_ms_per_moved_slot": null,
+    "syns_per_connection": 1.5972,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 125.755,
+    "oracle_mean_ms": 65.833,
+    "gap_denominator_ms": 59.922,
+    "gap_closed_share": 0.25
+   },
+   "fixed 200": {
+    "slots": 60000,
+    "mean_ms": 125.755,
+    "median_ms": 170.535,
+    "p95_ms": 222.811,
+    "max_ms": 223.126,
+    "s1_mean_ms": 221.994,
+    "s3_mean_ms": 171.033,
+    "ipv6_share": 0.702,
+    "s3_ipv6_share": 1.0,
+    "s3_moved_to_ipv4": 0,
+    "s3_saved_ms_per_moved_slot": null,
+    "syns_per_connection": 1.298,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 125.755,
+    "oracle_mean_ms": 65.833,
+    "gap_denominator_ms": 59.922,
+    "gap_closed_share": 0.0
+   },
+   "fixed 250": {
+    "slots": 60000,
+    "mean_ms": 140.669,
+    "median_ms": 170.617,
+    "p95_ms": 272.989,
+    "max_ms": 274.107,
+    "s1_mean_ms": 272.223,
+    "s3_mean_ms": 171.114,
+    "ipv6_share": 0.702,
+    "s3_ipv6_share": 1.0,
+    "s3_moved_to_ipv4": 0,
+    "s3_saved_ms_per_moved_slot": null,
+    "syns_per_connection": 1.298,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 125.755,
+    "oracle_mean_ms": 65.833,
+    "gap_denominator_ms": 59.922,
+    "gap_closed_share": -0.2489
+   },
+   "fixed 300": {
+    "slots": 60000,
+    "mean_ms": 155.75,
+    "median_ms": 170.937,
+    "p95_ms": 324.092,
+    "max_ms": 324.73,
+    "s1_mean_ms": 322.875,
+    "s3_mean_ms": 170.902,
+    "ipv6_share": 0.702,
+    "s3_ipv6_share": 1.0,
+    "s3_moved_to_ipv4": 0,
+    "s3_saved_ms_per_moved_slot": null,
+    "syns_per_connection": 1.298,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 125.755,
+    "oracle_mean_ms": 65.833,
+    "gap_denominator_ms": 59.922,
+    "gap_closed_share": -0.5006
+   },
+   "fixed 400": {
+    "slots": 60000,
+    "mean_ms": 185.064,
+    "median_ms": 170.802,
+    "p95_ms": 422.96,
+    "max_ms": 423.345,
+    "s1_mean_ms": 422.237,
+    "s3_mean_ms": 170.872,
+    "ipv6_share": 0.702,
+    "s3_ipv6_share": 1.0,
+    "s3_moved_to_ipv4": 0,
+    "s3_saved_ms_per_moved_slot": null,
+    "syns_per_connection": 1.298,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 125.755,
+    "oracle_mean_ms": 65.833,
+    "gap_denominator_ms": 59.922,
+    "gap_closed_share": -0.9898
+   },
+   "fixed 500": {
+    "slots": 60000,
+    "mean_ms": 215.213,
+    "median_ms": 170.778,
+    "p95_ms": 523.728,
+    "max_ms": 523.847,
+    "s1_mean_ms": 522.75,
+    "s3_mean_ms": 171.058,
+    "ipv6_share": 0.702,
+    "s3_ipv6_share": 1.0,
+    "s3_moved_to_ipv4": 0,
+    "s3_saved_ms_per_moved_slot": null,
+    "syns_per_connection": 1.298,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 125.755,
+    "oracle_mean_ms": 65.833,
+    "gap_denominator_ms": 59.922,
+    "gap_closed_share": -1.4929
+   },
+   "trivial": {
+    "slots": 60000,
+    "mean_ms": 92.644,
+    "median_ms": 121.619,
+    "p95_ms": 171.905,
+    "max_ms": 223.126,
+    "s1_mean_ms": 131.579,
+    "s3_mean_ms": 150.454,
+    "ipv6_share": 0.5764,
+    "s3_ipv6_share": 0.5802,
+    "s3_moved_to_ipv4": 7534,
+    "s3_saved_ms_per_moved_slot": 49.021,
+    "syns_per_connection": 1.4236,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 125.755,
+    "oracle_mean_ms": 65.833,
+    "gap_denominator_ms": 59.922,
+    "gap_closed_share": 0.5526
+   },
+   "adaptive": {
+    "slots": 60000,
+    "mean_ms": 100.356,
+    "median_ms": 121.671,
+    "p95_ms": 221.777,
+    "max_ms": 324.73,
+    "s1_mean_ms": 145.623,
+    "s3_mean_ms": 162.243,
+    "ipv6_share": 0.6484,
+    "s3_ipv6_share": 0.8209,
+    "s3_moved_to_ipv4": 3214,
+    "s3_saved_ms_per_moved_slot": 49.024,
+    "syns_per_connection": 1.3516,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 125.755,
+    "oracle_mean_ms": 65.833,
+    "gap_denominator_ms": 59.922,
+    "gap_closed_share": 0.4239
+   },
+   "adaptive-rtt": {
+    "slots": 60000,
+    "mean_ms": 97.601,
+    "median_ms": 121.619,
+    "p95_ms": 171.907,
+    "max_ms": 523.847,
+    "s1_mean_ms": 147.385,
+    "s3_mean_ms": 151.75,
+    "ipv6_share": 0.5843,
+    "s3_ipv6_share": 0.6067,
+    "s3_moved_to_ipv4": 7059,
+    "s3_saved_ms_per_moved_slot": 49.01,
+    "syns_per_connection": 1.4157,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 125.755,
+    "oracle_mean_ms": 65.833,
+    "gap_denominator_ms": 59.922,
+    "gap_closed_share": 0.4698
+   },
+   "adaptive-reorder": {
+    "unscored": "needs cell (S3, v4-first, 200 ms), not in he-sweep: dataset policy-cells"
+   },
+   "ucb1": {
+    "slots": 60000,
+    "mean_ms": 140.267,
+    "median_ms": 170.198,
+    "p95_ms": 422.242,
+    "max_ms": 523.847,
+    "s1_mean_ms": 278.801,
+    "s3_mean_ms": 163.349,
+    "ipv6_share": 0.6552,
+    "s3_ipv6_share": 0.8438,
+    "s3_moved_to_ipv4": 2803,
+    "s3_saved_ms_per_moved_slot": 49.017,
+    "syns_per_connection": 1.3886,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 125.755,
+    "oracle_mean_ms": 65.833,
+    "gap_denominator_ms": 59.922,
+    "gap_closed_share": -0.2422
+   }
+  },
+  "E": {
+   "fixed 50": {
+    "slots": 60000,
+    "mean_ms": 53.423,
+    "median_ms": 71.331,
+    "p95_ms": 72.708,
+    "max_ms": 73.269,
+    "s1_mean_ms": 71.614,
+    "s3_mean_ms": 71.939,
+    "ipv6_share": 0.3602,
+    "s3_ipv6_share": 0.0,
+    "s3_moved_to_ipv4": 19102,
+    "s3_saved_ms_per_moved_slot": 99.09,
+    "syns_per_connection": 1.6399,
+    "share_waits_below_rfc_min": 1.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 133.357,
+    "oracle_mean_ms": 68.718,
+    "gap_denominator_ms": 64.639,
+    "gap_closed_share": 1.2366
+   },
+   "fixed 100": {
+    "slots": 60000,
+    "mean_ms": 85.484,
+    "median_ms": 121.452,
+    "p95_ms": 123.21,
+    "max_ms": 123.334,
+    "s1_mean_ms": 122.04,
+    "s3_mean_ms": 122.024,
+    "ipv6_share": 0.3602,
+    "s3_ipv6_share": 0.0,
+    "s3_moved_to_ipv4": 19102,
+    "s3_saved_ms_per_moved_slot": 49.004,
+    "syns_per_connection": 1.6399,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 133.357,
+    "oracle_mean_ms": 68.718,
+    "gap_denominator_ms": 64.639,
+    "gap_closed_share": 0.7406
+   },
+   "fixed 150": {
+    "slots": 60000,
+    "mean_ms": 117.212,
+    "median_ms": 170.644,
+    "p95_ms": 173.134,
+    "max_ms": 173.549,
+    "s1_mean_ms": 171.996,
+    "s3_mean_ms": 171.007,
+    "ipv6_share": 0.6785,
+    "s3_ipv6_share": 1.0,
+    "s3_moved_to_ipv4": 0,
+    "s3_saved_ms_per_moved_slot": null,
+    "syns_per_connection": 1.6399,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 133.357,
+    "oracle_mean_ms": 68.718,
+    "gap_denominator_ms": 64.639,
+    "gap_closed_share": 0.2498
+   },
+   "fixed 200": {
+    "slots": 60000,
+    "mean_ms": 133.357,
+    "median_ms": 170.959,
+    "p95_ms": 222.811,
+    "max_ms": 223.126,
+    "s1_mean_ms": 221.993,
+    "s3_mean_ms": 171.028,
+    "ipv6_share": 0.6785,
+    "s3_ipv6_share": 1.0,
+    "s3_moved_to_ipv4": 0,
+    "s3_saved_ms_per_moved_slot": null,
+    "syns_per_connection": 1.3215,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 133.357,
+    "oracle_mean_ms": 68.718,
+    "gap_denominator_ms": 64.639,
+    "gap_closed_share": 0.0
+   },
+   "fixed 250": {
+    "slots": 60000,
+    "mean_ms": 149.463,
+    "median_ms": 170.941,
+    "p95_ms": 272.989,
+    "max_ms": 274.107,
+    "s1_mean_ms": 272.227,
+    "s3_mean_ms": 171.117,
+    "ipv6_share": 0.6785,
+    "s3_ipv6_share": 1.0,
+    "s3_moved_to_ipv4": 0,
+    "s3_saved_ms_per_moved_slot": null,
+    "syns_per_connection": 1.3215,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 133.357,
+    "oracle_mean_ms": 68.718,
+    "gap_denominator_ms": 64.639,
+    "gap_closed_share": -0.2492
+   },
+   "fixed 300": {
+    "slots": 60000,
+    "mean_ms": 165.707,
+    "median_ms": 170.968,
+    "p95_ms": 324.092,
+    "max_ms": 324.73,
+    "s1_mean_ms": 322.841,
+    "s3_mean_ms": 170.898,
+    "ipv6_share": 0.6785,
+    "s3_ipv6_share": 1.0,
+    "s3_moved_to_ipv4": 0,
+    "s3_saved_ms_per_moved_slot": null,
+    "syns_per_connection": 1.3215,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 133.357,
+    "oracle_mean_ms": 68.718,
+    "gap_denominator_ms": 64.639,
+    "gap_closed_share": -0.5005
+   },
+   "fixed 400": {
+    "slots": 60000,
+    "mean_ms": 197.39,
+    "median_ms": 170.934,
+    "p95_ms": 422.96,
+    "max_ms": 423.345,
+    "s1_mean_ms": 422.223,
+    "s3_mean_ms": 170.871,
+    "ipv6_share": 0.6785,
+    "s3_ipv6_share": 1.0,
+    "s3_moved_to_ipv4": 0,
+    "s3_saved_ms_per_moved_slot": null,
+    "syns_per_connection": 1.3215,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 133.357,
+    "oracle_mean_ms": 68.718,
+    "gap_denominator_ms": 64.639,
+    "gap_closed_share": -0.9906
+   },
+   "fixed 500": {
+    "slots": 60000,
+    "mean_ms": 229.889,
+    "median_ms": 170.781,
+    "p95_ms": 523.728,
+    "max_ms": 523.847,
+    "s1_mean_ms": 522.76,
+    "s3_mean_ms": 171.047,
+    "ipv6_share": 0.6785,
+    "s3_ipv6_share": 1.0,
+    "s3_moved_to_ipv4": 0,
+    "s3_saved_ms_per_moved_slot": null,
+    "syns_per_connection": 1.3215,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 133.357,
+    "oracle_mean_ms": 68.718,
+    "gap_denominator_ms": 64.639,
+    "gap_closed_share": -1.4934
+   },
+   "trivial": {
+    "slots": 60000,
+    "mean_ms": 102.52,
+    "median_ms": 121.671,
+    "p95_ms": 221.936,
+    "max_ms": 223.126,
+    "s1_mean_ms": 148.934,
+    "s3_mean_ms": 148.035,
+    "ipv6_share": 0.5291,
+    "s3_ipv6_share": 0.5307,
+    "s3_moved_to_ipv4": 8964,
+    "s3_saved_ms_per_moved_slot": 48.998,
+    "syns_per_connection": 1.4709,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 133.357,
+    "oracle_mean_ms": 68.718,
+    "gap_denominator_ms": 64.639,
+    "gap_closed_share": 0.4771
+   },
+   "adaptive": {
+    "slots": 60000,
+    "mean_ms": 108.692,
+    "median_ms": 121.728,
+    "p95_ms": 222.084,
+    "max_ms": 324.73,
+    "s1_mean_ms": 160.68,
+    "s3_mean_ms": 155.551,
+    "ipv6_share": 0.5779,
+    "s3_ipv6_share": 0.6839,
+    "s3_moved_to_ipv4": 6038,
+    "s3_saved_ms_per_moved_slot": 48.987,
+    "syns_per_connection": 1.4221,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 133.357,
+    "oracle_mean_ms": 68.718,
+    "gap_denominator_ms": 64.639,
+    "gap_closed_share": 0.3816
+   },
+   "adaptive-rtt": {
+    "slots": 60000,
+    "mean_ms": 110.749,
+    "median_ms": 121.639,
+    "p95_ms": 222.811,
+    "max_ms": 523.847,
+    "s1_mean_ms": 180.095,
+    "s3_mean_ms": 142.757,
+    "ipv6_share": 0.4949,
+    "s3_ipv6_share": 0.4233,
+    "s3_moved_to_ipv4": 11016,
+    "s3_saved_ms_per_moved_slot": 48.996,
+    "syns_per_connection": 1.5051,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 133.357,
+    "oracle_mean_ms": 68.718,
+    "gap_denominator_ms": 64.639,
+    "gap_closed_share": 0.3498
+   },
+   "adaptive-reorder": {
+    "unscored": "needs cell (S3, v4-first, 200 ms), not in he-sweep: dataset policy-cells"
+   },
+   "ucb1": {
+    "slots": 60000,
+    "mean_ms": 151.076,
+    "median_ms": 170.56,
+    "p95_ms": 422.799,
+    "max_ms": 523.847,
+    "s1_mean_ms": 284.875,
+    "s3_mean_ms": 163.525,
+    "ipv6_share": 0.6299,
+    "s3_ipv6_share": 0.8474,
+    "s3_moved_to_ipv4": 2915,
+    "s3_saved_ms_per_moved_slot": 48.985,
+    "syns_per_connection": 1.4179,
+    "share_waits_below_rfc_min": 0.0,
+    "share_ipv4_first": 0.0,
+    "fixed200_mean_ms": 133.357,
+    "oracle_mean_ms": 68.718,
+    "gap_denominator_ms": 64.639,
+    "gap_closed_share": -0.2741
+   }
+  },
+  "F": {
+   "fixed 50": {
+    "unscored": "needs cell (S4, v6-first, 50 ms), not in he-sweep: dataset policy-cells"
+   },
+   "fixed 100": {
+    "unscored": "needs cell (S4, v6-first, 100 ms), not in he-sweep: dataset policy-cells"
+   },
+   "fixed 150": {
+    "unscored": "needs cell (S4, v6-first, 150 ms), not in he-sweep: dataset policy-cells"
+   },
+   "fixed 200": {
+    "unscored": "needs cell (S4, v6-first, 200 ms), not in he-sweep: dataset policy-cells"
+   },
+   "fixed 250": {
+    "unscored": "needs cell (S4, v6-first, 250 ms), not in he-sweep: dataset policy-cells"
+   },
+   "fixed 300": {
+    "unscored": "needs cell (S4, v6-first, 300 ms), not in he-sweep: dataset policy-cells"
+   },
+   "fixed 400": {
+    "unscored": "needs cell (S4, v6-first, 400 ms), not in he-sweep: dataset policy-cells"
+   },
+   "fixed 500": {
+    "unscored": "needs cell (S4, v6-first, 500 ms), not in he-sweep: dataset policy-cells"
+   },
+   "trivial": {
+    "unscored": "needs cell (S4, v6-first, 100 ms), not in he-sweep: dataset policy-cells"
+   },
+   "adaptive": {
+    "unscored": "needs cell (S4, v6-first, 100 ms), not in he-sweep: dataset policy-cells"
+   },
+   "adaptive-rtt": {
+    "unscored": "needs cell (S4, v6-first, 100 ms), not in he-sweep: dataset policy-cells"
+   },
+   "adaptive-reorder": {
+    "unscored": "needs cell (S1, v4-first, 200 ms), not in he-sweep: dataset policy-cells"
+   },
+   "ucb1": {
+    "unscored": "needs cell (S4, v6-first, 200 ms), not in he-sweep: dataset policy-cells"
+   }
+  }
+ },
+ "ci95": {
+  "A": {
+   "fixed 50": {
+    "mean_ms": [
+     37.549,
+     37.933
+    ],
+    "s1_mean_ms": [
+     71.271,
+     71.949
+    ],
+    "s3_ipv6_share": null,
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     0.7464,
+     0.7529
+    ]
+   },
+   "fixed 100": {
+    "mean_ms": [
+     54.163,
+     54.61
+    ],
+    "s1_mean_ms": [
+     121.56,
+     122.555
+    ],
+    "s3_ipv6_share": null,
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     0.4971,
+     0.5054
+    ]
+   },
+   "fixed 150": {
+    "mean_ms": [
+     70.861,
+     71.457
+    ],
+    "s1_mean_ms": [
+     171.485,
+     172.476
+    ],
+    "s3_ipv6_share": null,
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     0.2453,
+     0.257
+    ]
+   },
+   "fixed 200": {
+    "mean_ms": [
+     87.634,
+     88.344
+    ],
+    "s1_mean_ms": [
+     221.541,
+     222.438
+    ],
+    "s3_ipv6_share": null,
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     0.0,
+     0.0
+    ]
+   },
+   "fixed 250": {
+    "mean_ms": [
+     104.286,
+     104.872
+    ],
+    "s1_mean_ms": [
+     271.807,
+     272.759
+    ],
+    "s3_ipv6_share": null,
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     -0.2551,
+     -0.2402
+    ]
+   },
+   "fixed 300": {
+    "mean_ms": [
+     121.126,
+     121.919
+    ],
+    "s1_mean_ms": [
+     322.214,
+     323.607
+    ],
+    "s3_ipv6_share": null,
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     -0.5115,
+     -0.4911
+    ]
+   },
+   "fixed 400": {
+    "mean_ms": [
+     154.028,
+     154.319
+    ],
+    "s1_mean_ms": [
+     421.827,
+     422.638
+    ],
+    "s3_ipv6_share": null,
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     -0.9969,
+     -0.9779
+    ]
+   },
+   "fixed 500": {
+    "mean_ms": [
+     187.665,
+     188.106
+    ],
+    "s1_mean_ms": [
+     522.301,
+     523.256
+    ],
+    "s3_ipv6_share": null,
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     -1.5039,
+     -1.4793
+    ]
+   },
+   "trivial": {
+    "mean_ms": [
+     55.941,
+     56.676
+    ],
+    "s1_mean_ms": [
+     126.578,
+     127.543
+    ],
+    "s3_ipv6_share": null,
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     0.4692,
+     0.4756
+    ]
+   },
+   "adaptive": {
+    "mean_ms": [
+     59.288,
+     59.994
+    ],
+    "s1_mean_ms": [
+     136.604,
+     137.49
+    ],
+    "s3_ipv6_share": null,
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     0.4198,
+     0.4256
+    ]
+   },
+   "adaptive-rtt": {
+    "mean_ms": [
+     57.523,
+     57.939
+    ],
+    "s1_mean_ms": [
+     131.593,
+     132.518
+    ],
+    "s3_ipv6_share": null,
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     0.4475,
+     0.4552
+    ]
+   },
+   "ucb1": {
+    "mean_ms": [
+     103.461,
+     104.771
+    ],
+    "s1_mean_ms": [
+     269.142,
+     273.128
+    ],
+    "s3_ipv6_share": null,
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     -0.2527,
+     -0.2313
+    ]
+   },
+   "_headline": null
+  },
+  "B": {
+   "fixed 50": {
+    "mean_ms": [
+     37.616,
+     38.059
+    ],
+    "s1_mean_ms": null,
+    "s3_ipv6_share": [
+     0.0,
+     0.0
+    ],
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": "undefined in 200/200 replicates"
+   },
+   "fixed 100": {
+    "mean_ms": [
+     54.173,
+     54.566
+    ],
+    "s1_mean_ms": null,
+    "s3_ipv6_share": [
+     0.0,
+     0.0
+    ],
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": "undefined in 200/200 replicates"
+   },
+   "fixed 150": {
+    "mean_ms": [
+     70.563,
+     71.064
+    ],
+    "s1_mean_ms": null,
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": "undefined in 200/200 replicates"
+   },
+   "fixed 200": {
+    "mean_ms": [
+     70.66,
+     71.297
+    ],
+    "s1_mean_ms": null,
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.0,
+     1.0
+    ],
+    "gap_closed_share": "undefined in 200/200 replicates"
+   },
+   "fixed 250": {
+    "mean_ms": [
+     70.584,
+     71.185
+    ],
+    "s1_mean_ms": null,
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.0,
+     1.0
+    ],
+    "gap_closed_share": "undefined in 200/200 replicates"
+   },
+   "fixed 300": {
+    "mean_ms": [
+     70.512,
+     71.204
+    ],
+    "s1_mean_ms": null,
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.0,
+     1.0
+    ],
+    "gap_closed_share": "undefined in 200/200 replicates"
+   },
+   "fixed 400": {
+    "mean_ms": [
+     70.336,
+     70.43
+    ],
+    "s1_mean_ms": null,
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.0,
+     1.0
+    ],
+    "gap_closed_share": "undefined in 200/200 replicates"
+   },
+   "fixed 500": {
+    "mean_ms": [
+     70.503,
+     70.829
+    ],
+    "s1_mean_ms": null,
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.0,
+     1.0
+    ],
+    "gap_closed_share": "undefined in 200/200 replicates"
+   },
+   "trivial": {
+    "mean_ms": [
+     70.66,
+     71.297
+    ],
+    "s1_mean_ms": null,
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.0,
+     1.0
+    ],
+    "gap_closed_share": "undefined in 200/200 replicates"
+   },
+   "adaptive": {
+    "mean_ms": [
+     70.639,
+     71.305
+    ],
+    "s1_mean_ms": null,
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.0,
+     1.0
+    ],
+    "gap_closed_share": "undefined in 200/200 replicates"
+   },
+   "adaptive-rtt": {
+    "mean_ms": [
+     66.489,
+     66.735
+    ],
+    "s1_mean_ms": null,
+    "s3_ipv6_share": [
+     0.75,
+     0.75
+    ],
+    "syns_per_connection": [
+     1.0833,
+     1.0833
+    ],
+    "gap_closed_share": "undefined in 200/200 replicates"
+   },
+   "ucb1": {
+    "mean_ms": [
+     68.201,
+     68.387
+    ],
+    "s1_mean_ms": null,
+    "s3_ipv6_share": [
+     0.85,
+     0.85
+    ],
+    "syns_per_connection": [
+     1.0941,
+     1.0995
+    ],
+    "gap_closed_share": "undefined in 200/200 replicates"
+   },
+   "_headline": [
+    -0.361,
+    -0.138
+   ]
+  },
+  "C": {
+   "fixed 50": {
+    "mean_ms": [
+     54.581,
+     54.983
+    ],
+    "s1_mean_ms": [
+     71.272,
+     71.956
+    ],
+    "s3_ipv6_share": [
+     0.0,
+     0.0
+    ],
+    "syns_per_connection": [
+     1.6667,
+     1.6667
+    ],
+    "gap_closed_share": [
+     1.2379,
+     1.2444
+    ]
+   },
+   "fixed 100": {
+    "mean_ms": [
+     87.98,
+     88.459
+    ],
+    "s1_mean_ms": [
+     121.572,
+     122.56
+    ],
+    "s3_ipv6_share": [
+     0.0,
+     0.0
+    ],
+    "syns_per_connection": [
+     1.6667,
+     1.6667
+    ],
+    "gap_closed_share": [
+     0.7388,
+     0.7456
+    ]
+   },
+   "fixed 150": {
+    "mean_ms": [
+     121.008,
+     121.475
+    ],
+    "s1_mean_ms": [
+     171.489,
+     172.489
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.6667,
+     1.6667
+    ],
+    "gap_closed_share": [
+     0.245,
+     0.2546
+    ]
+   },
+   "fixed 200": {
+    "mean_ms": [
+     137.743,
+     138.246
+    ],
+    "s1_mean_ms": [
+     221.515,
+     222.449
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     0.0,
+     0.0
+    ]
+   },
+   "fixed 250": {
+    "mean_ms": [
+     154.458,
+     154.976
+    ],
+    "s1_mean_ms": [
+     271.804,
+     272.751
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     -0.2556,
+     -0.2437
+    ]
+   },
+   "fixed 300": {
+    "mean_ms": [
+     171.224,
+     171.846
+    ],
+    "s1_mean_ms": [
+     322.235,
+     323.599
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     -0.5087,
+     -0.493
+    ]
+   },
+   "fixed 400": {
+    "mean_ms": [
+     204.282,
+     204.559
+    ],
+    "s1_mean_ms": [
+     421.818,
+     422.649
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     -0.9986,
+     -0.9833
+    ]
+   },
+   "fixed 500": {
+    "mean_ms": [
+     237.899,
+     238.279
+    ],
+    "s1_mean_ms": [
+     522.306,
+     523.261
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     -1.5035,
+     -1.4841
+    ]
+   },
+   "trivial": {
+    "mean_ms": [
+     89.723,
+     90.219
+    ],
+    "s1_mean_ms": [
+     126.585,
+     127.539
+    ],
+    "s3_ipv6_share": [
+     0.0,
+     0.0
+    ],
+    "syns_per_connection": [
+     1.6667,
+     1.6667
+    ],
+    "gap_closed_share": [
+     0.7122,
+     0.7193
+    ]
+   },
+   "adaptive": {
+    "mean_ms": [
+     100.425,
+     100.899
+    ],
+    "s1_mean_ms": [
+     136.602,
+     137.478
+    ],
+    "s3_ipv6_share": [
+     0.45,
+     0.45
+    ],
+    "syns_per_connection": [
+     1.5167,
+     1.5167
+    ],
+    "gap_closed_share": [
+     0.5537,
+     0.5594
+    ]
+   },
+   "adaptive-rtt": {
+    "mean_ms": [
+     107.036,
+     107.384
+    ],
+    "s1_mean_ms": [
+     156.632,
+     157.481
+    ],
+    "s3_ipv6_share": [
+     0.45,
+     0.45
+    ],
+    "syns_per_connection": [
+     1.5167,
+     1.5167
+    ],
+    "gap_closed_share": [
+     0.4556,
+     0.4618
+    ]
+   },
+   "ucb1": {
+    "mean_ms": [
+     154.615,
+     154.789
+    ],
+    "s1_mean_ms": [
+     282.091,
+     282.47
+    ],
+    "s3_ipv6_share": [
+     0.8,
+     0.8
+    ],
+    "syns_per_connection": [
+     1.45,
+     1.45
+    ],
+    "gap_closed_share": [
+     -0.2541,
+     -0.2448
+    ]
+   },
+   "_headline": [
+    -4.279,
+    -4.016
+   ]
+  },
+  "D": {
+   "fixed 50": {
+    "mean_ms": [
+     50.345,
+     50.747
+    ],
+    "s1_mean_ms": [
+     71.28,
+     71.957
+    ],
+    "s3_ipv6_share": [
+     0.0,
+     0.0
+    ],
+    "syns_per_connection": [
+     1.5835,
+     1.5835
+    ],
+    "gap_closed_share": [
+     1.2614,
+     1.2685
+    ]
+   },
+   "fixed 100": {
+    "mean_ms": [
+     79.55,
+     79.998
+    ],
+    "s1_mean_ms": [
+     121.56,
+     122.57
+    ],
+    "s3_ipv6_share": [
+     0.0,
+     0.0
+    ],
+    "syns_per_connection": [
+     1.5835,
+     1.5835
+    ],
+    "gap_closed_share": [
+     0.7512,
+     0.7585
+    ]
+   },
+   "fixed 150": {
+    "mean_ms": [
+     108.445,
+     108.922
+    ],
+    "s1_mean_ms": [
+     171.477,
+     172.485
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.5835,
+     1.5835
+    ],
+    "gap_closed_share": [
+     0.245,
+     0.2562
+    ]
+   },
+   "fixed 200": {
+    "mean_ms": [
+     122.789,
+     123.32
+    ],
+    "s1_mean_ms": [
+     221.544,
+     222.439
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.285,
+     1.285
+    ],
+    "gap_closed_share": [
+     0.0,
+     0.0
+    ]
+   },
+   "fixed 250": {
+    "mean_ms": [
+     137.063,
+     137.583
+    ],
+    "s1_mean_ms": [
+     271.811,
+     272.754
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.285,
+     1.285
+    ],
+    "gap_closed_share": [
+     -0.2559,
+     -0.2424
+    ]
+   },
+   "fixed 300": {
+    "mean_ms": [
+     151.4,
+     151.987
+    ],
+    "s1_mean_ms": [
+     322.228,
+     323.609
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.285,
+     1.285
+    ],
+    "gap_closed_share": [
+     -0.5098,
+     -0.4918
+    ]
+   },
+   "fixed 400": {
+    "mean_ms": [
+     179.616,
+     179.847
+    ],
+    "s1_mean_ms": [
+     421.817,
+     422.651
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.285,
+     1.285
+    ],
+    "gap_closed_share": [
+     -0.9975,
+     -0.9799
+    ]
+   },
+   "fixed 500": {
+    "mean_ms": [
+     208.371,
+     208.745
+    ],
+    "s1_mean_ms": [
+     522.3,
+     523.267
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.285,
+     1.285
+    ],
+    "gap_closed_share": [
+     -1.5041,
+     -1.4809
+    ]
+   },
+   "trivial": {
+    "mean_ms": [
+     91.272,
+     91.763
+    ],
+    "s1_mean_ms": [
+     131.643,
+     132.571
+    ],
+    "s3_ipv6_share": [
+     0.5969,
+     0.5969
+    ],
+    "syns_per_connection": [
+     1.4053,
+     1.4053
+    ],
+    "gap_closed_share": [
+     0.5471,
+     0.5533
+    ]
+   },
+   "adaptive": {
+    "mean_ms": [
+     98.546,
+     98.999
+    ],
+    "s1_mean_ms": [
+     145.548,
+     146.438
+    ],
+    "s3_ipv6_share": [
+     0.8227,
+     0.8227
+    ],
+    "syns_per_connection": [
+     1.3379,
+     1.3379
+    ],
+    "gap_closed_share": [
+     0.4205,
+     0.426
+    ]
+   },
+   "adaptive-rtt": {
+    "mean_ms": [
+     95.999,
+     96.318
+    ],
+    "s1_mean_ms": [
+     148.783,
+     149.64
+    ],
+    "s3_ipv6_share": [
+     0.5921,
+     0.5921
+    ],
+    "syns_per_connection": [
+     1.4067,
+     1.4067
+    ],
+    "gap_closed_share": [
+     0.4654,
+     0.4719
+    ]
+   },
+   "ucb1": {
+    "mean_ms": [
+     136.47,
+     137.212
+    ],
+    "s1_mean_ms": [
+     277.766,
+     280.351
+    ],
+    "s3_ipv6_share": [
+     0.84,
+     0.8456
+    ],
+    "syns_per_connection": [
+     1.3735,
+     1.3762
+    ],
+    "gap_closed_share": [
+     -0.2486,
+     -0.2348
+    ]
+   },
+   "_headline": [
+    0.551,
+    0.88
+   ]
+  },
+  "E": {
+   "fixed 50": {
+    "mean_ms": [
+     52.559,
+     52.952
+    ],
+    "s1_mean_ms": [
+     71.268,
+     71.956
+    ],
+    "s3_ipv6_share": [
+     0.0,
+     0.0
+    ],
+    "syns_per_connection": [
+     1.6268,
+     1.6268
+    ],
+    "gap_closed_share": [
+     1.228,
+     1.2345
+    ]
+   },
+   "fixed 100": {
+    "mean_ms": [
+     83.946,
+     84.4
+    ],
+    "s1_mean_ms": [
+     121.579,
+     122.539
+    ],
+    "s3_ipv6_share": [
+     0.0,
+     0.0
+    ],
+    "syns_per_connection": [
+     1.6268,
+     1.6268
+    ],
+    "gap_closed_share": [
+     0.7343,
+     0.741
+    ]
+   },
+   "fixed 150": {
+    "mean_ms": [
+     115.003,
+     115.476
+    ],
+    "s1_mean_ms": [
+     171.484,
+     172.488
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.6268,
+     1.6268
+    ],
+    "gap_closed_share": [
+     0.2451,
+     0.2551
+    ]
+   },
+   "fixed 200": {
+    "mean_ms": [
+     130.928,
+     131.425
+    ],
+    "s1_mean_ms": [
+     221.503,
+     222.448
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.3167,
+     1.3167
+    ],
+    "gap_closed_share": [
+     0.0,
+     0.0
+    ]
+   },
+   "fixed 250": {
+    "mean_ms": [
+     146.782,
+     147.294
+    ],
+    "s1_mean_ms": [
+     271.786,
+     272.763
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.3167,
+     1.3167
+    ],
+    "gap_closed_share": [
+     -0.2555,
+     -0.2432
+    ]
+   },
+   "fixed 300": {
+    "mean_ms": [
+     162.724,
+     163.316
+    ],
+    "s1_mean_ms": [
+     322.222,
+     323.604
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.3167,
+     1.3167
+    ],
+    "gap_closed_share": [
+     -0.5093,
+     -0.4929
+    ]
+   },
+   "fixed 400": {
+    "mean_ms": [
+     194.092,
+     194.357
+    ],
+    "s1_mean_ms": [
+     421.813,
+     422.656
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.3167,
+     1.3167
+    ],
+    "gap_closed_share": [
+     -0.9981,
+     -0.9824
+    ]
+   },
+   "fixed 500": {
+    "mean_ms": [
+     226.041,
+     226.412
+    ],
+    "s1_mean_ms": [
+     522.332,
+     523.265
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.3167,
+     1.3167
+    ],
+    "gap_closed_share": [
+     -1.5034,
+     -1.4832
+    ]
+   },
+   "trivial": {
+    "mean_ms": [
+     101.183,
+     101.592
+    ],
+    "s1_mean_ms": [
+     149.245,
+     150.02
+    ],
+    "s3_ipv6_share": [
+     0.5505,
+     0.5505
+    ],
+    "syns_per_connection": [
+     1.4561,
+     1.4561
+    ],
+    "gap_closed_share": [
+     0.4652,
+     0.4698
+    ]
+   },
+   "adaptive": {
+    "mean_ms": [
+     107.174,
+     107.569
+    ],
+    "s1_mean_ms": [
+     160.496,
+     161.259
+    ],
+    "s3_ipv6_share": [
+     0.7096,
+     0.7096
+    ],
+    "syns_per_connection": [
+     1.4067,
+     1.4067
+    ],
+    "gap_closed_share": [
+     0.3714,
+     0.3754
+    ]
+   },
+   "adaptive-rtt": {
+    "mean_ms": [
+     107.89,
+     108.213
+    ],
+    "s1_mean_ms": [
+     176.798,
+     177.538
+    ],
+    "s3_ipv6_share": [
+     0.4237,
+     0.4237
+    ],
+    "syns_per_connection": [
+     1.4954,
+     1.4954
+    ],
+    "gap_closed_share": [
+     0.3593,
+     0.3658
+    ]
+   },
+   "ucb1": {
+    "mean_ms": [
+     147.839,
+     148.911
+    ],
+    "s1_mean_ms": [
+     282.065,
+     285.633
+    ],
+    "s3_ipv6_share": [
+     0.8471,
+     0.8565
+    ],
+    "syns_per_connection": [
+     1.406,
+     1.4106
+    ],
+    "gap_closed_share": [
+     -0.2797,
+     -0.2611
+    ]
+   },
+   "_headline": [
+    -10.846,
+    -10.62
+   ]
+  }
+ },
+ "ci95_full_seeds_corrected_after_scoring_not_preregistered": {
+  "A": {
+   "fixed 50": {
+    "mean_ms": [
+     37.549,
+     37.93
+    ],
+    "s1_mean_ms": [
+     71.27,
+     71.952
+    ],
+    "s3_ipv6_share": null,
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     0.7464,
+     0.7528
+    ]
+   },
+   "fixed 100": {
+    "mean_ms": [
+     54.164,
+     54.61
+    ],
+    "s1_mean_ms": [
+     121.566,
+     122.554
+    ],
+    "s3_ipv6_share": null,
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     0.4971,
+     0.5053
+    ]
+   },
+   "fixed 150": {
+    "mean_ms": [
+     70.861,
+     71.444
+    ],
+    "s1_mean_ms": [
+     171.49,
+     172.479
+    ],
+    "s3_ipv6_share": null,
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     0.2453,
+     0.2572
+    ]
+   },
+   "fixed 200": {
+    "mean_ms": [
+     87.637,
+     88.339
+    ],
+    "s1_mean_ms": [
+     221.519,
+     222.448
+    ],
+    "s3_ipv6_share": null,
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     0.0,
+     0.0
+    ]
+   },
+   "fixed 250": {
+    "mean_ms": [
+     104.287,
+     104.878
+    ],
+    "s1_mean_ms": [
+     271.799,
+     272.757
+    ],
+    "s3_ipv6_share": null,
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     -0.2551,
+     -0.2402
+    ]
+   },
+   "fixed 300": {
+    "mean_ms": [
+     121.132,
+     121.924
+    ],
+    "s1_mean_ms": [
+     322.229,
+     323.598
+    ],
+    "s3_ipv6_share": null,
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     -0.5115,
+     -0.4909
+    ]
+   },
+   "fixed 400": {
+    "mean_ms": [
+     154.026,
+     154.32
+    ],
+    "s1_mean_ms": [
+     421.813,
+     422.643
+    ],
+    "s3_ipv6_share": null,
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     -0.9969,
+     -0.9779
+    ]
+   },
+   "fixed 500": {
+    "mean_ms": [
+     187.662,
+     188.097
+    ],
+    "s1_mean_ms": [
+     522.313,
+     523.259
+    ],
+    "s3_ipv6_share": null,
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     -1.5039,
+     -1.4793
+    ]
+   },
+   "trivial": {
+    "mean_ms": [
+     55.948,
+     56.669
+    ],
+    "s1_mean_ms": [
+     126.586,
+     127.545
+    ],
+    "s3_ipv6_share": null,
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     0.4691,
+     0.4757
+    ]
+   },
+   "adaptive": {
+    "mean_ms": [
+     59.295,
+     59.993
+    ],
+    "s1_mean_ms": [
+     136.604,
+     137.485
+    ],
+    "s3_ipv6_share": null,
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     0.4198,
+     0.4256
+    ]
+   },
+   "adaptive-rtt": {
+    "mean_ms": [
+     57.523,
+     57.94
+    ],
+    "s1_mean_ms": [
+     131.59,
+     132.516
+    ],
+    "s3_ipv6_share": null,
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     0.4474,
+     0.4551
+    ]
+   },
+   "ucb1": {
+    "mean_ms": [
+     103.437,
+     104.758
+    ],
+    "s1_mean_ms": [
+     269.111,
+     273.111
+    ],
+    "s3_ipv6_share": null,
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     -0.2529,
+     -0.2322
+    ]
+   },
+   "_headline": null
+  },
+  "B": {
+   "fixed 50": {
+    "mean_ms": [
+     37.612,
+     38.062
+    ],
+    "s1_mean_ms": null,
+    "s3_ipv6_share": [
+     0.0,
+     0.0
+    ],
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": "undefined in 200/200 replicates"
+   },
+   "fixed 100": {
+    "mean_ms": [
+     54.172,
+     54.565
+    ],
+    "s1_mean_ms": null,
+    "s3_ipv6_share": [
+     0.0,
+     0.0
+    ],
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": "undefined in 200/200 replicates"
+   },
+   "fixed 150": {
+    "mean_ms": [
+     70.565,
+     71.065
+    ],
+    "s1_mean_ms": null,
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": "undefined in 200/200 replicates"
+   },
+   "fixed 200": {
+    "mean_ms": [
+     70.657,
+     71.294
+    ],
+    "s1_mean_ms": null,
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.0,
+     1.0
+    ],
+    "gap_closed_share": "undefined in 200/200 replicates"
+   },
+   "fixed 250": {
+    "mean_ms": [
+     70.583,
+     71.197
+    ],
+    "s1_mean_ms": null,
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.0,
+     1.0
+    ],
+    "gap_closed_share": "undefined in 200/200 replicates"
+   },
+   "fixed 300": {
+    "mean_ms": [
+     70.513,
+     71.207
+    ],
+    "s1_mean_ms": null,
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.0,
+     1.0
+    ],
+    "gap_closed_share": "undefined in 200/200 replicates"
+   },
+   "fixed 400": {
+    "mean_ms": [
+     70.336,
+     70.43
+    ],
+    "s1_mean_ms": null,
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.0,
+     1.0
+    ],
+    "gap_closed_share": "undefined in 200/200 replicates"
+   },
+   "fixed 500": {
+    "mean_ms": [
+     70.502,
+     70.83
+    ],
+    "s1_mean_ms": null,
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.0,
+     1.0
+    ],
+    "gap_closed_share": "undefined in 200/200 replicates"
+   },
+   "trivial": {
+    "mean_ms": [
+     70.657,
+     71.294
+    ],
+    "s1_mean_ms": null,
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.0,
+     1.0
+    ],
+    "gap_closed_share": "undefined in 200/200 replicates"
+   },
+   "adaptive": {
+    "mean_ms": [
+     70.64,
+     71.303
+    ],
+    "s1_mean_ms": null,
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.0,
+     1.0
+    ],
+    "gap_closed_share": "undefined in 200/200 replicates"
+   },
+   "adaptive-rtt": {
+    "mean_ms": [
+     66.485,
+     66.73
+    ],
+    "s1_mean_ms": null,
+    "s3_ipv6_share": [
+     0.75,
+     0.75
+    ],
+    "syns_per_connection": [
+     1.0833,
+     1.0833
+    ],
+    "gap_closed_share": "undefined in 200/200 replicates"
+   },
+   "ucb1": {
+    "mean_ms": [
+     68.202,
+     68.388
+    ],
+    "s1_mean_ms": null,
+    "s3_ipv6_share": [
+     0.8499,
+     0.85
+    ],
+    "syns_per_connection": [
+     1.0943,
+     1.0995
+    ],
+    "gap_closed_share": "undefined in 200/200 replicates"
+   },
+   "_headline": [
+    -0.356,
+    -0.135
+   ]
+  },
+  "C": {
+   "fixed 50": {
+    "mean_ms": [
+     54.579,
+     54.99
+    ],
+    "s1_mean_ms": [
+     71.27,
+     71.951
+    ],
+    "s3_ipv6_share": [
+     0.0,
+     0.0
+    ],
+    "syns_per_connection": [
+     1.6667,
+     1.6667
+    ],
+    "gap_closed_share": [
+     1.2379,
+     1.2444
+    ]
+   },
+   "fixed 100": {
+    "mean_ms": [
+     87.985,
+     88.458
+    ],
+    "s1_mean_ms": [
+     121.565,
+     122.551
+    ],
+    "s3_ipv6_share": [
+     0.0,
+     0.0
+    ],
+    "syns_per_connection": [
+     1.6667,
+     1.6667
+    ],
+    "gap_closed_share": [
+     0.7388,
+     0.7456
+    ]
+   },
+   "fixed 150": {
+    "mean_ms": [
+     121.015,
+     121.48
+    ],
+    "s1_mean_ms": [
+     171.488,
+     172.491
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.6667,
+     1.6667
+    ],
+    "gap_closed_share": [
+     0.2449,
+     0.2546
+    ]
+   },
+   "fixed 200": {
+    "mean_ms": [
+     137.752,
+     138.242
+    ],
+    "s1_mean_ms": [
+     221.519,
+     222.447
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     0.0,
+     0.0
+    ]
+   },
+   "fixed 250": {
+    "mean_ms": [
+     154.456,
+     154.966
+    ],
+    "s1_mean_ms": [
+     271.808,
+     272.753
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     -0.2555,
+     -0.2437
+    ]
+   },
+   "fixed 300": {
+    "mean_ms": [
+     171.219,
+     171.843
+    ],
+    "s1_mean_ms": [
+     322.228,
+     323.607
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     -0.5085,
+     -0.4929
+    ]
+   },
+   "fixed 400": {
+    "mean_ms": [
+     204.28,
+     204.557
+    ],
+    "s1_mean_ms": [
+     421.817,
+     422.643
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     -0.9984,
+     -0.9832
+    ]
+   },
+   "fixed 500": {
+    "mean_ms": [
+     237.895,
+     238.278
+    ],
+    "s1_mean_ms": [
+     522.309,
+     523.257
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.3333,
+     1.3333
+    ],
+    "gap_closed_share": [
+     -1.5037,
+     -1.484
+    ]
+   },
+   "trivial": {
+    "mean_ms": [
+     89.722,
+     90.221
+    ],
+    "s1_mean_ms": [
+     126.576,
+     127.537
+    ],
+    "s3_ipv6_share": [
+     0.0,
+     0.0
+    ],
+    "syns_per_connection": [
+     1.6667,
+     1.6667
+    ],
+    "gap_closed_share": [
+     0.7124,
+     0.7194
+    ]
+   },
+   "adaptive": {
+    "mean_ms": [
+     100.432,
+     100.896
+    ],
+    "s1_mean_ms": [
+     136.603,
+     137.479
+    ],
+    "s3_ipv6_share": [
+     0.45,
+     0.45
+    ],
+    "syns_per_connection": [
+     1.5167,
+     1.5167
+    ],
+    "gap_closed_share": [
+     0.5536,
+     0.5595
+    ]
+   },
+   "adaptive-rtt": {
+    "mean_ms": [
+     107.037,
+     107.381
+    ],
+    "s1_mean_ms": [
+     156.626,
+     157.479
+    ],
+    "s3_ipv6_share": [
+     0.45,
+     0.45
+    ],
+    "syns_per_connection": [
+     1.5167,
+     1.5167
+    ],
+    "gap_closed_share": [
+     0.4557,
+     0.4619
+    ]
+   },
+   "ucb1": {
+    "mean_ms": [
+     154.611,
+     154.793
+    ],
+    "s1_mean_ms": [
+     282.104,
+     282.469
+    ],
+    "s3_ipv6_share": [
+     0.8,
+     0.8
+    ],
+    "syns_per_connection": [
+     1.45,
+     1.45
+    ],
+    "gap_closed_share": [
+     -0.2541,
+     -0.2449
+    ]
+   },
+   "_headline": [
+    -4.279,
+    -4.011
+   ]
+  },
+  "D": {
+   "fixed 50": {
+    "mean_ms": [
+     51.043,
+     51.437
+    ],
+    "s1_mean_ms": [
+     71.269,
+     71.953
+    ],
+    "s3_ipv6_share": [
+     0.0,
+     0.0
+    ],
+    "syns_per_connection": [
+     1.5972,
+     1.5972
+    ],
+    "gap_closed_share": [
+     1.2399,
+     1.2468
+    ]
+   },
+   "fixed 100": {
+    "mean_ms": [
+     80.929,
+     81.386
+    ],
+    "s1_mean_ms": [
+     121.568,
+     122.557
+    ],
+    "s3_ipv6_share": [
+     0.0,
+     0.0
+    ],
+    "syns_per_connection": [
+     1.5972,
+     1.5972
+    ],
+    "gap_closed_share": [
+     0.7404,
+     0.7474
+    ]
+   },
+   "fixed 150": {
+    "mean_ms": [
+     110.512,
+     110.992
+    ],
+    "s1_mean_ms": [
+     171.481,
+     172.479
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.5972,
+     1.5972
+    ],
+    "gap_closed_share": [
+     0.2451,
+     0.2558
+    ]
+   },
+   "fixed 200": {
+    "mean_ms": [
+     125.508,
+     126.027
+    ],
+    "s1_mean_ms": [
+     221.527,
+     222.444
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.298,
+     1.298
+    ],
+    "gap_closed_share": [
+     0.0,
+     0.0
+    ]
+   },
+   "fixed 250": {
+    "mean_ms": [
+     140.429,
+     140.966
+    ],
+    "s1_mean_ms": [
+     271.799,
+     272.762
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.298,
+     1.298
+    ],
+    "gap_closed_share": [
+     -0.2556,
+     -0.2428
+    ]
+   },
+   "fixed 300": {
+    "mean_ms": [
+     155.44,
+     156.021
+    ],
+    "s1_mean_ms": [
+     322.228,
+     323.602
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.298,
+     1.298
+    ],
+    "gap_closed_share": [
+     -0.5096,
+     -0.4922
+    ]
+   },
+   "fixed 400": {
+    "mean_ms": [
+     184.943,
+     185.188
+    ],
+    "s1_mean_ms": [
+     421.813,
+     422.642
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.298,
+     1.298
+    ],
+    "gap_closed_share": [
+     -0.9978,
+     -0.981
+    ]
+   },
+   "fixed 500": {
+    "mean_ms": [
+     215.012,
+     215.39
+    ],
+    "s1_mean_ms": [
+     522.317,
+     523.26
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.298,
+     1.298
+    ],
+    "gap_closed_share": [
+     -1.5039,
+     -1.4821
+    ]
+   },
+   "trivial": {
+    "mean_ms": [
+     92.414,
+     92.894
+    ],
+    "s1_mean_ms": [
+     131.143,
+     132.065
+    ],
+    "s3_ipv6_share": [
+     0.5802,
+     0.5802
+    ],
+    "syns_per_connection": [
+     1.4236,
+     1.4236
+    ],
+    "gap_closed_share": [
+     0.5494,
+     0.5554
+    ]
+   },
+   "adaptive": {
+    "mean_ms": [
+     100.116,
+     100.582
+    ],
+    "s1_mean_ms": [
+     145.218,
+     146.09
+    ],
+    "s3_ipv6_share": [
+     0.8209,
+     0.8209
+    ],
+    "syns_per_connection": [
+     1.3516,
+     1.3516
+    ],
+    "gap_closed_share": [
+     0.4208,
+     0.4263
+    ]
+   },
+   "adaptive-rtt": {
+    "mean_ms": [
+     97.43,
+     97.752
+    ],
+    "s1_mean_ms": [
+     146.974,
+     147.834
+    ],
+    "s3_ipv6_share": [
+     0.6067,
+     0.6067
+    ],
+    "syns_per_connection": [
+     1.4157,
+     1.4157
+    ],
+    "gap_closed_share": [
+     0.4664,
+     0.4726
+    ]
+   },
+   "ucb1": {
+    "mean_ms": [
+     140.069,
+     140.506
+    ],
+    "s1_mean_ms": [
+     278.292,
+     279.648
+    ],
+    "s3_ipv6_share": [
+     0.8423,
+     0.8449
+    ],
+    "syns_per_connection": [
+     1.3879,
+     1.3892
+    ],
+    "gap_closed_share": [
+     -0.2488,
+     -0.2372
+    ]
+   },
+   "_headline": [
+    1.328,
+    1.681
+   ]
+  },
+  "E": {
+   "fixed 50": {
+    "mean_ms": [
+     53.218,
+     53.617
+    ],
+    "s1_mean_ms": [
+     71.268,
+     71.954
+    ],
+    "s3_ipv6_share": [
+     0.0,
+     0.0
+    ],
+    "syns_per_connection": [
+     1.6399,
+     1.6399
+    ],
+    "gap_closed_share": [
+     1.2333,
+     1.2398
+    ]
+   },
+   "fixed 100": {
+    "mean_ms": [
+     85.267,
+     85.727
+    ],
+    "s1_mean_ms": [
+     121.575,
+     122.548
+    ],
+    "s3_ipv6_share": [
+     0.0,
+     0.0
+    ],
+    "syns_per_connection": [
+     1.6399,
+     1.6399
+    ],
+    "gap_closed_share": [
+     0.7368,
+     0.7435
+    ]
+   },
+   "fixed 150": {
+    "mean_ms": [
+     116.968,
+     117.438
+    ],
+    "s1_mean_ms": [
+     171.482,
+     172.482
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.6399,
+     1.6399
+    ],
+    "gap_closed_share": [
+     0.2451,
+     0.2549
+    ]
+   },
+   "fixed 200": {
+    "mean_ms": [
+     133.129,
+     133.622
+    ],
+    "s1_mean_ms": [
+     221.51,
+     222.45
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.3215,
+     1.3215
+    ],
+    "gap_closed_share": [
+     0.0,
+     0.0
+    ]
+   },
+   "fixed 250": {
+    "mean_ms": [
+     149.222,
+     149.73
+    ],
+    "s1_mean_ms": [
+     271.794,
+     272.761
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.3215,
+     1.3215
+    ],
+    "gap_closed_share": [
+     -0.2555,
+     -0.2434
+    ]
+   },
+   "fixed 300": {
+    "mean_ms": [
+     165.402,
+     166.011
+    ],
+    "s1_mean_ms": [
+     322.232,
+     323.605
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.3215,
+     1.3215
+    ],
+    "gap_closed_share": [
+     -0.509,
+     -0.4929
+    ]
+   },
+   "fixed 400": {
+    "mean_ms": [
+     197.265,
+     197.529
+    ],
+    "s1_mean_ms": [
+     421.813,
+     422.65
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.3215,
+     1.3215
+    ],
+    "gap_closed_share": [
+     -0.9982,
+     -0.9827
+    ]
+   },
+   "fixed 500": {
+    "mean_ms": [
+     229.694,
+     230.07
+    ],
+    "s1_mean_ms": [
+     522.316,
+     523.259
+    ],
+    "s3_ipv6_share": [
+     1.0,
+     1.0
+    ],
+    "syns_per_connection": [
+     1.3215,
+     1.3215
+    ],
+    "gap_closed_share": [
+     -1.5033,
+     -1.4838
+    ]
+   },
+   "trivial": {
+    "mean_ms": [
+     102.32,
+     102.717
+    ],
+    "s1_mean_ms": [
+     148.534,
+     149.327
+    ],
+    "s3_ipv6_share": [
+     0.5307,
+     0.5307
+    ],
+    "syns_per_connection": [
+     1.4709,
+     1.4709
+    ],
+    "gap_closed_share": [
+     0.4745,
+     0.4792
+    ]
+   },
+   "adaptive": {
+    "mean_ms": [
+     108.502,
+     108.889
+    ],
+    "s1_mean_ms": [
+     160.311,
+     161.056
+    ],
+    "s3_ipv6_share": [
+     0.6839,
+     0.6839
+    ],
+    "syns_per_connection": [
+     1.4221,
+     1.4221
+    ],
+    "gap_closed_share": [
+     0.3794,
+     0.3833
+    ]
+   },
+   "adaptive-rtt": {
+    "mean_ms": [
+     110.582,
+     110.901
+    ],
+    "s1_mean_ms": [
+     179.736,
+     180.473
+    ],
+    "s3_ipv6_share": [
+     0.4233,
+     0.4233
+    ],
+    "syns_per_connection": [
+     1.5051,
+     1.5051
+    ],
+    "gap_closed_share": [
+     0.3462,
+     0.3527
+    ]
+   },
+   "ucb1": {
+    "mean_ms": [
+     150.71,
+     151.158
+    ],
+    "s1_mean_ms": [
+     283.745,
+     285.246
+    ],
+    "s3_ipv6_share": [
+     0.8455,
+     0.8495
+    ],
+    "syns_per_connection": [
+     1.4169,
+     1.4187
+    ],
+    "gap_closed_share": [
+     -0.2779,
+     -0.2666
+    ]
+   },
+   "_headline": [
+    -11.96,
+    -11.735
+   ]
+  }
+ },
+ "best_fixed_in_hindsight": {
+  "A": {
+   "overall": {
+    "wait_ms": 50,
+    "mean_ms": 37.75,
+    "label": "below RFC 8305's recommended minimum"
+   },
+   "at_least_100": {
+    "wait_ms": 100,
+    "mean_ms": 54.379,
+    "label": ""
+   }
+  },
+  "B": {
+   "overall": {
+    "wait_ms": 50,
+    "mean_ms": 37.859,
+    "label": "below RFC 8305's recommended minimum"
+   },
+   "at_least_100": {
+    "wait_ms": 100,
+    "mean_ms": 54.372,
+    "label": ""
+   }
+  },
+  "C": {
+   "overall": {
+    "wait_ms": 50,
+    "mean_ms": 54.79,
+    "label": "below RFC 8305's recommended minimum"
+   },
+   "at_least_100": {
+    "wait_ms": 100,
+    "mean_ms": 88.202,
+    "label": ""
+   }
+  },
+  "D": {
+   "overall": {
+    "wait_ms": 50,
+    "mean_ms": 51.246,
+    "label": "below RFC 8305's recommended minimum"
+   },
+   "at_least_100": {
+    "wait_ms": 100,
+    "mean_ms": 81.148,
+    "label": ""
+   }
+  },
+  "E": {
+   "overall": {
+    "wait_ms": 50,
+    "mean_ms": 53.423,
+    "label": "below RFC 8305's recommended minimum"
+   },
+   "at_least_100": {
+    "wait_ms": 100,
+    "mean_ms": 85.484,
+    "label": ""
+   }
+  }
+ },
+ "headline": {
+  "B": {
+   "s3_ipv6_share": 0.75,
+   "policy_mean_ms": 66.626,
+   "hull_mean_ms": 66.38,
+   "hull_minus_policy_ms": -0.246,
+   "ci95_hull_minus_policy_ms": [
+    -0.361,
+    -0.138
+   ],
+   "above_frontier": false,
+   "corrected_after_scoring_not_preregistered": {
+    "ci95_hull_minus_policy_ms_full_seeds": [
+     -0.356,
+     -0.135
+    ],
+    "above_frontier_full_seeds": false
+   },
+   "not_preregistered": {
+    "hull_minus_policy_ms_on_bootstrap_seeds": -0.251,
+    "hull_minus_policy_ms_by_200_seed_block": [
+     -0.251,
+     -0.245,
+     -0.247,
+     -0.247,
+     -0.243
+    ]
+   }
+  },
+  "C": {
+   "s3_ipv6_share": 0.45,
+   "policy_mean_ms": 107.213,
+   "hull_mean_ms": 103.075,
+   "hull_minus_policy_ms": -4.138,
+   "ci95_hull_minus_policy_ms": [
+    -4.279,
+    -4.016
+   ],
+   "above_frontier": false,
+   "corrected_after_scoring_not_preregistered": {
+    "ci95_hull_minus_policy_ms_full_seeds": [
+     -4.279,
+     -4.011
+    ],
+    "above_frontier_full_seeds": false
+   },
+   "not_preregistered": {
+    "hull_minus_policy_ms_on_bootstrap_seeds": -4.143,
+    "hull_minus_policy_ms_by_200_seed_block": [
+     -4.143,
+     -4.135,
+     -4.14,
+     -4.141,
+     -4.137
+    ]
+   }
+  },
+  "D": {
+   "s3_ipv6_share": 0.6067,
+   "policy_mean_ms": 97.601,
+   "hull_mean_ms": 99.121,
+   "hull_minus_policy_ms": 1.52,
+   "ci95_hull_minus_policy_ms": [
+    0.551,
+    0.88
+   ],
+   "above_frontier": true,
+   "corrected_after_scoring_not_preregistered": {
+    "ci95_hull_minus_policy_ms_full_seeds": [
+     1.328,
+     1.681
+    ],
+    "above_frontier_full_seeds": true
+   },
+   "not_preregistered": {
+    "hull_minus_policy_ms_on_bootstrap_seeds": 0.74,
+    "hull_minus_policy_ms_by_200_seed_block": [
+     0.74,
+     2.262,
+     1.117,
+     1.294,
+     2.132
+    ]
+   }
+  },
+  "E": {
+   "s3_ipv6_share": 0.4233,
+   "policy_mean_ms": 110.749,
+   "hull_mean_ms": 98.914,
+   "hull_minus_policy_ms": -11.835,
+   "ci95_hull_minus_policy_ms": [
+    -10.846,
+    -10.62
+   ],
+   "above_frontier": false,
+   "corrected_after_scoring_not_preregistered": {
+    "ci95_hull_minus_policy_ms_full_seeds": [
+     -11.96,
+     -11.735
+    ],
+    "above_frontier_full_seeds": false
+   },
+   "not_preregistered": {
+    "hull_minus_policy_ms_on_bootstrap_seeds": -10.725,
+    "hull_minus_policy_ms_by_200_seed_block": [
+     -10.725,
+     -12.14,
+     -11.519,
+     -12.766,
+     -12.004
+    ]
+   }
+  }
+ },
+ "expected_vs_measured": [
+  {
+   "metric": "s1_mean_ms",
+   "family": "A",
+   "policy": "fixed 50",
+   "expected": 72,
+   "measured": 71.612
+  },
+  {
+   "metric": "s1_mean_ms",
+   "family": "A",
+   "policy": "fixed 100",
+   "expected": 122,
+   "measured": 122.036
+  },
+  {
+   "metric": "s1_mean_ms",
+   "family": "A",
+   "policy": "fixed 200",
+   "expected": 222,
+   "measured": 221.986
+  },
+  {
+   "metric": "s1_mean_ms",
+   "family": "A",
+   "policy": "fixed 300",
+   "expected": 323,
+   "measured": 322.865
+  },
+  {
+   "metric": "s1_mean_ms",
+   "family": "A",
+   "policy": "trivial",
+   "expected": 127,
+   "measured": 127.031
+  },
+  {
+   "metric": "s1_mean_ms",
+   "family": "A",
+   "policy": "adaptive",
+   "expected": 137,
+   "measured": 137.026
+  },
+  {
+   "metric": "s1_mean_ms",
+   "family": "A",
+   "policy": "adaptive-rtt",
+   "expected": 132,
+   "measured": 132.03
+  },
+  {
+   "metric": "s1_mean_ms",
+   "family": "A",
+   "policy": "adaptive-reorder",
+   "expected": 46,
+   "measured": "unscored"
+  },
+  {
+   "metric": "s1_mean_ms",
+   "family": "A",
+   "policy": "ucb1",
+   "expected": [
+    250,
+    300
+   ],
+   "measured": 271.308
+  },
+  {
+   "metric": "s1_mean_ms",
+   "family": "C",
+   "policy": "fixed 50",
+   "expected": 72,
+   "measured": 71.618
+  },
+  {
+   "metric": "s1_mean_ms",
+   "family": "C",
+   "policy": "fixed 100",
+   "expected": 122,
+   "measured": 122.041
+  },
+  {
+   "metric": "s1_mean_ms",
+   "family": "C",
+   "policy": "fixed 200",
+   "expected": 222,
+   "measured": 221.989
+  },
+  {
+   "metric": "s1_mean_ms",
+   "family": "C",
+   "policy": "fixed 300",
+   "expected": 323,
+   "measured": 322.865
+  },
+  {
+   "metric": "s1_mean_ms",
+   "family": "C",
+   "policy": "trivial",
+   "expected": 127,
+   "measured": 127.04
+  },
+  {
+   "metric": "s1_mean_ms",
+   "family": "C",
+   "policy": "adaptive",
+   "expected": 137,
+   "measured": 137.037
+  },
+  {
+   "metric": "s1_mean_ms",
+   "family": "C",
+   "policy": "adaptive-rtt",
+   "expected": 157,
+   "measured": 157.061
+  },
+  {
+   "metric": "s1_mean_ms",
+   "family": "C",
+   "policy": "adaptive-reorder",
+   "expected": 71,
+   "measured": "unscored"
+  },
+  {
+   "metric": "s1_mean_ms",
+   "family": "C",
+   "policy": "ucb1",
+   "expected": [
+    250,
+    300
+   ],
+   "measured": 282.284
+  },
+  {
+   "metric": "s1_mean_ms",
+   "family": "D",
+   "policy": "trivial",
+   "expected": [
+    125,
+    140
+   ],
+   "measured": 131.579
+  },
+  {
+   "metric": "s1_mean_ms",
+   "family": "D",
+   "policy": "adaptive",
+   "expected": [
+    140,
+    165
+   ],
+   "measured": 145.623
+  },
+  {
+   "metric": "s1_mean_ms",
+   "family": "D",
+   "policy": "adaptive-rtt",
+   "expected": [
+    135,
+    180
+   ],
+   "measured": 147.385
+  },
+  {
+   "metric": "s1_mean_ms",
+   "family": "D",
+   "policy": "ucb1",
+   "expected": [
+    230,
+    300
+   ],
+   "measured": 278.801
+  },
+  {
+   "metric": "s1_mean_ms",
+   "family": "E",
+   "policy": "trivial",
+   "expected": [
+    135,
+    170
+   ],
+   "measured": 148.934
+  },
+  {
+   "metric": "s1_mean_ms",
+   "family": "E",
+   "policy": "adaptive",
+   "expected": [
+    160,
+    210
+   ],
+   "measured": 160.68
+  },
+  {
+   "metric": "s1_mean_ms",
+   "family": "E",
+   "policy": "adaptive-rtt",
+   "expected": [
+    140,
+    200
+   ],
+   "measured": 180.095
+  },
+  {
+   "metric": "s1_mean_ms",
+   "family": "E",
+   "policy": "ucb1",
+   "expected": [
+    230,
+    300
+   ],
+   "measured": 284.875
+  },
+  {
+   "metric": "s1_mean_ms",
+   "family": "F",
+   "policy": "trivial",
+   "expected": 132,
+   "measured": "unscored"
+  },
+  {
+   "metric": "s1_mean_ms",
+   "family": "F",
+   "policy": "adaptive",
+   "expected": 142,
+   "measured": "unscored"
+  },
+  {
+   "metric": "s1_mean_ms",
+   "family": "F",
+   "policy": "adaptive-rtt",
+   "expected": 132,
+   "measured": "unscored"
+  },
+  {
+   "metric": "s1_mean_ms",
+   "family": "F",
+   "policy": "adaptive-reorder",
+   "expected": 51,
+   "measured": "unscored"
+  },
+  {
+   "metric": "s3_ipv6_share",
+   "family": "B",
+   "policy": "fixed 100",
+   "expected": 0,
+   "measured": 0.0
+  },
+  {
+   "metric": "s3_ipv6_share",
+   "family": "B",
+   "policy": "fixed 200",
+   "expected": 1,
+   "measured": 1.0
+  },
+  {
+   "metric": "s3_ipv6_share",
+   "family": "B",
+   "policy": "trivial",
+   "expected": 1,
+   "measured": 1.0
+  },
+  {
+   "metric": "s3_ipv6_share",
+   "family": "B",
+   "policy": "adaptive",
+   "expected": 1,
+   "measured": 1.0
+  },
+  {
+   "metric": "s3_ipv6_share",
+   "family": "B",
+   "policy": "adaptive-rtt",
+   "expected": 0.75,
+   "measured": 0.75
+  },
+  {
+   "metric": "s3_ipv6_share",
+   "family": "B",
+   "policy": "adaptive-reorder",
+   "expected": 0.75,
+   "measured": "unscored"
+  },
+  {
+   "metric": "s3_ipv6_share",
+   "family": "C",
+   "policy": "fixed 100",
+   "expected": 0,
+   "measured": 0.0
+  },
+  {
+   "metric": "s3_ipv6_share",
+   "family": "C",
+   "policy": "fixed 200",
+   "expected": 1,
+   "measured": 1.0
+  },
+  {
+   "metric": "s3_ipv6_share",
+   "family": "C",
+   "policy": "trivial",
+   "expected": 0,
+   "measured": 0.0
+  },
+  {
+   "metric": "s3_ipv6_share",
+   "family": "C",
+   "policy": "adaptive",
+   "expected": 0.45,
+   "measured": 0.45
+  },
+  {
+   "metric": "s3_ipv6_share",
+   "family": "C",
+   "policy": "adaptive-rtt",
+   "expected": 0.45,
+   "measured": 0.45
+  },
+  {
+   "metric": "s3_ipv6_share",
+   "family": "C",
+   "policy": "adaptive-reorder",
+   "expected": 0.45,
+   "measured": "unscored"
+  },
+  {
+   "metric": "s3_ipv6_share",
+   "family": "D",
+   "policy": "trivial",
+   "expected": [
+    0.3,
+    0.8
+   ],
+   "measured": 0.5802
+  },
+  {
+   "metric": "s3_ipv6_share",
+   "family": "D",
+   "policy": "adaptive",
+   "expected": [
+    0.6,
+    0.95
+   ],
+   "measured": 0.8209
+  },
+  {
+   "metric": "s3_ipv6_share",
+   "family": "D",
+   "policy": "adaptive-rtt",
+   "expected": [
+    0.4,
+    0.8
+   ],
+   "measured": 0.6067
+  },
+  {
+   "metric": "s3_ipv6_share",
+   "family": "E",
+   "policy": "trivial",
+   "expected": [
+    0.3,
+    0.8
+   ],
+   "measured": 0.5307
+  },
+  {
+   "metric": "s3_ipv6_share",
+   "family": "E",
+   "policy": "adaptive",
+   "expected": [
+    0.5,
+    0.9
+   ],
+   "measured": 0.6839
+  },
+  {
+   "metric": "s3_ipv6_share",
+   "family": "E",
+   "policy": "adaptive-rtt",
+   "expected": [
+    0.3,
+    0.7
+   ],
+   "measured": 0.4233
+  },
+  {
+   "metric": "syns_per_connection",
+   "family": "A",
+   "policy": "fixed 200",
+   "expected": 1.33,
+   "measured": 1.3333
+  },
+  {
+   "metric": "syns_per_connection",
+   "family": "A",
+   "policy": "fixed 100",
+   "expected": 1.33,
+   "measured": 1.3333
+  },
+  {
+   "metric": "syns_per_connection",
+   "family": "A",
+   "policy": "trivial",
+   "expected": 1.33,
+   "measured": 1.3333
+  },
+  {
+   "metric": "syns_per_connection",
+   "family": "A",
+   "policy": "adaptive",
+   "expected": 1.33,
+   "measured": 1.3333
+  },
+  {
+   "metric": "syns_per_connection",
+   "family": "A",
+   "policy": "adaptive-rtt",
+   "expected": 1.33,
+   "measured": 1.3333
+  },
+  {
+   "metric": "syns_per_connection",
+   "family": "A",
+   "policy": "adaptive-reorder",
+   "expected": 1.05,
+   "measured": "unscored"
+  },
+  {
+   "metric": "syns_per_connection",
+   "family": "B",
+   "policy": "fixed 200",
+   "expected": 1.0,
+   "measured": 1.0
+  },
+  {
+   "metric": "syns_per_connection",
+   "family": "B",
+   "policy": "fixed 100",
+   "expected": 1.33,
+   "measured": 1.3333
+  },
+  {
+   "metric": "syns_per_connection",
+   "family": "B",
+   "policy": "trivial",
+   "expected": 1.0,
+   "measured": 1.0
+  },
+  {
+   "metric": "syns_per_connection",
+   "family": "B",
+   "policy": "adaptive",
+   "expected": 1.0,
+   "measured": 1.0
+  },
+  {
+   "metric": "syns_per_connection",
+   "family": "B",
+   "policy": "adaptive-rtt",
+   "expected": 1.08,
+   "measured": 1.0833
+  },
+  {
+   "metric": "syns_per_connection",
+   "family": "C",
+   "policy": "fixed 200",
+   "expected": 1.33,
+   "measured": 1.3333
+  },
+  {
+   "metric": "syns_per_connection",
+   "family": "C",
+   "policy": "fixed 100",
+   "expected": 1.67,
+   "measured": 1.6667
+  },
+  {
+   "metric": "syns_per_connection",
+   "family": "C",
+   "policy": "trivial",
+   "expected": 1.67,
+   "measured": 1.6667
+  },
+  {
+   "metric": "syns_per_connection",
+   "family": "C",
+   "policy": "adaptive",
+   "expected": 1.52,
+   "measured": 1.5167
+  },
+  {
+   "metric": "syns_per_connection",
+   "family": "C",
+   "policy": "adaptive-rtt",
+   "expected": 1.52,
+   "measured": 1.5167
+  },
+  {
+   "metric": "gap_closed_share",
+   "family": "A",
+   "policy": "fixed 50",
+   "expected": 0.75,
+   "measured": 0.7494
+  },
+  {
+   "metric": "gap_closed_share",
+   "family": "A",
+   "policy": "fixed 100",
+   "expected": 0.5,
+   "measured": 0.5011
+  },
+  {
+   "metric": "gap_closed_share",
+   "family": "A",
+   "policy": "trivial",
+   "expected": 0.48,
+   "measured": 0.4726
+  },
+  {
+   "metric": "gap_closed_share",
+   "family": "A",
+   "policy": "adaptive",
+   "expected": 0.43,
+   "measured": 0.4228
+  },
+  {
+   "metric": "gap_closed_share",
+   "family": "A",
+   "policy": "adaptive-rtt",
+   "expected": 0.45,
+   "measured": 0.4512
+  },
+  {
+   "metric": "gap_closed_share",
+   "family": "A",
+   "policy": "fixed 300",
+   "expected": -0.5,
+   "measured": -0.5012
+  },
+  {
+   "metric": "gap_closed_share",
+   "family": "B",
+   "policy": "fixed 50",
+   "expected": "undefined",
+   "measured": "undefined"
+  },
+  {
+   "metric": "gap_closed_share",
+   "family": "B",
+   "policy": "fixed 100",
+   "expected": "undefined",
+   "measured": "undefined"
+  },
+  {
+   "metric": "gap_closed_share",
+   "family": "B",
+   "policy": "trivial",
+   "expected": "undefined",
+   "measured": "undefined"
+  },
+  {
+   "metric": "gap_closed_share",
+   "family": "B",
+   "policy": "adaptive",
+   "expected": "undefined",
+   "measured": "undefined"
+  },
+  {
+   "metric": "gap_closed_share",
+   "family": "B",
+   "policy": "adaptive-rtt",
+   "expected": "undefined",
+   "measured": "undefined"
+  },
+  {
+   "metric": "gap_closed_share",
+   "family": "B",
+   "policy": "fixed 300",
+   "expected": "undefined",
+   "measured": "undefined"
+  },
+  {
+   "metric": "gap_closed_share",
+   "family": "C",
+   "policy": "fixed 50",
+   "expected": 1.24,
+   "measured": 1.2413
+  },
+  {
+   "metric": "gap_closed_share",
+   "family": "C",
+   "policy": "fixed 100",
+   "expected": 0.74,
+   "measured": 0.7428
+  },
+  {
+   "metric": "gap_closed_share",
+   "family": "C",
+   "policy": "trivial",
+   "expected": 0.72,
+   "measured": 0.7161
+  },
+  {
+   "metric": "gap_closed_share",
+   "family": "C",
+   "policy": "adaptive",
+   "expected": 0.56,
+   "measured": 0.5568
+  },
+  {
+   "metric": "gap_closed_share",
+   "family": "C",
+   "policy": "adaptive-rtt",
+   "expected": 0.46,
+   "measured": 0.4591
+  }
+ ],
+ "sensitivity_check": [
+  {
+   "policy": "adaptive",
+   "k0": 1,
+   "suspect_wait_ms": 50,
+   "label": "below RFC 8305's recommended minimum",
+   "fixed_in_preregistration": false,
+   "families": {
+    "A": {
+     "mean_ms": 50.355,
+     "s1_mean_ms": 109.206,
+     "s3_ipv6_share": null
+    },
+    "B": {
+     "mean_ms": 70.954,
+     "s1_mean_ms": null,
+     "s3_ipv6_share": 1.0
+    },
+    "C": {
+     "mean_ms": 73.959,
+     "s1_mean_ms": 109.212,
+     "s3_ipv6_share": 0.2
+    },
+    "D": {
+     "mean_ms": 93.129,
+     "s1_mean_ms": 124.471,
+     "s3_ipv6_share": 0.8802
+    },
+    "E": {
+     "mean_ms": 107.121,
+     "s1_mean_ms": 155.543,
+     "s3_ipv6_share": 0.8456
+    }
+   }
+  },
+  {
+   "policy": "adaptive",
+   "k0": 1,
+   "suspect_wait_ms": 100,
+   "label": "",
+   "fixed_in_preregistration": false,
+   "families": {
+    "A": {
+     "mean_ms": 62.955,
+     "s1_mean_ms": 147.02,
+     "s3_ipv6_share": null
+    },
+    "B": {
+     "mean_ms": 70.954,
+     "s1_mean_ms": null,
+     "s3_ipv6_share": 1.0
+    },
+    "C": {
+     "mean_ms": 99.921,
+     "s1_mean_ms": 147.027,
+     "s3_ipv6_share": 0.2
+    },
+    "D": {
+     "mean_ms": 105.309,
+     "s1_mean_ms": 159.325,
+     "s3_ipv6_share": 0.8802
+    },
+    "E": {
+     "mean_ms": 117.332,
+     "s1_mean_ms": 179.682,
+     "s3_ipv6_share": 0.8456
+    }
+   }
+  },
+  {
+   "policy": "adaptive",
+   "k0": 1,
+   "suspect_wait_ms": 150,
+   "label": "",
+   "fixed_in_preregistration": false,
+   "families": {
+    "A": {
+     "mean_ms": 75.453,
+     "s1_mean_ms": 184.504,
+     "s3_ipv6_share": null
+    },
+    "B": {
+     "mean_ms": 70.954,
+     "s1_mean_ms": null,
+     "s3_ipv6_share": 1.0
+    },
+    "C": {
+     "mean_ms": 125.447,
+     "s1_mean_ms": 184.507,
+     "s3_ipv6_share": 1.0
+    },
+    "D": {
+     "mean_ms": 117.851,
+     "s1_mean_ms": 195.51,
+     "s3_ipv6_share": 1.0
+    },
+    "E": {
+     "mean_ms": 128.196,
+     "s1_mean_ms": 205.964,
+     "s3_ipv6_share": 1.0
+    }
+   }
+  },
+  {
+   "policy": "adaptive",
+   "k0": 2,
+   "suspect_wait_ms": 50,
+   "label": "below RFC 8305's recommended minimum",
+   "fixed_in_preregistration": false,
+   "families": {
+    "A": {
+     "mean_ms": 47.848,
+     "s1_mean_ms": 101.686,
+     "s3_ipv6_share": null
+    },
+    "B": {
+     "mean_ms": 70.954,
+     "s1_mean_ms": null,
+     "s3_ipv6_share": 1.0
+    },
+    "C": {
+     "mean_ms": 74.752,
+     "s1_mean_ms": 101.694,
+     "s3_ipv6_share": 0.3
+    },
+    "D": {
+     "mean_ms": 89.617,
+     "s1_mean_ms": 114.151,
+     "s3_ipv6_share": 0.8654
+    },
+    "E": {
+     "mean_ms": 100.171,
+     "s1_mean_ms": 141.124,
+     "s3_ipv6_share": 0.7723
+    }
+   }
+  },
+  {
+   "policy": "adaptive",
+   "k0": 2,
+   "suspect_wait_ms": 100,
+   "label": "",
+   "fixed_in_preregistration": false,
+   "families": {
+    "A": {
+     "mean_ms": 61.291,
+     "s1_mean_ms": 142.027,
+     "s3_ipv6_share": null
+    },
+    "B": {
+     "mean_ms": 70.954,
+     "s1_mean_ms": null,
+     "s3_ipv6_share": 1.0
+    },
+    "C": {
+     "mean_ms": 99.887,
+     "s1_mean_ms": 142.035,
+     "s3_ipv6_share": 0.3
+    },
+    "D": {
+     "mean_ms": 102.914,
+     "s1_mean_ms": 152.01,
+     "s3_ipv6_share": 0.8654
+    },
+    "E": {
+     "mean_ms": 112.957,
+     "s1_mean_ms": 169.646,
+     "s3_ipv6_share": 0.7723
+    }
+   }
+  },
+  {
+   "policy": "adaptive",
+   "k0": 2,
+   "suspect_wait_ms": 150,
+   "label": "",
+   "fixed_in_preregistration": false,
+   "families": {
+    "A": {
+     "mean_ms": 74.621,
+     "s1_mean_ms": 182.007,
+     "s3_ipv6_share": null
+    },
+    "B": {
+     "mean_ms": 70.954,
+     "s1_mean_ms": null,
+     "s3_ipv6_share": 1.0
+    },
+    "C": {
+     "mean_ms": 124.614,
+     "s1_mean_ms": 182.007,
+     "s3_ipv6_share": 1.0
+    },
+    "D": {
+     "mean_ms": 116.493,
+     "s1_mean_ms": 190.953,
+     "s3_ipv6_share": 1.0
+    },
+    "E": {
+     "mean_ms": 126.519,
+     "s1_mean_ms": 200.749,
+     "s3_ipv6_share": 1.0
+    }
+   }
+  },
+  {
+   "policy": "adaptive",
+   "k0": 4,
+   "suspect_wait_ms": 50,
+   "label": "below RFC 8305's recommended minimum",
+   "fixed_in_preregistration": false,
+   "families": {
+    "A": {
+     "mean_ms": 45.342,
+     "s1_mean_ms": 94.168,
+     "s3_ipv6_share": null
+    },
+    "B": {
+     "mean_ms": 70.954,
+     "s1_mean_ms": null,
+     "s3_ipv6_share": 1.0
+    },
+    "C": {
+     "mean_ms": 77.193,
+     "s1_mean_ms": 94.174,
+     "s3_ipv6_share": 0.45
+    },
+    "D": {
+     "mean_ms": 85.607,
+     "s1_mean_ms": 105.127,
+     "s3_ipv6_share": 0.8209
+    },
+    "E": {
+     "mean_ms": 93.25,
+     "s1_mean_ms": 128.272,
+     "s3_ipv6_share": 0.6839
+    }
+   }
+  },
+  {
+   "policy": "adaptive",
+   "k0": 4,
+   "suspect_wait_ms": 100,
+   "label": "",
+   "fixed_in_preregistration": true,
+   "families": {
+    "A": {
+     "mean_ms": 59.624,
+     "s1_mean_ms": 137.026,
+     "s3_ipv6_share": null
+    },
+    "B": {
+     "mean_ms": 70.954,
+     "s1_mean_ms": null,
+     "s3_ipv6_share": 1.0
+    },
+    "C": {
+     "mean_ms": 100.664,
+     "s1_mean_ms": 137.037,
+     "s3_ipv6_share": 0.45
+    },
+    "D": {
+     "mean_ms": 100.356,
+     "s1_mean_ms": 145.623,
+     "s3_ipv6_share": 0.8209
+    },
+    "E": {
+     "mean_ms": 108.692,
+     "s1_mean_ms": 160.68,
+     "s3_ipv6_share": 0.6839
+    }
+   }
+  },
+  {
+   "policy": "adaptive",
+   "k0": 4,
+   "suspect_wait_ms": 150,
+   "label": "",
+   "fixed_in_preregistration": false,
+   "families": {
+    "A": {
+     "mean_ms": 73.788,
+     "s1_mean_ms": 179.507,
+     "s3_ipv6_share": null
+    },
+    "B": {
+     "mean_ms": 70.954,
+     "s1_mean_ms": null,
+     "s3_ipv6_share": 1.0
+    },
+    "C": {
+     "mean_ms": 123.781,
+     "s1_mean_ms": 179.509,
+     "s3_ipv6_share": 1.0
+    },
+    "D": {
+     "mean_ms": 115.328,
+     "s1_mean_ms": 187.046,
+     "s3_ipv6_share": 1.0
+    },
+    "E": {
+     "mean_ms": 125.159,
+     "s1_mean_ms": 196.523,
+     "s3_ipv6_share": 1.0
+    }
+   }
+  },
+  {
+   "policy": "adaptive",
+   "k0": 8,
+   "suspect_wait_ms": 50,
+   "label": "below RFC 8305's recommended minimum",
+   "fixed_in_preregistration": false,
+   "families": {
+    "A": {
+     "mean_ms": 42.835,
+     "s1_mean_ms": 86.645,
+     "s3_ipv6_share": null
+    },
+    "B": {
+     "mean_ms": 70.954,
+     "s1_mean_ms": null,
+     "s3_ipv6_share": 1.0
+    },
+    "C": {
+     "mean_ms": 82.934,
+     "s1_mean_ms": 86.657,
+     "s3_ipv6_share": 0.7
+    },
+    "D": {
+     "mean_ms": 81.917,
+     "s1_mean_ms": 97.289,
+     "s3_ipv6_share": 0.7752
+    },
+    "E": {
+     "mean_ms": 87.441,
+     "s1_mean_ms": 119.154,
+     "s3_ipv6_share": 0.5928
+    }
+   }
+  },
+  {
+   "policy": "adaptive",
+   "k0": 8,
+   "suspect_wait_ms": 100,
+   "label": "",
+   "fixed_in_preregistration": false,
+   "families": {
+    "A": {
+     "mean_ms": 57.958,
+     "s1_mean_ms": 132.027,
+     "s3_ipv6_share": null
+    },
+    "B": {
+     "mean_ms": 70.954,
+     "s1_mean_ms": null,
+     "s3_ipv6_share": 1.0
+    },
+    "C": {
+     "mean_ms": 103.069,
+     "s1_mean_ms": 132.037,
+     "s3_ipv6_share": 0.7
+    },
+    "D": {
+     "mean_ms": 98.025,
+     "s1_mean_ms": 140.045,
+     "s3_ipv6_share": 0.7752
+    },
+    "E": {
+     "mean_ms": 105.225,
+     "s1_mean_ms": 154.332,
+     "s3_ipv6_share": 0.5928
+    }
+   }
+  },
+  {
+   "policy": "adaptive",
+   "k0": 8,
+   "suspect_wait_ms": 150,
+   "label": "",
+   "fixed_in_preregistration": false,
+   "families": {
+    "A": {
+     "mean_ms": 72.953,
+     "s1_mean_ms": 177.003,
+     "s3_ipv6_share": null
+    },
+    "B": {
+     "mean_ms": 70.954,
+     "s1_mean_ms": null,
+     "s3_ipv6_share": 1.0
+    },
+    "C": {
+     "mean_ms": 122.948,
+     "s1_mean_ms": 177.009,
+     "s3_ipv6_share": 1.0
+    },
+    "D": {
+     "mean_ms": 114.367,
+     "s1_mean_ms": 183.823,
+     "s3_ipv6_share": 1.0
+    },
+    "E": {
+     "mean_ms": 124.423,
+     "s1_mean_ms": 194.234,
+     "s3_ipv6_share": 1.0
+    }
+   }
+  },
+  {
+   "policy": "adaptive-rtt",
+   "k0": 1,
+   "suspect_wait_ms": 50,
+   "label": "below RFC 8305's recommended minimum",
+   "fixed_in_preregistration": false,
+   "families": {
+    "A": {
+     "mean_ms": 48.455,
+     "s1_mean_ms": 104.211,
+     "s3_ipv6_share": null
+    },
+    "B": {
+     "mean_ms": 68.241,
+     "s1_mean_ms": null,
+     "s3_ipv6_share": 0.9
+    },
+    "C": {
+     "mean_ms": 87.175,
+     "s1_mean_ms": 149.259,
+     "s3_ipv6_share": 0.2
+    },
+    "D": {
+     "mean_ms": 95.526,
+     "s1_mean_ms": 139.857,
+     "s3_ipv6_share": 0.7862
+    },
+    "E": {
+     "mean_ms": 127.973,
+     "s1_mean_ms": 228.712,
+     "s3_ipv6_share": 0.7303
+    }
+   }
+  },
+  {
+   "policy": "adaptive-rtt",
+   "k0": 1,
+   "suspect_wait_ms": 100,
+   "label": "",
+   "fixed_in_preregistration": false,
+   "families": {
+    "A": {
+     "mean_ms": 61.055,
+     "s1_mean_ms": 142.024,
+     "s3_ipv6_share": null
+    },
+    "B": {
+     "mean_ms": 69.077,
+     "s1_mean_ms": null,
+     "s3_ipv6_share": 0.9
+    },
+    "C": {
+     "mean_ms": 113.138,
+     "s1_mean_ms": 187.074,
+     "s3_ipv6_share": 0.2
+    },
+    "D": {
+     "mean_ms": 108.41,
+     "s1_mean_ms": 174.836,
+     "s3_ipv6_share": 0.7862
+    },
+    "E": {
+     "mean_ms": 139.061,
+     "s1_mean_ms": 253.308,
+     "s3_ipv6_share": 0.7303
+    }
+   }
+  },
+  {
+   "policy": "adaptive-rtt",
+   "k0": 1,
+   "suspect_wait_ms": 150,
+   "label": "",
+   "fixed_in_preregistration": false,
+   "families": {
+    "A": {
+     "mean_ms": 73.553,
+     "s1_mean_ms": 179.508,
+     "s3_ipv6_share": null
+    },
+    "B": {
+     "mean_ms": 69.893,
+     "s1_mean_ms": null,
+     "s3_ipv6_share": 0.95
+    },
+    "C": {
+     "mean_ms": 138.696,
+     "s1_mean_ms": 224.554,
+     "s3_ipv6_share": 1.0
+    },
+    "D": {
+     "mean_ms": 122.66,
+     "s1_mean_ms": 214.46,
+     "s3_ipv6_share": 0.9527
+    },
+    "E": {
+     "mean_ms": 156.139,
+     "s1_mean_ms": 295.837,
+     "s3_ipv6_share": 0.9486
+    }
+   }
+  },
+  {
+   "policy": "adaptive-rtt",
+   "k0": 2,
+   "suspect_wait_ms": 50,
+   "label": "below RFC 8305's recommended minimum",
+   "fixed_in_preregistration": false,
+   "families": {
+    "A": {
+     "mean_ms": 45.948,
+     "s1_mean_ms": 96.691,
+     "s3_ipv6_share": null
+    },
+    "B": {
+     "mean_ms": 66.589,
+     "s1_mean_ms": null,
+     "s3_ipv6_share": 0.85
+    },
+    "C": {
+     "mean_ms": 84.631,
+     "s1_mean_ms": 131.731,
+     "s3_ipv6_share": 0.3
+    },
+    "D": {
+     "mean_ms": 88.64,
+     "s1_mean_ms": 122.767,
+     "s3_ipv6_share": 0.7248
+    },
+    "E": {
+     "mean_ms": 110.9,
+     "s1_mean_ms": 187.882,
+     "s3_ipv6_share": 0.5984
+    }
+   }
+  },
+  {
+   "policy": "adaptive-rtt",
+   "k0": 2,
+   "suspect_wait_ms": 100,
+   "label": "",
+   "fixed_in_preregistration": false,
+   "families": {
+    "A": {
+     "mean_ms": 59.391,
+     "s1_mean_ms": 137.031,
+     "s3_ipv6_share": null
+    },
+    "B": {
+     "mean_ms": 68.259,
+     "s1_mean_ms": null,
+     "s3_ipv6_share": 0.85
+    },
+    "C": {
+     "mean_ms": 109.766,
+     "s1_mean_ms": 172.071,
+     "s3_ipv6_share": 0.3
+    },
+    "D": {
+     "mean_ms": 103.336,
+     "s1_mean_ms": 160.818,
+     "s3_ipv6_share": 0.7248
+    },
+    "E": {
+     "mean_ms": 125.433,
+     "s1_mean_ms": 217.303,
+     "s3_ipv6_share": 0.5984
+    }
+   }
+  },
+  {
+   "policy": "adaptive-rtt",
+   "k0": 2,
+   "suspect_wait_ms": 150,
+   "label": "",
+   "fixed_in_preregistration": false,
+   "families": {
+    "A": {
+     "mean_ms": 72.721,
+     "s1_mean_ms": 177.011,
+     "s3_ipv6_share": null
+    },
+    "B": {
+     "mean_ms": 69.893,
+     "s1_mean_ms": null,
+     "s3_ipv6_share": 0.95
+    },
+    "C": {
+     "mean_ms": 134.526,
+     "s1_mean_ms": 212.044,
+     "s3_ipv6_share": 1.0
+    },
+    "D": {
+     "mean_ms": 119.402,
+     "s1_mean_ms": 203.523,
+     "s3_ipv6_share": 0.9527
+    },
+    "E": {
+     "mean_ms": 148.619,
+     "s1_mean_ms": 272.437,
+     "s3_ipv6_share": 0.9486
+    }
+   }
+  },
+  {
+   "policy": "adaptive-rtt",
+   "k0": 4,
+   "suspect_wait_ms": 50,
+   "label": "below RFC 8305's recommended minimum",
+   "fixed_in_preregistration": false,
+   "families": {
+    "A": {
+     "mean_ms": 43.442,
+     "s1_mean_ms": 89.173,
+     "s3_ipv6_share": null
+    },
+    "B": {
+     "mean_ms": 63.286,
+     "s1_mean_ms": null,
+     "s3_ipv6_share": 0.75
+    },
+    "C": {
+     "mean_ms": 83.743,
+     "s1_mean_ms": 114.198,
+     "s3_ipv6_share": 0.45
+    },
+    "D": {
+     "mean_ms": 80.346,
+     "s1_mean_ms": 106.584,
+     "s3_ipv6_share": 0.6067
+    },
+    "E": {
+     "mean_ms": 92.328,
+     "s1_mean_ms": 146.062,
+     "s3_ipv6_share": 0.4233
+    }
+   }
+  },
+  {
+   "policy": "adaptive-rtt",
+   "k0": 4,
+   "suspect_wait_ms": 100,
+   "label": "",
+   "fixed_in_preregistration": true,
+   "families": {
+    "A": {
+     "mean_ms": 57.724,
+     "s1_mean_ms": 132.03,
+     "s3_ipv6_share": null
+    },
+    "B": {
+     "mean_ms": 66.626,
+     "s1_mean_ms": null,
+     "s3_ipv6_share": 0.75
+    },
+    "C": {
+     "mean_ms": 107.213,
+     "s1_mean_ms": 157.061,
+     "s3_ipv6_share": 0.45
+    },
+    "D": {
+     "mean_ms": 97.601,
+     "s1_mean_ms": 147.385,
+     "s3_ipv6_share": 0.6067
+    },
+    "E": {
+     "mean_ms": 110.749,
+     "s1_mean_ms": 180.095,
+     "s3_ipv6_share": 0.4233
+    }
+   }
+  },
+  {
+   "policy": "adaptive-rtt",
+   "k0": 4,
+   "suspect_wait_ms": 150,
+   "label": "",
+   "fixed_in_preregistration": false,
+   "families": {
+    "A": {
+     "mean_ms": 71.887,
+     "s1_mean_ms": 174.511,
+     "s3_ipv6_share": null
+    },
+    "B": {
+     "mean_ms": 69.893,
+     "s1_mean_ms": null,
+     "s3_ipv6_share": 0.95
+    },
+    "C": {
+     "mean_ms": 130.356,
+     "s1_mean_ms": 199.532,
+     "s3_ipv6_share": 1.0
+    },
+    "D": {
+     "mean_ms": 116.533,
+     "s1_mean_ms": 193.897,
+     "s3_ipv6_share": 0.9527
+    },
+    "E": {
+     "mean_ms": 142.505,
+     "s1_mean_ms": 253.414,
+     "s3_ipv6_share": 0.9486
+    }
+   }
+  },
+  {
+   "policy": "adaptive-rtt",
+   "k0": 8,
+   "suspect_wait_ms": 50,
+   "label": "below RFC 8305's recommended minimum",
+   "fixed_in_preregistration": false,
+   "families": {
+    "A": {
+     "mean_ms": 40.934,
+     "s1_mean_ms": 81.65,
+     "s3_ipv6_share": null
+    },
+    "B": {
+     "mean_ms": 56.68,
+     "s1_mean_ms": null,
+     "s3_ipv6_share": 0.55
+    },
+    "C": {
+     "mean_ms": 86.157,
+     "s1_mean_ms": 96.668,
+     "s3_ipv6_share": 0.7
+    },
+    "D": {
+     "mean_ms": 71.574,
+     "s1_mean_ms": 92.891,
+     "s3_ipv6_share": 0.4468
+    },
+    "E": {
+     "mean_ms": 75.944,
+     "s1_mean_ms": 113.493,
+     "s3_ipv6_share": 0.2209
+    }
+   }
+  },
+  {
+   "policy": "adaptive-rtt",
+   "k0": 8,
+   "suspect_wait_ms": 100,
+   "label": "",
+   "fixed_in_preregistration": false,
+   "families": {
+    "A": {
+     "mean_ms": 56.057,
+     "s1_mean_ms": 127.032,
+     "s3_ipv6_share": null
+    },
+    "B": {
+     "mean_ms": 63.358,
+     "s1_mean_ms": null,
+     "s3_ipv6_share": 0.55
+    },
+    "C": {
+     "mean_ms": 106.292,
+     "s1_mean_ms": 142.049,
+     "s3_ipv6_share": 0.7
+    },
+    "D": {
+     "mean_ms": 91.921,
+     "s1_mean_ms": 136.182,
+     "s3_ipv6_share": 0.4468
+    },
+    "E": {
+     "mean_ms": 98.363,
+     "s1_mean_ms": 151.37,
+     "s3_ipv6_share": 0.2209
+    }
+   }
+  },
+  {
+   "policy": "adaptive-rtt",
+   "k0": 8,
+   "suspect_wait_ms": 150,
+   "label": "",
+   "fixed_in_preregistration": false,
+   "families": {
+    "A": {
+     "mean_ms": 71.053,
+     "s1_mean_ms": 172.008,
+     "s3_ipv6_share": null
+    },
+    "B": {
+     "mean_ms": 69.893,
+     "s1_mean_ms": null,
+     "s3_ipv6_share": 0.95
+    },
+    "C": {
+     "mean_ms": 126.185,
+     "s1_mean_ms": 187.02,
+     "s3_ipv6_share": 1.0
+    },
+    "D": {
+     "mean_ms": 114.215,
+     "s1_mean_ms": 186.119,
+     "s3_ipv6_share": 0.9527
+    },
+    "E": {
+     "mean_ms": 139.308,
+     "s1_mean_ms": 243.468,
+     "s3_ipv6_share": 0.9486
+    }
+   }
+  }
+ ]
+}

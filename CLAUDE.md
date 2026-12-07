@@ -137,6 +137,11 @@ TCP setup time excludes DNS, so S6's delay shows only in dns_time_ms; always rep
 - Step 7: restore the deck test to derive the total from all certified manifests (it was pinned to
   the five original datasets in PR #36). Step 7 also updates the README, deck and web totals once,
   after wifi-sim, to count all certified datasets.
+- Step 8 audit: also run `env -u PYTHONPATH -u LD_LIBRARY_PATH .venv/bin/python
+  src/analysis/adaptive_timeout.py --check`. It re-scores every policy and both bootstraps from the
+  he-sweep runs and must report `docs/figures/adaptive_timeout_data.json` up to date. It takes about
+  15 minutes on 16 cores, so it is not one of the routine checks below (its unit tests, ~1 s, are in
+  `scripts/test.sh`). Run it in the background, never during a lab campaign.
 
 ### Git and lab process
 - Commit before any lab run, so no record is `-dirty`. Push the branch and merge with merge commits,
