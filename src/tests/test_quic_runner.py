@@ -9,6 +9,7 @@ import copy
 import io
 import json
 import socket
+import subprocess
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
@@ -414,6 +415,27 @@ def test_probe_with_no_listener_counts_errors():
     out = io.StringIO()
     assert vn.run(4, "127.0.0.1", 2, 0.0, 0.5, out=out, port=port) == 1
     assert "+" in out.getvalue().splitlines()[-1] and "errors" in out.getvalue()
+
+
+def test_a_skipped_udp_probe_never_passes_a_quic_run():
+    assert o.quic_probe_problem(o.parse_verify_quic(VERIFY_C0)) is None
+    skipped = "\n".join(VERIFY_C0.splitlines()[:2]) + (
+        "\nSKIP QUICVN v4 v6: no QUIC server listening on UDP 443 in hl-server, so the UDP probe was not run (...)\n"
+        "VERIFY up: PASS (50 checks)\n")
+    assert o.parse_verify_quic(skipped) == {}
+    assert "no QUICVN line for v4, v6" in o.quic_probe_problem(o.parse_verify_quic(skipped))
+    one = VERIFY_C0.replace("PASS QUICVN v6", "INFO QUICVN-v6")
+    assert "no QUICVN line for v6" in o.quic_probe_problem(o.parse_verify_quic(one))
+
+
+def test_verify_skips_the_udp_probe_only_when_no_server_listens():
+    text = (REPO / "src" / "lab" / "verify.sh").read_text()
+    body = text.split("quic_server_listening() {", 1)[1].split("\n}\n", 1)[0]
+    assert "ss -Hlun 'sport = :443'" in body and "$NS_SERVER" in body and "grep -q" not in body
+    block = text.split("if [[ $QUIC_PROBE == 1 ]]; then\n        if quic_server_listening; then", 1)[1].split("    fi\n}", 1)[0]
+    assert block.count("quicvn v") == 2 and 'skip "QUICVN v4 v6: no QUIC server listening' in block
+    assert "skip() { printf 'SKIP %s\\n'" in text and "checks=$((checks" not in text.split("skip() {", 1)[1].split("\n", 1)[0]
+    assert subprocess.run(["bash", "-n", str(REPO / "src" / "lab" / "verify.sh")]).returncode == 0
 
 
 def test_verify_reads_probe_output_with_the_ping_parser():

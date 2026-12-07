@@ -329,6 +329,16 @@ def parse_verify_quic(output: str) -> dict[str, dict]:
     return out
 
 
+def quic_probe_problem(parsed: dict) -> str | None:
+    """A QUIC run's verify must have probed UDP 443 on both families. verify.sh --quic prints a SKIP line
+    instead when no QUIC server listens (useful before a session, never acceptable during one)."""
+    missing = [f for f in ("v4", "v6") if f not in parsed]
+    if missing:
+        return (f"verify.sh --quic gave no QUICVN line for {', '.join(missing)}: the UDP 443 probe was not run "
+                "(is the QUIC server running?)")
+    return None
+
+
 def verify_udp_block(pre_quic: dict, targets: dict) -> dict:
     """quic.verify_udp: the pre-run UDP 443 probe per family (packet-level: QUIC Version Negotiation)."""
     return {"method": ("src/lab/quic_vn_probe.py from hl-client: 1200-byte QUIC packets with a reserved version "
@@ -933,6 +943,9 @@ def run_one(ctx: Ctx, client: str, sid: str, sc: dict, rep: int, base: dict, cli
         pre = sh(ctx, cmd_verify(v4_t, v6_t, quic), log, check=False)
         pre_ok, pre_rtt = pre.returncode == 0, parse_verify_rtt(pre.stdout)
         pre_quic = parse_verify_quic(pre.stdout) if quic else None
+        if quic and (problem := quic_probe_problem(pre_quic)):
+            log.write(f"    {problem}")
+            pre_ok = False
         ctx.say(f"{'PASS' if pre_ok else 'FAIL'} {rtt_said(pre_rtt, {'v4': v4_t, 'v6': v6_t})}")
         if not pre_ok:
             raise OrchestratorError(f"pre-run verify failed for {run_id}; see {log_path}")
@@ -971,6 +984,9 @@ def run_one(ctx: Ctx, client: str, sid: str, sc: dict, rep: int, base: dict, cli
         applied = False
         post = sh(ctx, cmd_verify(base["rtt_ms"], base["rtt_ms"], quic), log, check=False)
         post_ok = post.returncode == 0
+        if quic and (problem := quic_probe_problem(parse_verify_quic(post.stdout))):
+            log.write(f"    {problem}")
+            post_ok = False
         post_rtt = parse_verify_rtt(post.stdout)
         ctx.say(f"{'PASS' if post_ok else 'FAIL'} baseline {rtt_said(post_rtt, {})}")
     except BaseException:

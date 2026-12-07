@@ -11,8 +11,12 @@
 # "QUICVN v6" line from src/lab/quic_vn_probe.py, which sends 1200-byte QUIC packets with a reserved
 # version to the lab server's UDP 443 and times the Version Negotiation replies (packet-level: UDP).
 # They are checked against the same targets as the RTT lines, so a UDP blackhole must drop silently
-# and a delayed family must show the delay over UDP as well as ICMP. The QUIC server must be running.
-# Without --quic the output is exactly as before.
+# and a delayed family must show the delay over UDP as well as ICMP.
+# If nothing listens on UDP 443 in hl-server (no QUIC server running, as in a pre-flight check before a
+# session starts it), the probe is not run: one "SKIP QUICVN" line says so, it counts as neither PASS nor
+# FAIL, and the exit status is unchanged. The orchestrator starts the server for each QUIC session and
+# refuses any verify of a QUIC run without a PASS QUICVN line for both families, so a server that stops
+# mid-session still fails the run. Without --quic the output is exactly as before.
 #
 # V4_TARGET / V6_TARGET: expected RTT in ms (default: BASELINE_RTT_MS from lab.env),
 # or "blackhole" when 100% loss is expected. That point check is the default.
@@ -44,6 +48,7 @@ fails=0
 pass() { checks=$((checks + 1)); printf 'PASS %s\n' "$*"; }
 fail() { checks=$((checks + 1)); fails=$((fails + 1)); printf 'FAIL %s\n' "$*"; }
 info() { printf 'INFO %s\n' "$*"; }
+skip() { printf 'SKIP %s\n' "$*"; }   # a check deliberately not run: neither PASS nor FAIL
 
 # expect DESCRIPTION TEXT NEEDLE...: pass if TEXT contains every NEEDLE
 expect() {
@@ -158,6 +163,13 @@ rtt() {
     else
         fail "RTT $label $stats $verdict"
     fi
+}
+
+# quic_server_listening: true if any UDP socket in hl-server is bound to port 443 (ss output, not a probe)
+quic_server_listening() {
+    local out
+    out=$(ip netns exec "$NS_SERVER" ss -Hlun 'sport = :443' 2>/dev/null || true)
+    [[ -n $out ]]
 }
 
 # quicvn LABEL FAMILY DST TARGET: UDP 443 round trip (QUIC Version Negotiation) compared to TARGET
@@ -402,8 +414,13 @@ verify_up() {
     rtt v6  "$NS_CLIENT" 6 "$V6_ADDR_S"  "$v6_target"
     rtt ctl "$NS_CLIENT" 4 "$CTL_ADDR_S" "max:$CTL_MAX_RTT_MS"
     if [[ $QUIC_PROBE == 1 ]]; then
-        quicvn v4 4 "$V4_ADDR_S" "$v4_target"
-        quicvn v6 6 "$V6_ADDR_S" "$v6_target"
+        if quic_server_listening; then
+            quicvn v4 4 "$V4_ADDR_S" "$v4_target"
+            quicvn v6 6 "$V6_ADDR_S" "$v6_target"
+        else
+            skip "QUICVN v4 v6: no QUIC server listening on UDP 443 in $NS_SERVER, so the UDP probe was not run" \
+                 "(the orchestrator starts the server for each QUIC session; a QUIC run needs both QUICVN lines)"
+        fi
     fi
 }
 
