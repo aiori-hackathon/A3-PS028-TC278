@@ -377,3 +377,187 @@ S2 had one client Initial retransmission, at 300.2 ms (chromium) and 300.5 ms (h
   The "possible mismatch" on setup time from pilot 1 is therefore not confirmed: pilot 2 lies inside
   the registered windows for C0 (26.49 ± 5) and S3 (177.525 ± 5), with S2 at 629–631 against
   627.365 ± 10. S6 (25.7–26.8) is inside hypothesis A's 27.826 ± 5.
+
+## Campaign (6–7 Dec 2026): datasets `quic` and `quic-hev3`
+
+All results are with QUIC forced by `--origin-to-force-quic-on` (a test flag). Nothing here describes
+normal browsing. Manifests: [`docs/datasets/quic.md`](../datasets/quic.md) (chromium) and
+[`docs/datasets/quic-hev3.md`](../datasets/quic-hev3.md) (chromium@hev3). 20 runs per cell and setting,
+200 records, all at `2e64e8b` with a clean tree.
+
+Every number below comes from `src/analysis/quic_vs_tcp.py`, which certifies both manifests through
+`check_batch` and writes `docs/figures/quic_vs_tcp_data.json`. The pre-registration above (hypotheses,
+windows, `EXPECT`) and `docs/quic_design.md` are unchanged; no window was moved and nothing was tuned.
+Times are medians over 20 runs unless stated, in ms. `quic_setup_time_ms` and
+`quic_inter_family_attempt_delay_ms` are as defined in the Metrics section; this section calls the
+run's earliest client Initial "t = 0".
+
+### Batch checks (`check_batch.py --scheme quic`)
+
+| Setting | C0 | S1 | S2 | S3 | S6 |
+|---|---|---|---|---|---|
+| chromium | PASS 20/20 | PASS 20/20 | PASS 20/20 | PASS 20/20 | PASS 20/20 |
+| chromium@hev3 | PASS 20/20 | PASS 20/20 | **FAIL, 20/20 good repetitions** | PASS 20/20 | PASS 20/20 |
+
+chromium@hev3 S2 spans sessions `20261206T205559Z` and `20261207T044721Z`. Its batch still holds the
+flagged run `20261206T205627Z_S2_chromium-hev3_r02` (`cross_checks conflict (capture)`), which the
+re-run r02 replaced; `check_batch` is unchanged and reports FAIL for that reason only. The capture
+detail of that run, and why no metric is affected, are in the `quic-hev3` manifest.
+
+### Summary per cell
+
+Winners are runs won by IPv6 / IPv4 / no winner (Packet-level (pcap)). Excess is
+`quic_setup_time_ms` minus the winning family's pre-run ping RTT (Derived (pcap − lab RTT)).
+
+| Cell | Setting | Winners v6/v4/none | Attempts per run | `quic_setup_time_ms` [IQR] | Excess | vs A (TCP results) | vs B (source reading) |
+|---|---|---|---|---|---|---|---|
+| C0 | chromium | 20/0/0 | one, IPv6 | 27.193 [26.428–27.374] | 6.693 | match | match |
+| C0 | chromium@hev3 | 20/0/0 | one, IPv6 | 27.572 [27.250–27.898] | 6.514 | match | match |
+| S1 | chromium | 0/0/20 | one, IPv6 | not observed (failed load) | — | **mismatch** | **mismatch** (2 items) |
+| S1 | chromium@hev3 | 0/0/20 | one, IPv6 | not observed (failed load) | — | **mismatch** | **mismatch** (2 items) |
+| S2 | chromium | 20/0/0 | one, IPv6 | 629.872 [629.283–630.046] | 8.872 | **mismatch** | match |
+| S2 | chromium@hev3 | 20/0/0 | one, IPv6 | 627.601 [626.943–628.674] | 6.628 | **mismatch** | match |
+| S3 | chromium | 20/0/0 | one, IPv6 | 180.094 [179.152–180.507] | 9.094 | match | match |
+| S3 | chromium@hev3 | 20/0/0 | one, IPv6 | 177.813 [176.831–178.473] | 7.239 | match | match |
+| S6 | chromium | 20/0/0 | one, IPv6 | 29.523 [29.046–29.802] | 8.523 | match | match |
+| S6 | chromium@hev3 | 0/20/0 | one, IPv4 | 27.290 [26.928–27.690] | 6.492 | **mismatch** | match |
+
+- **Packet-level (pcap), every one of the 200 runs:** exactly one QUIC attempt (one source port, one
+  original DCID). No run sent an Initial of the other family, so `quic_inter_family_attempt_delay_ms`
+  is `not_observed` everywhere. No TCP SYN in any run. QUIC v1 in every run; no Retry, Version
+  Negotiation or 0-RTT packet; every ServerHello chose x25519 with TLS_AES_128_GCM_SHA256, with no
+  HelloRetryRequest and no `pre_shared_key`.
+- **Client log:** the launch check was `ok` in 200/200 runs. chromium had no `HTTP_STREAM_POOL_*` event
+  in any NetLog; chromium@hev3 had 76–112 in every NetLog (78 in C0 and S3, 112 in S1, 93–95 in S2, 76
+  in S6). The feature state is consistent with the setting in 200/200.
+
+### Misses, against each hypothesis, with their numbers
+
+**Against A (what the TCP results lead us to expect):**
+
+| Cell | Setting | Item | Expected | Observed |
+|---|---|---|---|---|
+| S1 | both | winners | 0/20/0 (IPv4 wins) | 0/0/20 (failed load) |
+| S1 | both | inter-family delay | 300.949 ± 10 | not observed: no IPv4 Initial |
+| S1 | both | second IPv6 attempt | at 250 ± 10 | none |
+| S1 | both | setup | 329.693 ± 5 | not observed |
+| S2 | both | winners | 0/20/0 | 20/0/0 (IPv6 wins) |
+| S2 | both | inter-family delay | 300.853 ± 10 | not observed |
+| S2 | both | second IPv6 attempt | at 250 ± 10 | none |
+| S2 | chromium | setup | 328.213 ± 5 | 629.872 (+301.659) |
+| S2 | chromium@hev3 | setup | 328.213 ± 5 | 627.601 (+299.388) |
+| S6 | chromium@hev3 | winners | 20/0/0 | 0/20/0 (IPv4 wins) |
+| S6 | chromium@hev3 | family of the earliest Initial | v6 | v4 in 20/20 |
+| S6 | chromium@hev3 | earliest Initial after the AAAA answer | 0–5 in every run | −248.851 (−250.460 to −247.807): before the AAAA answer, in 20/20 |
+
+**Against B (source reading).** Everything in B's tables held: the winners in all ten cells, the
+setups of C0, S2 (627.365 ± 10), S3 and S6, and S6 hev3's IPv4 Initial 45–60 ms after the A answer. Two
+items of the pre-registered failed-load description (S1) missed:
+
+| Cell | Setting | Item | Expected | Observed |
+|---|---|---|---|---|
+| S1 | chromium | client's last packet after t = 0 | 4,000–11,000 in every run | median 4,000.609, range 3,999.857–4,001.878; **1 of 20 runs below, by 0.143 ms** |
+| S1 | chromium@hev3 | the same | 4,000–11,000 in every run | median 4,000.837, range 3,999.627–4,002.443; **1 of 20 runs below, by 0.373 ms** |
+| S1 | chromium | no ICMP error | none | ICMP errors in 7 of 20 runs (see below) |
+| S1 | chromium@hev3 | no ICMP error | none | ICMP errors in 3 of 20 runs (see below) |
+
+- **The ICMP errors (Packet-level (pcap)):** all eleven are ICMP port-unreachable messages *sent by the
+  client host* to the lab DNS server (198.51.100.1 → 198.51.100.53) on the control link `hl-ctlc`,
+  before the client exits. None is on the QUIC path (`hl-v4c`, `hl-v6c`), and the client received no
+  ICMP error in any S1 run. The same kind of message appears in every cell of both settings (C0: 8 in
+  each setting). **Interpretation:** the item was written to exclude ICMP errors from the blackholed path,
+  and none occurred; but the item as registered says "no ICMP error", so it is reported as missed.
+- **Give-up (Packet-level (pcap)):** the client's last packet on the attempt is an Initial carrying
+  CONNECTION_CLOSE (decrypted), error 0, reason `25:No recent network activity after …us. Timeout:4s` in
+  40/40 runs. The window's lower edge was 4 s. 38 runs lie 0.004–2.443 ms above it, and two lie
+  below it, by 0.143 and 0.373 ms. **Interpretation:** the packets cannot show where the client starts the
+  4 s it names; the capture measures from the earliest Initial.
+
+**Near-misses.** No check passed by less than 1 ms (the reporting aid in `quic_vs_tcp.py`; not a
+window). The smallest margins of the passing checks:
+
+| Cell | Setting | Check | Observed | Distance to the window edge |
+|---|---|---|---|---|
+| S6 | chromium | earliest Initial 0–5 after the AAAA answer | 1.933 (1.338–2.421) | 1.338 (lower edge, per run) |
+| S3 | chromium | setup 177.525 ± 5 | 180.094 (+2.569) | 2.431 |
+| S6 | chromium | setup 27.826 ± 5 | 29.523 (+1.697) | 3.303 |
+| C0 | chromium@hev3 | setup 26.490 ± 5 | 27.572 (+1.082) | 3.918 |
+| C0 | chromium | setup 26.490 ± 5 | 27.193 (+0.703) | 4.297 |
+| S6 | chromium@hev3 | IPv4 Initial 45–60 after the A answer | 52.164 (51.309–52.625) | 6.309 (lower edge, per run) |
+| S2 | chromium | setup 627.365 ± 10 (B) | 629.872 (+2.507) | 7.493 |
+
+### The pilots' watch list, against campaign data
+
+| Item from the pilots | Pilot | Campaign (20 runs) |
+|---|---|---|
+| setup above the expectation in every successful cell | 12–31 ms over (pilot 1); inside (pilot 2) | inside every registered setup window; excess over one RTT 6.5–9.1 ms (medians) |
+| S6 chromium: Initial after the AAAA answer | 7.18 ms (pilot 1) | 1.338–2.421 ms, median 1.933: inside 0–5 in 20/20 |
+| S1 chromium@hev3: give-up just under 4 s | 3,999.804 ms (pilot 1) | one run below 4,000 in each setting (3,999.627 hev3; 3,999.857 chromium); medians above |
+
+### QUIC against TCP (`https-core`, Chromium, the same five scenarios)
+
+TCP numbers are from `https-core` (5 Dec 2026, the same kernel, client and Playwright, 20 runs per
+cell), recomputed from its certified records. The QUIC comparison quantity is `quic_setup_time_ms`,
+and its TCP counterpart is `time_to_secure_connection_ms` (TTSC): both end at the client's earliest
+packet under application keys.
+
+| Cell | Winner TCP | Winner QUIC (chromium / hev3) | Other family tried? TCP | QUIC | TCP setup | TTSC | QUIC setup (chromium / hev3) |
+|---|---|---|---|---|---|---|---|
+| C0 | v6 20/20 | v6 / v6 | no | no | 20.088 | 46.615 | 27.193 / 27.572 |
+| S1 | v4 20/20 | none / none (failed load) | yes: IPv4 after 300.949; second IPv6 SYN at 250.363 | no | 321.568 | 350.093 | not observed |
+| S2 | v4 20/20 | v6 / v6 | yes: IPv4 after 300.853; second IPv6 SYN at 250.071 | no | 321.162 | 348.763 | 629.872 / 627.601 |
+| S3 | v6 20/20 | v6 / v6 | no | no | 170.182 | 348.525 | 180.094 / 177.813 |
+| S6 | v6 20/20 | v6 / **v4** | no | no | 21.021 | 48.876 | 29.523 / 27.290 |
+
+- **Which family wins (Packet-level (pcap)):** the same as TCP in C0, S3 and S6 for chromium. It differs
+  in S1 (no winner over QUIC), in S2 (IPv6 over QUIC, IPv4 over TCP) and in S6 for chromium@hev3 (IPv4).
+  There are no TCP data with HappyEyeballsV3 on, so the S6 hev3 difference has no TCP counterpart.
+- **Is the other family ever tried? (Packet-level (pcap)):** over TCP, Chromium opened IPv4 about 301 ms
+  after IPv6 in S1 and S2 (all 40 runs), plus a second IPv6 connection about 250 ms after the earliest
+  SYN. Over QUIC, neither setting sent an Initial of the other family in any of the 200 runs, and no
+  run had a second attempt of the same family.
+- **Fallback in S1:**
+  - TCP: 20/20 loads succeeded over IPv4, TTSC 350.093 (Packet-level (pcap)).
+  - QUIC, both settings (Packet-level (pcap)): one IPv6 attempt, a ClientHello flight of two Initial
+    datagrams, retransmissions at 301.2 / 902.1 / 2,103.7 (chromium) and 301.0 / 902.4 / 2,104.1
+    (chromium@hev3), so the gaps are about 301, 601 and 1,201 ms. Then a CONNECTION_CLOSE at about 4.0 s
+    and nothing more. No server packet, no IPv4 Initial and no TCP SYN.
+  - Client log: `net::ERR_QUIC_PROTOCOL_ERROR` in 40/40 runs, client process 4.67–4.89 s, well inside the
+    60 s navigation limit. 0/40 loads succeeded.
+- **Setup times:**
+  - C0, S3 and S6 for chromium: QUIC setup is 19.4, 168.4 and 19.4 ms below TTSC (Packet-level (pcap)).
+    That is 1.1, 2.6 and 1.6 ms less than the winning family's RTT in the QUIC sessions (20.5, 171.0 and
+    21.0 ms) (Derived (pcap − lab RTT)). For chromium@hev3: 19.0, 170.7 and 21.6 ms below TTSC.
+    **Interpretation:** consistent with QUIC saving about one round trip against TCP followed by TLS 1.3,
+    as hypothesis A assumed (S6 hev3 compares an IPv4 QUIC setup with an IPv6 TCP one).
+  - S2: QUIC completed over the 620 ms IPv6 path. Its setup is 281.1 ms (chromium) and 278.8 ms (hev3)
+    above the TTSC of TCP, which completed over IPv4 instead (Packet-level (pcap)).
+  - The excess of QUIC setup over one RTT is 6.5–9.1 ms (medians, Derived (pcap − lab RTT)). With TCP, C0's
+    TTSC minus two RTTs is 6.365 ms.
+- **DNS (Packet-level (pcap)):** `dns_time_ms` medians 0.82–0.96 in C0–S3 for both settings, 301.692
+  (chromium) and 301.775 (hev3) in S6; https-core S6: 301.318.
+
+### S6 with chromium@hev3: the AAAA answer comes after the client exits
+
+- **Packet-level (pcap):** the IPv4 Initial left 52.164 ms (51.309–52.625) after the A answer and 52.365
+  ms after the empty HTTPS-record answer. The AAAA answer arrived 248.851 ms after t = 0. In 20/20 runs
+  that was **after the client process had exited**: 40.3–95.1 ms after it (median 61.2). The client host
+  answered each such AAAA answer with an ICMP port-unreachable message on the control link.
+- So "no IPv6 Initial" holds for the whole capture, but the browser was no longer running when the
+  IPv6 address arrived. In this cell `dns_time_ms` (301.775) ends at an answer the client never
+  received.
+- For chromium in S6, the AAAA answer arrived before the client exit in 20/20 runs, and its only Initial
+  (IPv6) left 1.338–2.421 ms after it.
+
+### Interpretation
+
+With QUIC forced by a test flag, both settings made exactly one connection attempt per load, to one
+address. Over TCP, Chromium raced IPv6 and IPv4 in S1 and S2, and those loads succeeded.
+
+- chromium@hev3 differed from chromium in one cell: in S6 it started on IPv4 about 52 ms after the A
+  answer, and did not wait for the AAAA answer. This is what hypothesis B registered from the source
+  reading (`Interpretation (source reading)`).
+- With the IPv6 path blackholed (S1), neither setting tried IPv4 within the 4 s before it gave up, and
+  the load failed.
+- These are observations of this lab setup only. They say nothing about Chromium's behaviour when QUIC
+  is discovered normally and TCP remains available.

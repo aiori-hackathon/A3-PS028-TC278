@@ -7,8 +7,8 @@ A fingerprint holds:
   files     the SHA-256 of every file in the measurement tree and the committed outputs: data/generated/
             (runs, logs, lab session logs, summaries, dashboards), captures/, docs/, examples/ and web/index.html
   rebuilt   the SHA-256 of each dataset's summary rebuilt from its manifest now (the core dataset and every
-            docs/datasets/ manifest), so a record that a summary would pick up is caught even before anyone
-            regenerates the files
+            docs/datasets/ manifest; QUIC datasets through quic_vs_tcp.dataset_summary), so a record that a
+            summary would pick up is caught even before anyone regenerates the files
 
 `make demo-isolation-check` takes one before and one after two demo runs; compare exits 1 on any difference
 and names it. data/demo/ is deliberately not fingerprinted: it is where demo runs go.
@@ -55,9 +55,13 @@ def dataset_names(datasets_dir: Path = DATASETS_DIR) -> list[str]:
 
 
 def rebuilt_hashes(names: list[str] | None = None) -> dict[str, str]:
+    from analysis.quic_vs_tcp import QUIC_DATASETS, dataset_summary
     out = {}
     for name in names or dataset_names():
-        _, _, summary = build(manifest=load_dataset(name))
+        if name in QUIC_DATASETS.values():   # QUIC datasets are summarised by quic_vs_tcp.py, not summarise.py
+            summary = dataset_summary(name)
+        else:
+            _, _, summary = build(manifest=load_dataset(name))
         out[name] = _sha(json.dumps(summary, sort_keys=True, default=str).encode("utf-8"))
     return out
 
