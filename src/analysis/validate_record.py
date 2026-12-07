@@ -53,6 +53,11 @@ QUIC_KEYS = {"port", "evidence", "hidden_by_protection", "version", "attempts_de
              "version_negotiation_packets", "zero_rtt_packets", "resumption_checks", "datagram_anomalies", "notes",
              "framing", "limitation", "server", "client_settings", "verify_udp"}
 QUIC_COUNTS = ("retry_packets", "version_negotiation_packets", "zero_rtt_packets")
+# Optional in the quic block: capture_stop, the quiet-link tail wait (records from 7 Dec 2026 on; the
+# quic and quic-hev3 datasets were captured with the fixed 0.5 s tail wait and have none).
+QUIC_OPTIONAL_KEYS = {"capture_stop"}
+CAPTURE_STOP_KEYS = {"rule", "min_s", "cap_s", "quiet_rtts", "rtt_family", "rtt_ms", "rtt_basis", "quiet_s",
+                     "ended_by", "waited_s", "quiet_at_stop_s"}
 QUIC_FRAMING = "with QUIC forced by --origin-to-force-quic-on (a test flag)"
 HEV3_FLAG = "--hev3"
 LINK_TYPES = {"veth", "wifi-hwsim"}
@@ -185,9 +190,18 @@ def _check_quic(errors: list[str], q: Any) -> None:
     """The 0.8 quic block: packet-level QUIC facts plus the run's server and client QUIC settings."""
     if not _require_keys(errors, "quic", q, QUIC_KEYS):
         return
-    extra = q.keys() - QUIC_KEYS
+    extra = q.keys() - QUIC_KEYS - QUIC_OPTIONAL_KEYS
     if extra:
         errors.append(f"quic: unexpected keys {sorted(extra)}")
+    if "capture_stop" in q:
+        cs = q["capture_stop"]
+        if not isinstance(cs, dict) or set(cs) != CAPTURE_STOP_KEYS:
+            errors.append(f"quic.capture_stop: must have exactly the keys {sorted(CAPTURE_STOP_KEYS)}")
+        elif cs["ended_by"] not in ("quiet", "cap") or cs["rtt_family"] not in ("v4", "v6", None):
+            errors.append("quic.capture_stop: ended_by must be quiet or cap, rtt_family v4, v6 or null")
+        elif not all(isinstance(cs[k], (int, float)) and not isinstance(cs[k], bool) and cs[k] >= 0
+                     for k in ("min_s", "cap_s", "quiet_rtts", "quiet_s", "waited_s", "quiet_at_stop_s")):
+            errors.append("quic.capture_stop: the times must be non-negative numbers")
     if q.get("port") != 443:
         errors.append("quic.port: must be 443")
     if q.get("framing") != QUIC_FRAMING:

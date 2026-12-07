@@ -105,6 +105,17 @@ URL = CURL_URL
 # Port 443 (TCP and UDP) is captured so an HTTPS upgrade or QUIC attempt is seen, not missed.
 CAPTURE_FILTER = "tcp port 80 or tcp port 443 or udp port 443 or udp port 53 or icmp or icmp6 or arp"
 TAIL_WAIT_S = 0.5  # keep capturing briefly after the client exits, for the closing FIN/ACKs
+# QUIC runs only (from 7 Dec 2026; the quic and quic-hev3 datasets used the fixed TAIL_WAIT_S): after the
+# client exits, keep capturing until the link has been quiet (the pcap has not grown) for
+# QUIC_TAIL_QUIET_RTTS x the winning family's RTT, at least TAIL_WAIT_S and at most QUIC_TAIL_CAP_S.
+# Over a 620 ms path the server's packets on a finished connection still arrive ~0.5 s after the client
+# exits, and a fixed 0.5 s stop could cut one off (quic-hev3, S2 r02).
+QUIC_TAIL_QUIET_RTTS = 1.5
+QUIC_TAIL_CAP_S = 3.0
+TAIL_POLL_S = 0.01
+QUIC_TAIL_RULE = (f"quiet link: stop the capture once no packet has been written for {QUIC_TAIL_QUIET_RTTS:g} x the "
+                  f"RTT of the winning family (pre-run ping median), at least {TAIL_WAIT_S:g} s and at most "
+                  f"{QUIC_TAIL_CAP_S:g} s after the client exits; with no winner yet, the largest measured RTT")
 WALL_TIME_SCOPE = ("from the start of the run (before the DNS and nginx checks) to the end of parsing the "
                    "capture, before the record is written: netem apply, both lab verifies, capture, client, "
                    "restore and parsing")
@@ -891,6 +902,64 @@ def stop_capture(proc: subprocess.Popen, log: RunLog) -> str:
     return err or ""
 
 
+def provisional_winner(pcap: Path) -> str | None:
+    """The family of the one attempt with client 1-RTT packets in the capture so far, or None (none, more
+    than one, or a capture that cannot be read yet). Only used to choose the RTT for the tail wait."""
+    try:
+        from analysis.quic_packets import analyse as quic_analyse
+        fams = {a.family for a in quic_analyse(parse(pcap).other_udp).attempts if a.first_client_1rtt_ns is not None}
+    except Exception:  # noqa: BLE001 (a capture still being written may end mid-record)
+        return None
+    return fams.pop() if len(fams) == 1 else None
+
+
+def tail_rtt(winner: str | None, pre_rtt: dict) -> tuple[str | None, float | None, str]:
+    """(family, RTT in ms, why) for the quiet-link tail wait: the winning family's pre-run ping median, else
+    the largest measured one (a blackholed family has none), else nothing."""
+    def rtt(fam):
+        try:
+            return float((pre_rtt.get(fam) or {})["median_ms"])
+        except (KeyError, TypeError, ValueError):
+            return None
+    if winner and rtt(winner) is not None:
+        return winner, rtt(winner), "winning family"
+    known = sorted(((rtt(f), f) for f in ("v4", "v6") if rtt(f) is not None), reverse=True)
+    if known:
+        return known[0][1], known[0][0], "no winner in the capture yet: largest measured RTT"
+    return None, None, "no RTT measured: the minimum wait only"
+
+
+def quiet_tail(size_of, now, sleep, *, min_s: float, quiet_s: float, cap_s: float,
+               poll_s: float = TAIL_POLL_S) -> dict:
+    """Wait from now until the capture file has not grown for quiet_s, but at least min_s and at most cap_s.
+    size_of, now and sleep are injected so the rule can be tested without a capture."""
+    t0 = now()
+    last_size, last_change = size_of(), t0
+    while True:
+        t = now()
+        size = size_of()
+        if size != last_size:
+            last_size, last_change = size, t
+        elapsed, quiet = t - t0, t - last_change
+        if elapsed >= cap_s or (elapsed >= min_s and quiet >= quiet_s):
+            return {"ended_by": "quiet" if quiet >= quiet_s and elapsed >= min_s else "cap",
+                    "waited_s": round(elapsed, 3), "quiet_at_stop_s": round(quiet, 3)}
+        sleep(poll_s)
+
+
+def quic_tail_wait(pcap: Path, pre_rtt: dict, log: RunLog) -> dict:
+    """The quiet-link tail wait of a QUIC run; returns the record's quic.capture_stop block."""
+    fam, rtt_ms, why = tail_rtt(provisional_winner(pcap), pre_rtt)
+    quiet_s = QUIC_TAIL_QUIET_RTTS * rtt_ms / 1000 if rtt_ms is not None else 0.0
+    res = quiet_tail(lambda: pcap.stat().st_size if pcap.exists() else 0, time.monotonic, time.sleep,
+                     min_s=TAIL_WAIT_S, quiet_s=quiet_s, cap_s=QUIC_TAIL_CAP_S)
+    block = {"rule": QUIC_TAIL_RULE, "min_s": TAIL_WAIT_S, "cap_s": QUIC_TAIL_CAP_S,
+             "quiet_rtts": QUIC_TAIL_QUIET_RTTS, "rtt_family": fam, "rtt_ms": rtt_ms, "rtt_basis": why,
+             "quiet_s": round(quiet_s, 3), **res}
+    log.write(f"    tail wait: {json.dumps(block)}")
+    return block
+
+
 def restore_baseline(ctx: Ctx, base_delay: int, log: RunLog | None) -> None:
     for fam in ("v4", "v6"):
         sh(ctx, cmd_netem(fam, base_delay, 0), log)
@@ -969,8 +1038,11 @@ def run_one(ctx: Ctx, client: str, sid: str, sc: dict, rep: int, base: dict, cli
         log.write(f"    exit {proc.returncode} stdout {proc.stdout!r} stderr {proc.stderr!r}")
         log.write(f"    client_start_epoch_ns {client_start_ns} client_end_epoch_ns {client_end_ns}")
 
-        # 5. stop capture
-        time.sleep(TAIL_WAIT_S)
+        # 5. stop capture (QUIC: after a quiet link, see QUIC_TAIL_RULE; otherwise the fixed tail wait)
+        if quic:
+            capture_stop = quic_tail_wait(pcap, pre_rtt, log)
+        else:
+            time.sleep(TAIL_WAIT_S)
         tcpdump_err = stop_capture(capture, log)
         capture = None
         capture_end_ns = time.time_ns()
@@ -1024,6 +1096,7 @@ def run_one(ctx: Ctx, client: str, sid: str, sc: dict, rep: int, base: dict, cli
               if ctx.link == wifi_lab.WIFI else None),
         quic_context=ctx.quic_context, pre_quic=pre_quic, seen_dcids=ctx.seen_dcids if quic else None)
     if quic:
+        record["quic"]["capture_stop"] = capture_stop
         for a in (record["quic"]["attempts_detail"].get("value") or []):
             ctx.seen_dcids.add(a["original_dcid"])
     if netlog is not None:
@@ -1148,6 +1221,7 @@ def dry_run(scenarios: dict, reps: int, user: str, lab: dict, client: str = "cur
             ("capture", cmd_tcpdump(lab["NS_CLIENT"], pcap, user)),
             ("client", in_ns_as_user(lab["NS_CLIENT"], user,
                                      spec.argv(spec.netlog_path(dirs["logs"], rid)))),
+            *([("tail", ["<wait>", QUIC_TAIL_RULE])] if quic else []),
             ("stop", ["kill", "-INT", "<tcpdump pid>"]),
             *([("linkstat", wifi_lab.cmd_state())] if link != "veth" else []),
             ("restore", cmd_netem("v4", base["delay_ms_each_way"], 0)),

@@ -509,6 +509,7 @@ includes no TLS.
 | `server` | object | The Caddy server and its configuration; contents listed below the table |
 | `client_settings` | object | What the runner asked Chromium for and what its NetLog recorded; contents listed below the table |
 | `verify_udp` | object | The pre-run UDP 443 probe per family (`verify.sh --quic`, `src/lab/quic_vn_probe.py`). It sends 1200-byte QUIC packets with a reserved version and times the server's Version Negotiation reply. The result is checked against the same targets as the ICMP RTT |
+| `capture_stop` | object, optional | How the capture was stopped after the client exited (records from 7 Dec 2026 on). The capture stops once the pcap has not grown for `quiet_rtts` (1.5) × the RTT of the winning family (pre-run ping median), at least `min_s` (0.5 s) and at most `cap_s` (3 s) after the exit. With no winner in the capture yet, the largest measured RTT is used (`rtt_basis` says which). Also: `rule`, `rtt_family`, `rtt_ms`, `quiet_s`, `ended_by` (`quiet` or `cap`), `waited_s`, `quiet_at_stop_s`. Absent from the `quic` and `quic-hev3` datasets, which were captured with the fixed 0.5 s tail wait |
 
 Each `attempts_detail` entry holds:
 

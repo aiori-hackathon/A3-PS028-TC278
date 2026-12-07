@@ -457,3 +457,83 @@ def test_lab_scripts_strict_mode():
     for name in ("quic_server.sh",):
         text = (REPO / "src" / "lab" / name).read_text()
         assert "set -euo pipefail" in text
+
+
+# --- quiet-link tail wait (QUIC runs from 7 Dec 2026) ------------------------------------------------
+
+class _FakeCapture:
+    """A clock and a capture file that grows at given times (s after the client exit)."""
+
+    def __init__(self, arrivals):
+        self.t, self.arrivals = 0.0, sorted(arrivals)
+
+    def now(self):
+        return self.t
+
+    def sleep(self, dt):
+        self.t = round(self.t + dt, 6)
+
+    def size(self):
+        return sum(1 for a in self.arrivals if a <= self.t)
+
+
+def _tail(arrivals, quiet_s, min_s=o.TAIL_WAIT_S, cap_s=o.QUIC_TAIL_CAP_S):
+    f = _FakeCapture(arrivals)
+    return o.quiet_tail(f.size, f.now, f.sleep, min_s=min_s, quiet_s=quiet_s, cap_s=cap_s), f
+
+
+def test_quiet_tail_waits_out_the_s2_r02_packets_that_the_fixed_wait_cut_off():
+    # quic-hev3 S2 r02 (Packet-level (pcap)): server 1-RTT packets and the client's ICMPv6 replies arrived
+    # 246.0-501.6 ms after the client exit; the fixed 0.5 s wait stopped at 526.8 ms, before tcpdump had
+    # written the reply to the 501.5 ms packet.
+    late = [0.2460, 0.2461, 0.2556, 0.2557, 0.2556, 0.2557, 0.4682, 0.4683, 0.5015, 0.5016]
+    res, f = _tail(late, quiet_s=1.5 * 0.621)
+    assert res["ended_by"] == "quiet" and f.size() == len(late)
+    assert 0.5016 + 0.9315 <= res["waited_s"] < 0.5016 + 0.9315 + 0.02
+
+
+def test_quiet_tail_keeps_the_minimum_and_the_cap():
+    res, _ = _tail([], quiet_s=0.03)                       # nothing after the exit: the minimum only
+    assert res["ended_by"] == "quiet" and 0.5 <= res["waited_s"] < 0.52
+    busy = [i * 0.1 for i in range(1, 60)]                 # a packet every 100 ms for 6 s
+    res, f = _tail(busy, quiet_s=0.93)
+    assert res["ended_by"] == "cap" and 3.0 <= res["waited_s"] < 3.02 and res["quiet_at_stop_s"] < 0.1
+
+
+def test_tail_rtt_uses_the_winner_else_the_largest_measured_rtt():
+    pre = {"v4": {"median_ms": "20.90"}, "v6": {"median_ms": "621.00"}}
+    assert o.tail_rtt("v6", pre) == ("v6", 621.0, "winning family")
+    assert o.tail_rtt("v4", pre)[:2] == ("v4", 20.9)
+    assert o.tail_rtt(None, pre)[:2] == ("v6", 621.0)
+    s1 = {"v4": {"median_ms": "20.95"}, "v6": {"median_ms": "-"}}     # IPv6 blackholed: no RTT
+    assert o.tail_rtt("v6", s1)[:2] == ("v4", 20.95) and "largest" in o.tail_rtt("v6", s1)[2]
+    assert o.tail_rtt(None, {}) == (None, None, "no RTT measured: the minimum wait only")
+
+
+def test_provisional_winner_reads_the_capture_so_far(tmp_path):
+    p = tmp_path / "c.pcap"
+    p.write_bytes(g.pcap(sorted(g.quic_handshake(C6, S6, 40000, T0), key=lambda f: f[0]), nanosecond=True))
+    assert o.provisional_winner(p) == "v6"
+    p.write_bytes(p.read_bytes()[:-7])                     # a capture still being written: cut mid-record
+    assert o.provisional_winner(p) in ("v6", None)
+    p.write_bytes(b"not a pcap")
+    assert o.provisional_winner(p) is None
+
+
+def test_capture_stop_block_is_optional_and_checked(tmp_path):
+    rec = _record(tmp_path, g.quic_handshake(C6, S6, 40000, T0))
+    assert validate(rec) == []                             # the datasets' records have no capture_stop
+    rec["quic"]["capture_stop"] = {"rule": o.QUIC_TAIL_RULE, "min_s": 0.5, "cap_s": 3.0, "quiet_rtts": 1.5,
+                                   "rtt_family": "v6", "rtt_ms": 621.0, "rtt_basis": "winning family",
+                                   "quiet_s": 0.932, "ended_by": "quiet", "waited_s": 1.434,
+                                   "quiet_at_stop_s": 0.932}
+    assert validate(rec) == []
+    rec["quic"]["capture_stop"]["ended_by"] = "timeout"
+    assert any("capture_stop" in e for e in validate(rec))
+    del rec["quic"]["capture_stop"]["ended_by"]
+    assert any("exactly the keys" in e for e in validate(rec))
+
+
+def test_tail_rule_is_quic_only():
+    assert o.TAIL_WAIT_S == 0.5                            # HTTP and HTTPS runs keep the fixed wait
+    assert "1.5 x the RTT of the winning family" in o.QUIC_TAIL_RULE and "at most 3 s" in o.QUIC_TAIL_RULE
