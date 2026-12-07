@@ -708,9 +708,9 @@ def text_report(d: dict) -> str:
 # --- figures ---------------------------------------------------------------------------------------
 
 _SERIES = (  # (key, legend name, marker); identity is never colour alone: each series has its own marker
-    ("tcp", "TCP + TLS 1.3 (https-core): time to secure connection", "square-open"),
-    ("chromium", "QUIC, chromium (HappyEyeballsV3 default, off)", "triangle-up"),
-    ("chromium@hev3", "QUIC, chromium@hev3 (HappyEyeballsV3 on)", "diamond-open"),
+    ("tcp", "TCP + TLS 1.3, https-core", "square-open"),
+    ("chromium", "QUIC, chromium (HEv3 off)", "triangle-up"),
+    ("chromium@hev3", "QUIC, chromium@hev3 (HEv3 on)", "diamond-open"),
 )
 
 
@@ -727,7 +727,7 @@ def _fig_points(d: dict) -> list[dict]:
                 w = {k: v for k, v in c["winners"].items() if v}
                 lab = ", ".join(f"{k} {v}/{c['runs']}" for k, v in w.items())
                 if c["winners"]["none"] == c["runs"] and c.get("failed_load"):
-                    lab = (f"no winner {c['runs']}/{c['runs']}: failed load, gave up at "
+                    lab = (f"{c['setting']}: no winner {c['runs']}/{c['runs']}, failed load, gave up at "
                            f"{c['failed_load']['give_up_ms']['median'] / 1000:.1f} s")
                 pts.append({"series": c["setting"], "cell": s, "st": c["setup_ms"], "label": lab})
     return pts
@@ -737,7 +737,7 @@ def fig_report(d: dict):
     from analysis import figures as F
     go = F._go()
     ys = {s: len(CELLS) - i for i, s in enumerate(CELLS)}
-    off = {"tcp": 0.25, "chromium": 0.0, "chromium@hev3": -0.25}
+    off = {"tcp": 0.3, "chromium": 0.0, "chromium@hev3": -0.3}
     colour = {"tcp": F.MUTED, "chromium": F.CLIENT["chromium"]["colour"], "chromium@hev3": F.INK}
     fig = go.Figure()
     pts = _fig_points(d)
@@ -756,15 +756,15 @@ def fig_report(d: dict):
                                font={"size": F.F_NOTE - 4, "color": F.INK2})
     lay = F._base_layout(F.FULL, f"QUIC setup and winning family per cell ({FIGURE_LABEL})",
                          margin={"l": 90, "r": 30, "t": 80, "b": 230})
-    lay["legend"].update({"orientation": "h", "x": 0, "y": -0.2, "xanchor": "left", "yanchor": "top"})
+    lay["legend"].update({"orientation": "v", "x": 0.99, "y": 0.02, "xanchor": "right", "yanchor": "bottom"})
     fig.update_layout(**lay)
-    fig.update_yaxes(F._axis("", tickvals=[ys[s] for s in CELLS], ticktext=list(CELLS), range=[0.5, len(CELLS) + 0.5]))
-    fig.update_xaxes(F._axis("ms after the first client packet (median, IQR), Packet-level (pcap)", range=[0, 1000]))
-    fig.add_annotation(x=0, y=-0.52, xref="paper", yref="paper", xanchor="left", yanchor="top", showarrow=False,
+    fig.update_yaxes(F._axis("", tickvals=[ys[s] for s in CELLS], ticktext=list(CELLS), range=[0.55, len(CELLS) + 0.45]))
+    fig.update_xaxes(F._axis("ms, median and IQR, Packet-level (pcap)", range=[0, 800]))
+    fig.add_annotation(x=0, y=-0.3, xref="paper", yref="paper", xanchor="left", yanchor="top", showarrow=False,
                        align="left", font={"size": F.F_NOTE - 2, "color": F.INK2},
-                       text="QUIC: quic_setup_time_ms, first client Initial to the first client 1-RTT packet. TCP: "
-                            "time_to_secure_connection_ms, first SYN to the first encrypted record.<br>"
-                            "Labels: winning family, runs won / runs. 20 runs per point. Chromium 156.0.8078.4. "
+                       text="QUIC: quic_setup_time_ms. TCP: time_to_secure_connection_ms; both end at the client's "
+                            "<br>earliest packet under application keys. HEv3 = HappyEyeballsV3.<br>"
+                            "Labels: winning family, runs won / runs; 20 runs per point. Chromium 156.0.8078.4.<br>"
                             "QUIC is forced for one lab origin; nothing here describes normal browsing.")
     return fig
 
@@ -788,7 +788,7 @@ def fig_slide(d: dict):
                       xshift=10 if x["st"] else 0, font={"size": SF.LABEL - 3, "color": SF.MUTED})
     fig.update_layout(**SF._layout(SLIDE_NAME, margin={"l": 40, "r": 12, "t": 30, "b": 72}))
     fig.update_yaxes(SF._ygrid(tickvals=[ys[s] for s in CELLS], ticktext=list(CELLS), range=[0.5, len(CELLS) + 0.5]))
-    fig.update_xaxes(SF._axis("ms (pcap)", range=[0, 1000]))
+    fig.update_xaxes(SF._axis("ms (pcap)", range=[0, 800]))
     SF._label(fig, 0.0, 1.0, f"{FIGURE_LABEL}", xref="paper", yref="paper", xanchor="left", yanchor="bottom",
               yshift=6, font={"size": SF.LABEL, "color": SF.INK})
     SF._label(fig, 0.0, 0.0, "□ TCP+TLS (https-core)   ▲ QUIC chromium   ◇ QUIC chromium@hev3   label: winner, runs",

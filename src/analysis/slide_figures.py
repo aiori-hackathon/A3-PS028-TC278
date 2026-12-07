@@ -46,7 +46,8 @@ LINE, MARK = 2, 8
 SIZES = {"slide8_setup_vs_oracle": (6.4, 5.3), "slide9_latency_budget": (9.4, 5.3),
          "slide10_he_linearity": (9.4, 5.3),
          "slide_https_vs_http": (9.4, 5.3),   # drawn by src/analysis/https_vs_http.py from its own data file
-         "slide_wifi_vs_veth": (9.4, 5.3)}    # drawn by src/analysis/wifi_vs_veth.py from its own data file
+         "slide_wifi_vs_veth": (9.4, 5.3),   # drawn by src/analysis/wifi_vs_veth.py from its own data file
+         "slide_quic_vs_tcp": (9.4, 5.3)}    # drawn by src/analysis/quic_vs_tcp.py from its own data file
 
 
 def _go():

@@ -146,3 +146,17 @@ def test_near_miss_is_a_pass_closer_than_one_ms_to_an_edge():
     near = q.near_misses(checks)
     assert [c["item"] for c in near] == ["S6: first Initial after the AAAA answer"]
     assert near[0]["margin_ms"] == pytest.approx(0.4)
+
+
+def test_figure_points_label_winners_and_failed_loads():
+    st = {"median": 27.0, "q1": 26.5, "q3": 27.5}
+    tcp = {s: {"runs": 20, "winners": {"v6": 20, "v4": 0, "none": 0}, "ttsc_ms": st} for s in q.CELLS}
+    cells = [{"setting": "chromium", "cell": s, "runs": 20, "setup_ms": st,
+              "winners": {"v6": 20, "v4": 0, "none": 0}} for s in q.CELLS if s != "S1"]
+    cells.append({"setting": "chromium", "cell": "S1", "runs": 20, "setup_ms": None,
+                  "winners": {"v6": 0, "v4": 0, "none": 20}, "failed_load": {"give_up_ms": {"median": 4000.6}}})
+    pts = q._fig_points({"tcp_reference": {"cells": tcp}, "cells": cells})
+    s1 = [p for p in pts if p["cell"] == "S1" and p["series"] == "chromium"][0]
+    assert s1["st"] is None and s1["label"] == "chromium: no winner 20/20, failed load, gave up at 4.0 s"
+    assert {p["label"] for p in pts if p["cell"] == "C0"} == {"v6 20/20"}
+    assert q.FIGURE_LABEL == "QUIC forced by a test flag"

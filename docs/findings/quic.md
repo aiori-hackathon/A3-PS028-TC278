@@ -561,3 +561,27 @@ address. Over TCP, Chromium raced IPv6 and IPv4 in S1 and S2, and those loads su
   the load failed.
 - These are observations of this lab setup only. They say nothing about Chromium's behaviour when QUIC
   is discovered normally and TCP remains available.
+
+### Figure and slide
+
+- Report figure: `docs/figures/fig7_quic_vs_tcp_full.{svg,png}`; slide figure:
+  `docs/figures/slides/slide_quic_vs_tcp.{svg,png}`. Both are drawn by `src/analysis/quic_vs_tcp.py` from
+  `docs/figures/quic_vs_tcp_data.json` and labelled "QUIC forced by a test flag". The deck is not changed
+  here; Step 7 places the slide.
+- **Slide text** (title, then bullets, each with its evidence tag):
+
+  > **Happy Eyeballs over QUIC — QUIC forced by a test flag**
+  >
+  > - Chromium 156, 20 runs per cell, two settings: HappyEyeballsV3 at its default (off) and on.
+  >   *Packet-level (pcap)*
+  > - Every load made exactly one QUIC attempt to one address; no run tried the other family.
+  >   Over TCP, Chromium added IPv4 about 301 ms into S1 and S2. *Packet-level (pcap)*
+  > - IPv6 blackholed (S1): 0/40 loads succeeded. The client retransmitted at about 0.3, 0.9 and 2.1 s
+  >   and closed at about 4.0 s with `net::ERR_QUIC_PROTOCOL_ERROR`. Over TCP: 20/20 over IPv4.
+  >   *Packet-level (pcap)*, *Client log*
+  > - IPv6 +600 ms (S2): QUIC completed over IPv6 in about 628–630 ms; TCP+TLS completed over IPv4 in
+  >   about 349 ms. *Packet-level (pcap)*
+  > - Healthy paths: QUIC setup about one RTT below TCP+TLS (C0 27 vs 47 ms). *Derived (pcap − lab RTT)*
+  > - AAAA delayed (S6): with HappyEyeballsV3 on, IPv4 in 20/20, about 52 ms after the A answer.
+  >   *Packet-level (pcap)*
+  > - Lab only: this says nothing about normal browsing, where TCP stays available. *Interpretation*
