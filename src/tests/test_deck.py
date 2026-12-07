@@ -66,14 +66,14 @@ def test_run_total_on_the_scale_slide_adds_up():
     assert total == 1328
     assert '"1,328"' in BUILD.read_text(encoding="utf-8")
     # The deck's five certified datasets, by name. Datasets added after the deck (https-core and
-    # veth-control-43, 2026-12-05; wifi-sim, 2026-12-06) are not in its 1,328 total. Step 7 derives the total
-    # from all certified manifests and updates the deck, README and web totals once.
+    # veth-control-43, 2026-12-05; wifi-sim, 2026-12-06; quic and quic-hev3, 2026-12-07) are not in its 1,328
+    # total. Step 7 derives the total from all certified manifests and updates the deck, README and web totals once.
     deck_five = ["dataset.md", "datasets/variant-control.md", "datasets/jitter-loss.md",
                  "datasets/latency-sweep.md", "datasets/he-sweep.md"]
     assert all((REPO / "docs" / m).is_file() for m in deck_five), "the deck says five certified datasets"
     later = {m.stem for m in (REPO / "docs" / "datasets").glob("*.md")} - {"README"} - {
         m.split("/")[-1][:-3] for m in deck_five}
-    assert later <= {"https-core", "veth-control-43", "wifi-sim"}, f"a dataset the deck does not count: {sorted(later)}"
+    assert later <= {"https-core", "veth-control-43", "wifi-sim", "quic", "quic-hev3"}, f"a dataset the deck does not count: {sorted(later)}"
 
 
 def _pptx_text() -> str:

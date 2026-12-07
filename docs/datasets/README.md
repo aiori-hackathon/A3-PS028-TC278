@@ -104,7 +104,10 @@ On 2026-12-05, after the HTTPS campaign, `data/generated/runs/` holds 1,803 run 
 - 360 belong to the two datasets added on 2026-12-05: https-core (280) and veth-control-43 (80).
   Decided 2026-12-05: the reported total will count all certified datasets. The README, deck and
   web numbers are updated once, in Step 7 (after wifi-sim); until then they stay 1,328.
-- The other 115 are kept on disk, are in no manifest, and are never summarised or counted:
+- The other 115 are kept on disk, are in no manifest, and are never summarised or counted.
+- Added 2026-12-07, after the QUIC campaign (schema 0.8): 200 records belong to the datasets `quic` and
+  `quic-hev3`, and 26 more QUIC records are outside them (the last two rows of the table, 25 pilot
+  records and one replaced run). With them the table lists 141 records.
 
 | Records | Sessions | What they are | Documented in |
 |---|---|---|---|
@@ -116,6 +119,8 @@ On 2026-12-05, after the HTTPS campaign, `data/generated/runs/` holds 1,803 run 
 | 9 | curl@he400 C0 `20261122T083500Z` | excluded: host suspended mid-session | `docs/datasets/he-sweep.md` |
 | 2 | none (`harness-test`, schema 0.1) | Milestone 1 harness records, no pcap | here only |
 | 24 | 2026-12-05: curl HTTPS `20261205T073652Z` (9), Chromium HTTPS `20261205T073856Z` (9), Chromium HTTP `20261205T074109Z` (6); C0, S1, S6 (HTTP: C0, S6), 3 reps | pilots for https-core at `894a681`, checked with `src/analysis/https_pilot.py` | here only |
+| 25 | 2026-12-06: QUIC Chromium pilots, 5 sessions of 5 runs (C0, S1, S2, S3, S6, 1 rep each): chromium `20261206T180136Z` (`5d27c5f`), `20261206T184232Z` (`68a4739`), `20261206T194057Z` (`2e64e8b`); chromium@hev3 `20261206T180416Z` (`5d27c5f`), `20261206T184454Z` (`68a4739`) | pilots for `quic` and `quic-hev3`, `environment.purpose` = pilot, which `check_batch` refuses | `docs/datasets/quic.md`, `docs/datasets/quic-hev3.md`, `docs/findings/quic.md` |
+| 1 | `20261206T205627Z_S2_chromium-hev3_r02` (session `20261206T205559Z`) | replaced run: stopped by the capture cross-check (captured 245 / received 246); re-run as r02 in `20261207T044721Z`; named in `replaced_runs` | `docs/datasets/quic-hev3.md` |
 
 The 11 `make demo` records live in `data/demo/runs/`, outside `data/generated/`, and are not part of
 these counts either.

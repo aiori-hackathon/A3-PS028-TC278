@@ -6,3 +6,7 @@ playwright==1.64.1
 plotly==7.1.0
 pytest==9.1.1
 PyYAML==6.0.3
+# QUIC runs (schema 0.8): decrypts the public Initial packets (analysis/quic_packets.py); cffi and pycparser are its dependencies
+cryptography==50.0.2
+cffi==2.1.1
+pycparser==3.12

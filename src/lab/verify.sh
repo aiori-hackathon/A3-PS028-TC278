@@ -4,7 +4,19 @@
 #   sudo src/lab/verify.sh up [V4_TARGET V6_TARGET]   # lab present, RTT on target
 #   sudo src/lab/verify.sh up 20 20 --isoref v4|v6    # wifi only: also measure that family's isolation
 #                                                     # reference (wifi_isoref.sh calls this)
+#   sudo src/lab/verify.sh up 20 20 --quic            # veth only, QUIC sessions: also probe UDP 443
 #   sudo src/lab/verify.sh down                       # nothing of the lab left
+#
+# --quic (opt-in; orchestrate.py --scheme quic passes it): after the ICMP RTT lines, a "QUICVN v4" and
+# "QUICVN v6" line from src/lab/quic_vn_probe.py, which sends 1200-byte QUIC packets with a reserved
+# version to the lab server's UDP 443 and times the Version Negotiation replies (packet-level: UDP).
+# They are checked against the same targets as the RTT lines, so a UDP blackhole must drop silently
+# and a delayed family must show the delay over UDP as well as ICMP.
+# If nothing listens on UDP 443 in hl-server (no QUIC server running, as in a pre-flight check before a
+# session starts it), the probe is not run: one "SKIP QUICVN" line says so, it counts as neither PASS nor
+# FAIL, and the exit status is unchanged. The orchestrator starts the server for each QUIC session and
+# refuses any verify of a QUIC run without a PASS QUICVN line for both families, so a server that stops
+# mid-session still fails the run. Without --quic the output is exactly as before.
 #
 # V4_TARGET / V6_TARGET: expected RTT in ms (default: BASELINE_RTT_MS from lab.env),
 # or "blackhole" when 100% loss is expected. That point check is the default.
@@ -36,6 +48,7 @@ fails=0
 pass() { checks=$((checks + 1)); printf 'PASS %s\n' "$*"; }
 fail() { checks=$((checks + 1)); fails=$((fails + 1)); printf 'FAIL %s\n' "$*"; }
 info() { printf 'INFO %s\n' "$*"; }
+skip() { printf 'SKIP %s\n' "$*"; }   # a check deliberately not run: neither PASS nor FAIL
 
 # expect DESCRIPTION TEXT NEEDLE...: pass if TEXT contains every NEEDLE
 expect() {
@@ -149,6 +162,31 @@ rtt() {
         pass "RTT $label $stats $verdict"
     else
         fail "RTT $label $stats $verdict"
+    fi
+}
+
+# quic_server_listening: true if any UDP socket in hl-server is bound to port 443 (ss output, not a probe)
+quic_server_listening() {
+    local out
+    out=$(ip netns exec "$NS_SERVER" ss -Hlun 'sport = :443' 2>/dev/null || true)
+    [[ -n $out ]]
+}
+
+# quicvn LABEL FAMILY DST TARGET: UDP 443 round trip (QUIC Version Negotiation) compared to TARGET
+quicvn() {
+    local label=$1 family=$2 dst=$3 target=$4 out stats verdict
+    out=$(LC_ALL=C ip netns exec "$NS_CLIENT" env -i PATH=/usr/bin:/bin /usr/bin/python3 -I \
+          "$(dirname "${BASH_SOURCE[0]}")/quic_vn_probe.py" "-$family" "$dst" \
+          -c "$PING_COUNT" -i "$PING_INTERVAL_S" -W "$PING_WAIT_S" 2>&1 || true)
+    if ! stats=$(hl_rtt_stats "" <<<"$out"); then
+        fail "QUICVN $label: could not read probe output"
+        sed 's/^/  | /' <<<"$out"
+        return 0
+    fi
+    if verdict=$(hl_rtt_check "$target" "$stats"); then
+        pass "QUICVN $label $stats $verdict"
+    else
+        fail "QUICVN $label $stats $verdict"
     fi
 }
 
@@ -306,6 +344,10 @@ verify_up() {
         echo "error: --isoref is for the wifi-hwsim lab only" >&2
         exit 2
     fi
+    if [[ $QUIC_PROBE == 1 && $HL_LINK != veth ]]; then
+        echo "error: --quic is for the veth lab only (QUIC runs are not measured over wifi-hwsim)" >&2
+        exit 2
+    fi
     if [[ $HL_LINK == wifi-hwsim ]]; then
         verify_up_wifi "$v4_target" "$v6_target"
         return 0
@@ -371,6 +413,15 @@ verify_up() {
     rtt v4  "$NS_CLIENT" 4 "$V4_ADDR_S"  "$v4_target"
     rtt v6  "$NS_CLIENT" 6 "$V6_ADDR_S"  "$v6_target"
     rtt ctl "$NS_CLIENT" 4 "$CTL_ADDR_S" "max:$CTL_MAX_RTT_MS"
+    if [[ $QUIC_PROBE == 1 ]]; then
+        if quic_server_listening; then
+            quicvn v4 4 "$V4_ADDR_S" "$v4_target"
+            quicvn v6 6 "$V6_ADDR_S" "$v6_target"
+        else
+            skip "QUICVN v4 v6: no QUIC server listening on UDP 443 in $NS_SERVER, so the UDP probe was not run" \
+                 "(the orchestrator starts the server for each QUIC session; a QUIC run needs both QUICVN lines)"
+        fi
+    fi
 }
 
 verify_up_wifi() {
@@ -468,11 +519,15 @@ verify_down() {
 }
 
 ISOREF_FAM=""
+QUIC_PROBE=0
 case $mode in
     up)   shift || true
           up_args=()
           while (($#)); do
-              if [[ $1 == --isoref ]]; then
+              if [[ $1 == --quic ]]; then
+                  QUIC_PROBE=1
+                  shift
+              elif [[ $1 == --isoref ]]; then
                   [[ ${2:-} == v4 || ${2:-} == v6 ]] || { echo "error: --isoref needs v4 or v6" >&2; exit 2; }
                   ISOREF_FAM=$2
                   shift 2
