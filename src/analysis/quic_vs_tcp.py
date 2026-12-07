@@ -762,8 +762,9 @@ def fig_report(d: dict):
     fig.update_xaxes(F._axis("ms, median and IQR, Packet-level (pcap)", range=[0, 800]))
     fig.add_annotation(x=0, y=-0.3, xref="paper", yref="paper", xanchor="left", yanchor="top", showarrow=False,
                        align="left", font={"size": F.F_NOTE - 2, "color": F.INK2},
-                       text="QUIC: quic_setup_time_ms. TCP: time_to_secure_connection_ms; both end at the client's "
-                            "<br>earliest packet under application keys. HEv3 = HappyEyeballsV3.<br>"
+                       text="Both start at the run's earliest Initial / SYN. QUIC (quic_setup_time_ms) ends at the "
+                            "client's earliest 1-RTT packet;<br>TCP (time_to_secure_connection_ms) at its earliest "
+                            "encrypted TLS record. HEv3 = HappyEyeballsV3.<br>"
                             "Labels: winning family, runs won / runs; 20 runs per point. Chromium 156.0.8078.4.<br>"
                             "QUIC is forced for one lab origin; nothing here describes normal browsing.")
     return fig

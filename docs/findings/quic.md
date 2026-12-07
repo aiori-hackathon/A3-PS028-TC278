@@ -498,8 +498,42 @@ window). The smallest margins of the passing checks:
 
 TCP numbers are from `https-core` (5 Dec 2026, the same kernel, client and Playwright, 20 runs per
 cell), recomputed from its certified records. The QUIC comparison quantity is `quic_setup_time_ms`,
-and its TCP counterpart is `time_to_secure_connection_ms` (TTSC): both end at the client's earliest
-packet under application keys.
+and its TCP counterpart is `time_to_secure_connection_ms` (TTSC). Their end points differ; see the next
+subsection before reading the setup columns.
+
+#### Start and end of the two metrics
+
+Both definitions are in `docs/run_record_schema.md`. Both are read from the same kind of capture
+(`tcpdump -i any` in `hl-client`), and neither number was recomputed or adjusted here.
+
+| | `quic_setup_time_ms` (0.8) | `time_to_secure_connection_ms` (0.6) |
+|---|---|---|
+| Start | the run's earliest client Initial, over all attempts | the run's earliest SYN, over all attempts |
+| End | the client's earliest 1-RTT (short-header) packet on the winning attempt: its earliest packet under **application** keys | the packet carrying the start of the client's earliest TLS record of outer type `application_data` sent after the ServerHello on the winning connection: its earliest record under **handshake** keys (Interpretation: its Finished) |
+
+- **Start: the same.** Both start at the run's earliest packet of a connection attempt, before any
+  answer from the server (Packet-level (pcap)). The SYN carries no TLS; the earliest Initial carries the
+  ClientHello. That is the protocols' difference, which the comparison is meant to show, not a
+  difference of definition.
+- **End: not the same.** TTSC ends at the client's earliest encrypted TLS record, which under TLS 1.3 is
+  protected with handshake keys (Interpretation: it is the client's Finished). QUIC carries the client's
+  Finished in a Handshake packet, so `quic_setup_time_ms` ends one step later, at the client's earliest
+  packet under application keys. Both ends are packets the client *sent*; neither shows the moment the
+  client saw the handshake complete.
+- **How far apart (Packet-level (pcap)):** in all 160 runs with a winner, the earliest client 1-RTT
+  packet left after the client's earliest Handshake packet on the same attempt, never in the same
+  datagram: by 3.026–7.830 ms (median 6.182) for chromium and 2.912–6.427 ms (median 4.533) for
+  chromium@hev3. The capture cannot show which Handshake packet carries the Finished (Handshake packets
+  are encrypted with keys the capture does not have), so the earliest one may be an acknowledgement only.
+- **Interpretation:** the QUIC end point is later than the TCP one by up to this gap, so `quic_setup_time_ms`
+  is not a like-for-like twin of TTSC. The differences in the table below (19–171 ms in C0, S3 and S6;
+  about 280 ms in S2) are much larger than the gap, so the direction of every comparison stands. The
+  6.5–9.1 ms excess of QUIC setup over one RTT is of the same order as the gap and should not be read as
+  client processing time alone.
+- The pre-registration above (Metrics section, line 36) and the module docstring of `quic_vs_tcp.py` state
+  that TTSC, like QUIC setup, ends at the client's earliest packet under application keys. That is right
+  for QUIC and inexact for TTSC, as shown here. Both are left as committed in `e72aeff`; hypothesis A's
+  setup expectation (TTSC − one RTT) inherits the same difference.
 
 | Cell | Winner TCP | Winner QUIC (chromium / hev3) | Other family tried? TCP | QUIC | TCP setup | TTSC | QUIC setup (chromium / hev3) |
 |---|---|---|---|---|---|---|---|
@@ -535,17 +569,23 @@ packet under application keys.
   - The excess of QUIC setup over one RTT is 6.5–9.1 ms (medians, Derived (pcap − lab RTT)). With TCP, C0's
     TTSC minus two RTTs is 6.365 ms.
 - **DNS (Packet-level (pcap)):** `dns_time_ms` medians 0.82–0.96 in C0–S3 for both settings, 301.692
-  (chromium) and 301.775 (hev3) in S6; https-core S6: 301.318.
+  (chromium) in S6; https-core S6: 301.318. For chromium@hev3 in S6, `dns_time_ms` (301.775) is **not
+  meaningful**: it ends at an AAAA answer that arrived after the client had exited (next subsection).
 
 ### S6 with chromium@hev3: the AAAA answer comes after the client exits
 
-- **Packet-level (pcap):** the IPv4 Initial left 52.164 ms (51.309–52.625) after the A answer and 52.365
-  ms after the empty HTTPS-record answer. The AAAA answer arrived 248.851 ms after t = 0. In 20/20 runs
+- **Packet-level (pcap):** from the A answer to the earliest IPv4 Initial: median 52.164 ms, range
+  51.309–52.625 ms (20 runs; IQR 51.869–52.247). From the empty HTTPS-record answer: 52.365 ms. The AAAA answer arrived 248.851 ms after t = 0. In 20/20 runs
   that was **after the client process had exited**: 40.3–95.1 ms after it (median 61.2). The client host
   answered each such AAAA answer with an ICMP port-unreachable message on the control link.
 - So "no IPv6 Initial" holds for the whole capture, but the browser was no longer running when the
-  IPv6 address arrived. In this cell `dns_time_ms` (301.775) ends at an answer the client never
-  received.
+  IPv6 address arrived.
+- **`dns_time_ms` is not meaningful in this cell.** Its value (median 301.775) ends at the AAAA answer,
+  which the client never received. It is not used for this cell anywhere in the comparison, the figure
+  or the slide.
+- **Interpretation:** a gap of about 52 ms from the A answer to the IPv4 Initial is consistent with the
+  50 ms Resolution Delay recommended in RFC 8305 Section 3 and in draft-ietf-happy-happyeyeballs-v3-06.
+  The packets show the gap, not its cause, and say nothing about how Chromium sets it.
 - For chromium in S6, the AAAA answer arrived before the client exit in 20/20 runs, and its only Initial
   (IPv6) left 1.338–2.421 ms after it.
 
@@ -568,6 +608,8 @@ address. Over TCP, Chromium raced IPv6 and IPv4 in S1 and S2, and those loads su
   `docs/figures/slides/slide_quic_vs_tcp.{svg,png}`. Both are drawn by `src/analysis/quic_vs_tcp.py` from
   `docs/figures/quic_vs_tcp_data.json` and labelled "QUIC forced by a test flag". The deck is not changed
   here; Step 7 places the slide.
+- The figure plots `quic_setup_time_ms` and TTSC only, and its footnote states that their end points
+  differ. Neither the figure nor the slide uses `dns_time_ms`.
 - **Slide text** (title, then bullets, each with its evidence tag):
 
   > **Happy Eyeballs over QUIC — QUIC forced by a test flag**
@@ -582,6 +624,10 @@ address. Over TCP, Chromium raced IPv6 and IPv4 in S1 and S2, and those loads su
   > - IPv6 +600 ms (S2): QUIC completed over IPv6 in about 628–630 ms; TCP+TLS completed over IPv4 in
   >   about 349 ms. *Packet-level (pcap)*
   > - Healthy paths: QUIC setup about one RTT below TCP+TLS (C0 27 vs 47 ms). *Derived (pcap − lab RTT)*
-  > - AAAA delayed (S6): with HappyEyeballsV3 on, IPv4 in 20/20, about 52 ms after the A answer.
+  > - Same start, different end: both from the earliest attempt packet (Initial / SYN). QUIC ends at the
+  >   client's earliest 1-RTT packet; TCP+TLS at its earliest encrypted record (its Finished:
+  >   *Interpretation*). The QUIC end came 2.9–7.8 ms after the client's earliest Handshake packet.
   >   *Packet-level (pcap)*
+  > - AAAA delayed (S6): with HappyEyeballsV3 on, IPv4 in 20/20, 52.2 ms (51.3–52.6) after the A answer.
+  >   *Packet-level (pcap)* Consistent with the 50 ms Resolution Delay of RFC 8305 §3. *Interpretation*
   > - Lab only: this says nothing about normal browsing, where TCP stays available. *Interpretation*

@@ -57,7 +57,7 @@ Design and pre-registered expectations: [`quic_design.md`](../quic_design.md),
 | 2 | chromium@hev3 | S1 | `20261206T204056Z` | 20/20 good repetitions, batch check PASS; 20/20 failed loads (`net::ERR_QUIC_PROTOCOL_ERROR`), a valid outcome |
 | 3 | chromium@hev3 | S2 | `20261206T205559Z` + `20261207T044721Z` | r01 from the first session, r02–r20 from the second; 20/20 good repetitions; batch check FAIL only for the replaced r02 (below) |
 | 4 | chromium@hev3 | S3 | `20261207T045556Z` | 20/20 good repetitions, batch check PASS |
-| 5 | chromium@hev3 | S6 | `20261207T050305Z` | 20/20 good repetitions, batch check PASS |
+| 5 | chromium@hev3 | S6 | `20261207T050305Z` | 20/20 good repetitions, batch check PASS; `dns_time_ms` not meaningful (see Notes) |
 
 ## The S2 r02 stop (`20261206T205627Z_S2_chromium-hev3_r02`)
 
@@ -96,4 +96,8 @@ kept on disk, unchanged, and is not part of the dataset. Repetition 2 was run ag
   chromium@hev3 pilot sessions `20261206T180416Z` (5, at `5d27c5f`) and `20261206T184454Z` (5, at
   `68a4739`), both with `environment.purpose` = pilot, and the replaced run above. The plain pilots are
   listed in [`quic.md`](quic.md).
+- **S6: `dns_time_ms` is not meaningful.** In 20/20 S6 runs the AAAA answer reached the client host 40.3–95.1
+  ms after the client process had exited (Packet-level (pcap)), so the stored `dns_time_ms` (median 301.775)
+  ends at an answer the client never received. Use the A answer instead: the earliest IPv4 Initial left
+  51.309–52.625 ms after it (median 52.164).
 - Findings: [`docs/findings/quic.md`](../findings/quic.md).
