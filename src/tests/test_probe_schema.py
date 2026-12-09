@@ -112,6 +112,48 @@ def test_broken_outputs_are_rejected(name, change):
     assert sl.validate(_broken(change), SCHEMA), name
 
 
+# --- validator drift: the committed schema, and the broken examples check-jsonschema rejects -------------
+
+FIXTURES = REPO / "src" / "tests" / "fixtures" / "probe_invalid"
+# Each fixture is a real replay output (C0 or S1 curl example) with exactly one change, the four checked with
+# check-jsonschema 0.40.0 when the schema was written: it rejects all four and accepts both unchanged outputs.
+# The second item undoes that change, so a test can show the fixture is rejected for that change only.
+INVALID = {
+    "extra_key_in_wrapped_value.json": ("$.measurements.inter_family_attempt_delay_ms",
+                                        lambda o: o["measurements"]["inter_family_attempt_delay_ms"].pop("x")),
+    "interpretation_tag.json": ("$.measurements.oracle_setup_ms",
+                                lambda o: o["measurements"]["oracle_setup_ms"].update(evidence=TAG_LABEL["derived"])),
+    "value_with_status_not_observed.json": ("$.measurements.tcp_setup_time_ms",
+                                            lambda o: o["measurements"]["tcp_setup_time_ms"].update(status="computed")),
+    "scheme_quic.json": ("$.scheme", lambda o: o.update(scheme="http")),
+}
+
+
+def test_schema_file_parses_and_declares_draft_2020_12():
+    raw = (REPO / "schemas" / "happylab-probe-1.schema.json").read_text(encoding="utf-8")
+    schema = json.loads(raw)
+    assert isinstance(schema, dict)
+    assert schema["$schema"] == "https://json-schema.org/draft/2020-12/schema"
+    assert schema["$id"] == rp.PROBE_SCHEMA_ID
+
+
+def test_the_four_invalid_fixtures_are_committed():
+    assert sorted(p.name for p in FIXTURES.glob("*.json")) == sorted(INVALID)
+
+
+@pytest.mark.parametrize("name", sorted(INVALID))
+def test_lite_validator_rejects_each_invalid_fixture_for_its_change_only(name):
+    fixture = json.loads((FIXTURES / name).read_text(encoding="utf-8"))
+    where, undo = INVALID[name]
+    errors = sl.validate(fixture, SCHEMA)
+    assert errors, f"{name}: accepted by the in-repo validator, but check-jsonschema rejects it"
+    assert all(e.startswith(where) or e.startswith("$:") for e in errors), errors
+    assert any(e.startswith(where) for e in errors), errors
+    repaired = copy.deepcopy(fixture)
+    undo(repaired)
+    assert sl.validate(repaired, SCHEMA) == [], f"{name}: still invalid once its one change is undone"
+
+
 def test_lite_validator_refuses_unsupported_keywords():
     with pytest.raises(sl.SchemaError):
         sl.validate(1, {"multipleOf": 2})
