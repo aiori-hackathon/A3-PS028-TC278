@@ -8,7 +8,8 @@ Hello all,
 We are a small team that built a lab to measure how two existing clients, curl and Chromium, behave
 under controlled IPv4/IPv6 failures and delays. We are sharing the results in case they help the
 working group. This message reports what we measured. It is not an evaluation of either client
-against RFC 8305 or draft-ietf-happy-happyeyeballs-v3.
+against RFC 8305 or draft-ietf-happy-happyeyeballs-v3. Where we give a draft's recommended values
+next to our results, they are for reference; we do not judge conformance.
 
 We read draft-ietf-happy-happyeyeballs-v3-06 (dated 27 November 2026; the Datatracker lists it as
 26 November) as background only. Our measurement design was pinned to -04.
@@ -88,8 +89,7 @@ These runs add IPv6 partial loss and jitter, with 20–50 runs per cell.
 - **A second IPv6 attempt from Chromium:** the captures show it on a new source port about 250 ms
   after the first. [Packet-level (pcap)]
 - **Context:** RFC 8305 recommends 250 ms as the default Connection Attempt Delay, and we use it as a
-  reference, not a threshold. Our crossovers reproduce the Connection Attempt Delays that Sattler
-  et al. published. [Interpretation]
+  reference, not a threshold. [Interpretation]
 
 **4. Two further datasets, one line each**
 
@@ -105,7 +105,8 @@ These runs add IPv6 partial loss and jitter, with 20–50 runs per cell.
 
 - **Result:** with QUIC forced by a test flag, Chromium made one IPv6 attempt and gave up at about
   4 s. It made no IPv4 attempt, and 0/40 loads succeeded. [Packet-level (pcap)] [Client log]
-- **Next step:** we are raising this with Chromium as a question, since it involves a test flag.
+- **Next step:** we are raising this with Chromium as a question [Chromium issue link], since it
+  involves a test flag.
 
 **Related work**
 
@@ -113,7 +114,8 @@ We build on, and in places reproduce, earlier work. Statements about what a clie
 the authors' own.
 
 - **Sattler et al., "Lazy Eye Inspection: Capturing the State of Happy Eyeballs Implementations"**
-  (ACM IMC 2025): see item 3.
+  (ACM IMC 2025). They published the Connection Attempt Delays of several clients, curl and
+  Chromium among them.
 - **Bajpai and Schönwälder, "Measuring the Effects of Happy Eyeballs"** (ANRW 2016). They measured the
   effect of the timer value. They report that with a 300 ms timer, slower IPv6 was preferred in
   about 90 % of cases.
