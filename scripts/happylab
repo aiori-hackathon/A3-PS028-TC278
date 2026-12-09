@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# happylab: HappyLab as a one-command probe (src/probe/cli.py). JSON Lines on stdout.
+#   scripts/happylab replay examples/
+# Python runs without PYTHONPATH and LD_LIBRARY_PATH (a ROS shell sets both). Never run this with sudo.
+set -euo pipefail
+
+repo="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+exec env -u PYTHONPATH -u LD_LIBRARY_PATH PYTHONPATH="$repo/src" "$repo/.venv/bin/python" "$repo/src/probe/cli.py" "$@"
