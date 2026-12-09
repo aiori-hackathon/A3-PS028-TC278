@@ -73,7 +73,9 @@ def test_run_total_on_the_scale_slide_adds_up():
     assert all((REPO / "docs" / m).is_file() for m in deck_five), "the deck says five certified datasets"
     later = {m.stem for m in (REPO / "docs" / "datasets").glob("*.md")} - {"README"} - {
         m.split("/")[-1][:-3] for m in deck_five}
-    assert later <= {"https-core", "veth-control-43", "wifi-sim"}, f"a dataset the deck does not count: {sorted(later)}"
+    # realnet (A2) is a real-network observation, "Real network, uncontrolled": never certified and never
+    # counted in any total, Step 7 included.
+    assert later <= {"https-core", "veth-control-43", "wifi-sim", "realnet"}, f"a dataset the deck does not count: {sorted(later)}"
 
 
 def _pptx_text() -> str:

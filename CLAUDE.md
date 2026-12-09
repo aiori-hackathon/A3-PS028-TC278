@@ -60,6 +60,14 @@ TCP setup time excludes DNS, so S6's delay shows only in dns_time_ms; always rep
 - All impairments live in namespaces prefixed `hl-`. Never touch the host's default namespace, Wi-Fi interface, routes or firewall.
 - Every setup script has a matching teardown and a verify step. Scripts use `set -euo pipefail`.
 - Claude writes network/sudo scripts; Sam reviews and runs them in a separate terminal and pastes the output back.
+- A2 exception (realnet only, approved by Sam on 2026-12-09): `src/runner/realnet_run.py` captures on
+  `wlp1s0` read-only (`tcpdump -p`, filtered to port 443 of the A2 targets' addresses) and runs clients
+  in the host namespace. Each client gets a private mount namespace with an empty run-local gai.conf
+  bind-mounted over `/etc/gai.conf`; the host file is never edited. It changes no route, address, qdisc,
+  firewall rule or interface setting. No other script or step may use this exception.
+- A2 data are labelled "Real network, uncontrolled". They stay in `data/realnet/` with session prefix
+  `realnet-`, are never certified, and are excluded from every lab summary and from every total,
+  Step 7 included. Raw pcaps are never committed and are deleted with `realnet_run.py purge` after parsing.
 
 ## Gotchas
 - The dev shell sources ROS (`/opt/ros/jazzy/setup.bash`), which sets `PYTHONPATH` and `LD_LIBRARY_PATH`. Never let them reach tests, clients or lab services.
