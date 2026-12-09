@@ -1,7 +1,7 @@
 <!-- DRAFT for happy@ietf.org. Sam posts it by hand; nothing here has been sent. Send as plain text. -->
 
 **To:** happy@ietf.org
-**Subject:** Lab measurements of curl and Chromium: Resolution Delay with HappyEyeballsV3, history-based attempt delays, and more
+**Subject:** Lab measurements of curl and Chromium: delayed AAAA answers, history-based attempt delays, and more
 
 Hello all,
 
@@ -30,25 +30,34 @@ We read draft-ietf-happy-happyeyeballs-v3-06 (dated 27 November 2026; the Datatr
   - [Interpretation]: our reading.
 - **Datasets:** each one is named and has a manifest in the repository.
 
-**1. Chromium with HappyEyeballsV3, AAAA answer delayed by 300 ms: dataset quic-hev3, 20 runs**
+**1. AAAA answer delayed by 300 ms, A answer immediate: curl and Chromium over TCP, Chromium over QUIC**
 
-These runs fetched the page over HTTP/3, with QUIC forced by a test flag
-(`--origin-to-force-quic-on`). The lab DNS server answers the HTTPS (type 65) query with no records,
-so SVCB/HTTPS-based QUIC discovery was not tested. In normal browsing, Chromium learns of QUIC from
-Alt-Svc or DNS HTTPS records and TCP stays available. Nothing here describes that case.
-HappyEyeballsV3 was turned on with `--enable-features`.
+**Recommended Resolution Delay, for reference:**
+- RFC 8305 (Section 3): 50 ms.
+- draft-ietf-happy-happyeyeballs-v3-04 (Section 4.2): 50 ms.
+- -06 (Sections 4.2 and 10): 25 ms.
 
-- **Timing:** the first IPv4 Initial left a median of 52.2 ms (51.3–52.6 ms) after the A answer.
-  IPv4 won in 20/20 runs, and the Initial was sent before the AAAA answer arrived.
-  [Packet-level (pcap)]
-- **Our reading:** this is consistent with the 50 ms Resolution Delay in RFC 8305 and -04. It is
-  longer than the 25 ms that -06 now recommends. The packets show the gap, not its cause.
-  [Interpretation]
-- **With the feature at its default** (dataset quic, 20 runs): the only Initial was IPv6, sent
-  1.3–2.4 ms after the AAAA answer. [Packet-level (pcap)]
-- **Over TCP, with the feature at its default** (dataset https-core): neither client sent an IPv4 SYN
-  in any delayed-AAAA run. The first SYN was IPv6, 0.32–1.12 ms after the AAAA answer. [Packet-level (pcap)]
-  We have no TCP runs with HappyEyeballsV3 on.
+**Results:**
+- **Over TCP, HTTP and HTTPS** (datasets core and https-core, 20 runs per client and scheme): curl
+  and Chromium sent their first SYN over IPv6 0.32–1.12 ms after the AAAA answer, about 301 ms after
+  the A answer. No run sent an IPv4 SYN. [Packet-level (pcap)]
+- **Over QUIC with HappyEyeballsV3 at its default (off)** (dataset quic, 20 runs): the only Initial
+  was IPv6, 1.3–2.4 ms after the AAAA answer. [Packet-level (pcap)]
+- **Over QUIC with HappyEyeballsV3 turned on** through `--enable-features` (dataset quic-hev3, 20
+  runs):
+  - The first IPv4 Initial left a median of 52.2 ms (51.3–52.6 ms) after the A answer.
+    [Packet-level (pcap)]
+  - It was sent before the AAAA answer arrived, and IPv4 won 20/20. [Packet-level (pcap)]
+- **Our reading:** the 52.2 ms gap is consistent with the 50 ms in RFC 8305 and -04, and longer than
+  the 25 ms that -06 now recommends. The packets show the gap, not its cause. [Interpretation]
+
+**Scope:**
+- **How QUIC was used:** QUIC was forced by a test flag (`--origin-to-force-quic-on`). The lab DNS
+  server answers the HTTPS (type 65) query with no records, so SVCB/HTTPS-based QUIC discovery was
+  not tested.
+- **Normal browsing is not covered:** there, Chromium learns of QUIC from Alt-Svc or DNS HTTPS
+  records and TCP stays available. Nothing here describes that case.
+- **Missing runs:** we have no TCP runs with HappyEyeballsV3 on.
 
 **2. History-based Connection Attempt Delays for curl, scored offline: dataset he-sweep, 240 runs**
 
