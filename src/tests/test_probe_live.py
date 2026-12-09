@@ -54,8 +54,8 @@ def fake_repo(tmp_path: Path, session_id: str = DEMO_SID, rc: int = 0, name_reco
 
 def go(repo: Path, as_json: bool = True, **kw) -> tuple[int, str, str]:
     out, err = io.StringIO(), io.StringIO()
-    args = {"scenario": "S1", "client": "curl", "link": "veth", **kw}
-    rc = live.run(args["scenario"], args["client"], args["link"], as_json, demo_sh=repo / "demo.sh",
+    args = {"scenario": "S1", "client": "curl", **kw}
+    rc = live.run(args["scenario"], args["client"], as_json, demo_sh=repo / "demo.sh",
                   demo_root=repo / "data/demo", repo=repo, out=out, err=err)
     return rc, out.getvalue(), err.getvalue()
 
@@ -81,7 +81,7 @@ def test_without_json_demo_output_goes_to_stdout_and_no_object(tmp_path):
     rc, out, err = go(fake_repo(tmp_path), as_json=False)
     assert rc == 0
     assert "HappyLab live demo" in out and '"schema"' not in out
-    assert f"scripts/happylab replay " in err and f"{S1}.json" in err
+    assert f"{S1}.json" in err and "add --json to print it" in err
 
 
 def test_flagged_run_still_gives_the_object_and_exit_3(tmp_path):
@@ -113,10 +113,24 @@ def test_record_outside_data_demo_runs_is_refused(tmp_path):
     assert "outside" in err
 
 
-def test_non_demo_session_is_refused(tmp_path):
-    rc, out, err = go(fake_repo(tmp_path, session_id="20261209T100000Z"))
+@pytest.mark.parametrize("sid", ["20261209T100000Z", "20261026T192924Z"], ids=["no-dataset", "core-session"])
+def test_non_demo_session_is_refused(tmp_path, sid):
+    """Even a session of a replayable dataset: a live run must be the demo run demo.sh just made."""
+    rc, out, err = go(fake_repo(tmp_path, session_id=sid))
     assert rc == 1 and out == ""
     assert "not a demo session" in err
+
+
+def test_wifi_demo_record_is_refused(tmp_path):
+    """demo.sh is always called with LINK=veth; a wifi-sim (0.7) record left in data/demo/ is still refused."""
+    repo = fake_repo(tmp_path)
+    path = repo / f"data/demo/runs/{S1}.json"
+    rec = json.loads(path.read_text())
+    rec.update(schema_version="0.7", link={"type": "wifi-hwsim"})
+    path.write_text(json.dumps(rec))
+    rc, out, err = go(repo)
+    assert rc == 1 and out == ""
+    assert "wifi-sim records (schema 0.7, link wifi-hwsim) are not supported in happylab-probe/1" in err
 
 
 def test_root_is_refused_before_demo_sh_runs(tmp_path, monkeypatch):
@@ -128,7 +142,7 @@ def test_root_is_refused_before_demo_sh_runs(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("kw", [{"scenario": "S1; rm -rf /"}, {"scenario": "s1"}, {"client": "Curl"},
-                                {"client": "curl he200"}, {"link": "eth0"}])
+                                {"client": "curl he200"}])
 def test_malformed_arguments_are_refused_before_demo_sh_runs(tmp_path, kw):
     rc, out, err = go(fake_repo(tmp_path), **kw)
     assert rc == 2 and out == "" and "HappyLab live demo" not in err
@@ -139,15 +153,20 @@ def test_cli_run_requires_scenario_and_client():
         cli.main(["run", "--client", "curl"])
     assert e.value.code == 2
     with pytest.raises(SystemExit) as e:
-        cli.main(["run", "--scenario", "S1", "--client", "curl", "--link", "eth0"])
+        cli.main(["run", "--scenario", "S1", "--client", "curl", "--link", "wifi"])   # veth only: no --link
     assert e.value.code == 2
 
 
 def test_cli_run_passes_its_arguments(monkeypatch):
     seen = {}
     monkeypatch.setattr(live, "run", lambda *a: seen.setdefault("args", a) and 0)
-    cli.main(["run", "--scenario", "S4", "--client", "chromium", "--link", "wifi", "--json"])
-    assert seen["args"] == ("S4", "chromium", "wifi", True)
+    cli.main(["run", "--scenario", "S4", "--client", "chromium", "--json"])
+    assert seen["args"] == ("S4", "chromium", True)
+
+
+def test_demo_sh_is_always_given_the_veth_lab():
+    assert live.LINK == "veth"
+    assert live.demo_env("S1", "curl", {})["LINK"] == "veth"
 
 
 # --- the real demo.sh: what live.py depends on (static) ----------------------------------------------

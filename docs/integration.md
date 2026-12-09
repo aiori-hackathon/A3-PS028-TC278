@@ -175,16 +175,62 @@ Every message goes to stderr. The format is
 2020-12), and every object names its version in `"schema": "happylab-probe/1"`. This is a separate
 format from the run record. Its version is not one of the record's 0.x versions.
 
+### Which records replay
+
+happylab-probe/1 replays **only plain-HTTP records over the veth lab from the five original
+datasets**, the five the deck counts:
+
+| Dataset | Manifest |
+|---|---|
+| `core` | [`dataset.md`](dataset.md) |
+| `variant-control` | [`datasets/variant-control.md`](datasets/variant-control.md) |
+| `jitter-loss` | [`datasets/jitter-loss.md`](datasets/jitter-loss.md) |
+| `latency-sweep` | [`datasets/latency-sweep.md`](datasets/latency-sweep.md) |
+| `he-sweep` | [`datasets/he-sweep.md`](datasets/he-sweep.md) |
+
+**Not supported in happylab-probe/1**, and refused with a message that says so:
+
+- **HTTPS** records (schema 0.6, scheme https), which includes the `https-core` dataset;
+- **QUIC** records (schema 0.8, scheme quic), which includes the `quic` and `quic-hev3` datasets;
+- **wifi-sim** records (schema 0.7, link wifi-hwsim), which includes the `wifi-sim` dataset;
+- **realnet** records, and any other dataset added after the original five, including
+  `veth-control-43`, which is plain HTTP over veth but a later dataset;
+- pilots, aborted and test sessions, demo runs (except through `happylab run`, below), and a capture
+  without its run record.
+
+Replay decides this only from fields the record already has, never from where the file lies:
+
+1. `quic` block, `environment.scheme`, `schema_version` 0.8: QUIC;
+2. `tls` block, `environment.scheme`, `schema_version` 0.6: HTTPS;
+3. `link` block (any type but `veth`), `schema_version` 0.7: wifi-sim;
+4. `environment.session_id`, the client label (`client.name`, plus `@` and `client.variant` if
+   there is one) and `scenario.id` must be a row of one of the five manifests. This is the same
+   lookup `summarise.load_runs` makes. No session ID is listed in two manifests, and every session
+   is exactly one client × scenario cell, so a record has at most one place. A session in no
+   manifest is refused, whatever it is. A session in a later manifest is refused and that
+   dataset is named. A session whose row names another client or scenario than the record does is
+   refused.
+
+The refusals read, for example:
+
+```text
+happylab replay: refused: R.json: HTTPS records (schema 0.6, scheme https) are not supported in happylab-probe/1; use the record itself (docs/run_record_schema.md)
+happylab replay: refused: R.json: session 20261208T120000Z is in none of the replayable datasets (core, variant-control, jitter-loss, latency-sweep, he-sweep); pilots, other sessions and later datasets (realnet included) are not supported in happylab-probe/1
+```
+
+A replayed object names the manifest in `provenance.dataset`. That says only which manifest lists
+the session. It does not certify the run (`certified` is always `false`; see below).
+
 ### Replay: no sudo, no lab
 
 ```bash
 scripts/happylab replay RECORD.json|RUN.pcap|DIR ...
-scripts/happylab replay --scheme https LONE.pcap      # a capture with no record (default: http)
 ```
 
 Replay only reads files. For each run it:
 
-1. reads the run record and checks it with the record validator (`src/analysis/validate_record.py`);
+1. reads the run record, refuses it if it is outside the scope above, and checks it with the record
+   validator (`src/analysis/validate_record.py`);
 2. finds the capture, first beside the record (`<run_id>.pcap`), then at `evidence.pcap_path` from the
    repository root, and refuses it if its SHA-256 is not the record's `evidence.pcap_sha256`;
 3. re-parses the capture over the run's window (client start to capture end), with the same calls the
@@ -200,18 +246,19 @@ The numbers in the output always come from the capture. Where a record disagrees
 |---|---|
 | a run record (`.json`) | as above |
 | a capture with `<stem>.json` beside it | as for that record |
-| a capture on its own | **pcap-only**: the whole capture is the window, the port comes from `--scheme`. Scenario, client, client log values and the lab's measured RTT are not known, so `success`, `http_status`, `oracle_setup_ms` and `cost_of_racing_ms` are `not_available`. A capture holding more than one run is not split. |
-| a directory | its records, then its captures that have no record |
-| a QUIC record (schema 0.8, scheme quic), or `--scheme quic` | **refused**: QUIC runs are not supported in happylab-probe/1. Load the record itself ([`run_record_schema.md`](run_record_schema.md)). |
+| a capture on its own | **refused**: nothing in a capture places it in a dataset |
+| a directory | its records, then its captures that have no record (each refused) |
+| anything outside the scope above | **refused**, with the reason |
 
-Exit status: 0 when every input was replayed and matched its record (or had none); 1 when an input
-was refused or differed from its record (the other inputs are still written); 2 for a usage error.
+Exit status: 0 when every input was replayed and matched its record; 1 when an input was refused or
+differed from its record (the other inputs are still written); 2 for a usage error.
 
 ### The replayable set
 
-The three runs committed in [`../examples/`](../examples/) replay anywhere the repository is checked
-out, with nothing but `.venv` (`scripts/install.sh`). Each replays identical to its record
-(`record_check.status` `identical`):
+The three runs committed in [`../examples/`](../examples/) are core-dataset runs. They replay
+anywhere the repository is checked out, with nothing but `.venv` (`scripts/install.sh`). Each
+replays identical to its record (`record_check.status` `identical`), with `provenance.dataset`
+`core`:
 
 <!-- replayable: src/tests/test_probe_schema.py checks this table against the replay output -->
 
@@ -226,18 +273,18 @@ inter-family attempt delay are Packet-level (pcap). The cost of racing is Derive
 In the C0 run only IPv6 was tried, so no race took place there and its cost of racing is only the
 handshake time minus the pre-run ping RTT. The object's note says so.
 
-Any other record replays the same way if its capture is present. On the lab machine those are
-`data/generated/runs/` with `captures/`, and the demo runs in `data/demo/`.
+Any other record of the five datasets replays the same way if its capture is present. On the lab
+machine they are in `data/generated/runs/`, with their captures in `captures/`.
 
 ### Fields
 
 | Field | Evidence tag | Meaning |
 |---|---|---|
 | `schema`, `mode` | none | `happylab-probe/1`; `replay`, or `live` for `happylab run` |
-| `run_id`, `session_id`, `scenario`, `client`, `scheme` | none (metadata) | from the record: identity, scenario ID, label and repetition, client name, variant and exact version string, `http` or `https`. `null` for pcap-only. |
-| `source` | none | record path and schema version, capture path, and the capture's SHA-256 as computed by the replay |
-| `provenance` | none | `kind`: `record`, `demo` (a `demo-` session from `data/demo/`) or `pcap-only`. `certified` is always `false` (see below). |
-| `record_check` | none | `identical`, `differs` (with the fields) or `no_record` |
+| `run_id`, `session_id`, `scenario`, `client`, `scheme` | none (metadata) | from the record: identity, scenario ID, label and repetition, client name, variant and exact version string. `scheme` is always `http`. |
+| `source` | none | record path and schema version (0.1–0.5), capture path, and the capture's SHA-256 as computed by the replay |
+| `provenance` | none | `kind`: `record` with `dataset` one of the five names above, or `demo` (`happylab run` only) with `dataset` `null`. `certified` is always `false` (see below). |
+| `record_check` | none | `identical`, or `differs` with the fields |
 | `cross_checks_status` | none | the record's own comparison of client log and capture (`agree`, `conflict`, …) |
 | `measurements.winning_family` | Packet-level (pcap) | family of the completed handshake that carried data |
 | `measurements.first_syn_ms_by_family` | Packet-level (pcap) | each family's first SYN, ms after the run's first SYN, e.g. `{"v6": 0.0, "v4": 200.976}` |
@@ -247,23 +294,23 @@ Any other record replays the same way if its capture is present. On the lab mach
 | `measurements.dns_time_ms` | Packet-level (pcap) | first DNS query to last DNS answer for the target name, before the first SYN |
 | `measurements.attempts` | Packet-level (pcap) | every attempt: family, destination, source port, first SYN (epoch ns), SYN retransmissions, result |
 | `measurements.failed_or_abandoned_attempts` | Packet-level (pcap) | attempts that did not win |
-| `measurements.time_to_secure_connection_ms` | Packet-level (pcap) | HTTPS runs only, as in run record schema 0.6 |
 | `measurements.success`, `measurements.http_status` | Client log | the client's outcome, from the record |
 | `measurements.oracle_setup_ms` | Derived (pcap − lab RTT) | the winning family's RTT, measured by the lab's ping check before the run |
 | `measurements.cost_of_racing_ms` | Derived (pcap − lab RTT) | TCP setup time minus the oracle setup time; not clamped, may be negative |
 
 Each `measurements` value is `{"value", "status", "note"?, "evidence"}`. The record's rules apply
 unchanged: `value` is non-null exactly when `status` is `computed`, and a null is never a zero.
-Besides the record's statuses there is `not_available`, for what the input cannot give (the
-pcap-only fields above, and the derived fields when the winning family's RTT was not measured).
+Besides the record's statuses there is `not_available`, which the derived fields take when the
+winning family's RTT was not measured.
 `evidence` is one of three tags, worded exactly as in the next section. Interpretation is never in a
 probe object.
 
 Rules an importer should keep, in addition to those for the run record above:
 
-- **Not certified.** A probe object never says a run belongs to a dataset. Certification is per
-  dataset manifest, through `summarise.load_runs` (see [Which records to take](#which-records-to-take)).
-  Demo runs and pcap-only replays are never part of a dataset.
+- **Not certified.** `provenance.dataset` names the manifest that lists the run's session, but a
+  probe object never certifies the run. Certification is per dataset, through `summarise.load_runs`
+  (see [Which records to take](#which-records-to-take)), which also checks every other run of the
+  dataset. Demo runs are never part of a dataset.
 - **No scenario penalty.** It is a per-cell value (median against the same client's C0 median), so
   it is not in a per-run object. Take it from `summary.json`.
 - **S6.** The AAAA delay shows in `dns_time_ms`, not in `tcp_setup_time_ms`. Report both.
@@ -277,14 +324,18 @@ Rules an importer should keep, in addition to those for the run record above:
 ### Live: one demo run
 
 ```bash
-scripts/happylab run --scenario S1 --client curl --json            # LINK veth by default
-scripts/happylab run --scenario S4 --client chromium --link wifi --json
+scripts/happylab run --scenario S1 --client curl --json
+scripts/happylab run --scenario S4 --client chromium --json
 ```
 
 `happylab run` does not duplicate the orchestrator. It runs [`scripts/demo.sh`](../scripts/demo.sh), the
-script behind `make demo`, with `SCENARIO`, `CLIENT`, `LINK` and `DEMO_OPEN=0`, and without
+script behind `make demo`, with `SCENARIO`, `CLIENT`, `LINK=veth` and `DEMO_OPEN=0`, and without
 `PYTHONPATH` and `LD_LIBRARY_PATH`. Then it replays the record demo.sh wrote, so the object is
-`mode: live` with exactly the fields of a replay. Everything about the lab is demo.sh's:
+`mode: live` with exactly the fields of a replay. The scope is the same as replay's, plain HTTP over
+veth, so there is no `--link`: demo.sh's wifi variant writes wifi-sim records, which are not
+supported in happylab-probe/1. A demo record is in no dataset, so `happylab replay` refuses it.
+`happylab run` accepts only the demo record that demo.sh has just written. Everything about the lab
+is demo.sh's:
 
 - Run it as your normal user, never with sudo. demo.sh asks for the sudo password once, then uses
   `sudo -n` only.
@@ -294,12 +345,11 @@ script behind `make demo`, with `SCENARIO`, `CLIENT`, `LINK` and `DEMO_OPEN=0`, 
 - **Live runs are demo runs.** They are written only under `data/demo/` (gitignored), with a `demo-`
   session ID that no dataset manifest can list. The probe emits an object only for such a record,
   and labels it `provenance.kind: demo`. A live run never enters a certified dataset.
-- It needs the lab host: the kernel's netem, ifb and network namespaces, and for `--link wifi`
-  mac80211_hwsim. See `scripts/install.sh` and `make demo-check`.
+- It needs the lab host: the kernel's netem, ifb and network namespaces. See `scripts/install.sh`
+  and `make demo-check`.
 
 With `--json`, demo.sh's progress goes to stderr and stdout holds the one object. Without it,
-demo.sh's output goes to stdout as with `make demo`, and the replay command for the record is
-printed to stderr.
+demo.sh's output goes to stdout as with `make demo`, and the record's path is printed to stderr.
 
 Exit status: demo.sh's own. On 0 the object is written. On 3 the run finished and the lab is back
 at baseline, but the client log and the capture disagree or a lab verify failed. The object is still

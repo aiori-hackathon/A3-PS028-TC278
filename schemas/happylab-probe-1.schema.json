@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/aiori-hackathon/A3-PS028-TC278/blob/main/schemas/happylab-probe-1.schema.json",
   "title": "happylab-probe/1: one HappyLab run, as printed by `happylab replay` and `happylab run --json`",
-  "description": "One JSON object per run, one per line (JSON Lines). Every measured value is wrapped as {value, status[, note], evidence}: value is non-null exactly when status is computed, and evidence is one of the project's evidence tags. Field meanings: docs/integration.md. Run record fields: docs/run_record_schema.md.",
+  "description": "One JSON object per run, one per line (JSON Lines). Scope: plain-HTTP runs over the veth lab from the five original datasets (core, variant-control, jitter-loss, latency-sweep, he-sweep), and live demo runs of the same kind. HTTPS, QUIC, wifi-sim and later datasets (realnet included) are not supported in happylab-probe/1. Every measured value is wrapped as {value, status[, note], evidence}: value is non-null exactly when status is computed, and evidence is one of the project's evidence tags. Field meanings: docs/integration.md. Run record fields: docs/run_record_schema.md.",
   "type": "object",
   "required": [
     "schema",
@@ -19,6 +19,36 @@
     "measurements"
   ],
   "additionalProperties": false,
+  "oneOf": [
+    {
+      "properties": {
+        "mode": {
+          "const": "replay"
+        },
+        "provenance": {
+          "properties": {
+            "kind": {
+              "const": "record"
+            }
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "mode": {
+          "const": "live"
+        },
+        "provenance": {
+          "properties": {
+            "kind": {
+              "const": "demo"
+            }
+          }
+        }
+      }
+    }
+  ],
   "properties": {
     "schema": {
       "const": "happylab-probe/1"
@@ -28,90 +58,67 @@
         "replay",
         "live"
       ],
-      "description": "replay: re-parsed from a saved capture; live: a demo run made just now (happylab run), then replayed"
+      "description": "replay: a record of one of the five datasets, re-parsed from its capture; live: a demo run made just now (happylab run), then replayed"
     },
     "run_id": {
-      "type": [
-        "string",
-        "null"
-      ],
+      "type": "string",
       "pattern": "^\\d{8}T\\d{6}Z_[A-Za-z0-9]+_[\\w.@-]+_r\\d{2}$",
-      "description": "the run record's run_id; null for a capture replayed without its record"
+      "description": "the run record's run_id"
     },
     "session_id": {
-      "type": [
-        "string",
-        "null"
-      ],
+      "type": "string",
       "description": "orchestrator session; a demo- prefix marks a demo run"
     },
     "scenario": {
-      "anyOf": [
-        {
-          "type": "null"
+      "type": "object",
+      "required": [
+        "id",
+        "label",
+        "repetition"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
         },
-        {
-          "type": "object",
-          "required": [
-            "id",
-            "label",
-            "repetition"
-          ],
-          "additionalProperties": false,
-          "properties": {
-            "id": {
-              "type": "string"
-            },
-            "label": {
-              "type": "string"
-            },
-            "repetition": {
-              "type": "integer",
-              "minimum": 1
-            }
-          }
+        "label": {
+          "type": "string"
+        },
+        "repetition": {
+          "type": "integer",
+          "minimum": 1
         }
-      ]
+      }
     },
     "client": {
-      "anyOf": [
-        {
-          "type": "null"
+      "type": "object",
+      "required": [
+        "name",
+        "variant",
+        "version"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "enum": [
+            "curl",
+            "chromium"
+          ]
         },
-        {
-          "type": "object",
-          "required": [
-            "name",
-            "variant",
-            "version"
-          ],
-          "additionalProperties": false,
-          "properties": {
-            "name": {
-              "enum": [
-                "curl",
-                "chromium"
-              ]
-            },
-            "variant": {
-              "type": [
-                "string",
-                "null"
-              ]
-            },
-            "version": {
-              "type": "string"
-            }
-          }
+        "variant": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "version": {
+          "type": "string"
         }
-      ]
+      }
     },
     "scheme": {
-      "enum": [
-        "http",
-        "https"
-      ],
-      "description": "QUIC runs (scheme quic, record schema 0.8) are not covered by happylab-probe/1"
+      "const": "http",
+      "description": "plain HTTP only: HTTPS (0.6), wifi-sim (0.7) and QUIC (0.8) records are not supported in happylab-probe/1"
     },
     "source": {
       "type": "object",
@@ -124,27 +131,15 @@
       "additionalProperties": false,
       "properties": {
         "record_path": {
-          "type": [
-            "string",
-            "null"
-          ]
+          "type": "string"
         },
         "record_schema_version": {
-          "anyOf": [
-            {
-              "type": "null"
-            },
-            {
-              "enum": [
-                "0.1",
-                "0.2",
-                "0.3",
-                "0.4",
-                "0.5",
-                "0.6",
-                "0.7"
-              ]
-            }
+          "enum": [
+            "0.1",
+            "0.2",
+            "0.3",
+            "0.4",
+            "0.5"
           ]
         },
         "pcap_path": {
@@ -161,6 +156,7 @@
       "type": "object",
       "required": [
         "kind",
+        "dataset",
         "certified",
         "note"
       ],
@@ -169,18 +165,52 @@
         "kind": {
           "enum": [
             "record",
-            "demo",
-            "pcap-only"
+            "demo"
           ]
+        },
+        "dataset": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "the manifest that lists the run's session; null for a demo run"
         },
         "certified": {
           "const": false,
-          "description": "always false: only a dataset manifest certifies runs"
+          "description": "always false: only a dataset manifest certifies runs, through summarise.load_runs"
         },
         "note": {
           "type": "string"
         }
-      }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "kind": {
+              "const": "record"
+            },
+            "dataset": {
+              "enum": [
+                "core",
+                "variant-control",
+                "jitter-loss",
+                "latency-sweep",
+                "he-sweep"
+              ]
+            }
+          }
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "demo"
+            },
+            "dataset": {
+              "type": "null"
+            }
+          }
+        }
+      ]
     },
     "record_check": {
       "type": "object",
@@ -193,8 +223,7 @@
         "status": {
           "enum": [
             "identical",
-            "differs",
-            "no_record"
+            "differs"
           ]
         },
         "differences": {
@@ -206,20 +235,13 @@
       }
     },
     "cross_checks_status": {
-      "anyOf": [
-        {
-          "type": "null"
-        },
-        {
-          "enum": [
-            "agree",
-            "conflict",
-            "not_yet_computed",
-            "not_applicable"
-          ]
-        }
+      "enum": [
+        "agree",
+        "conflict",
+        "not_yet_computed",
+        "not_applicable"
       ],
-      "description": "the record's comparison of client log and capture; null without a record"
+      "description": "the record's comparison of client log and capture"
     },
     "measurements": {
       "type": "object",
@@ -445,31 +467,6 @@
                     {
                       "type": "integer",
                       "minimum": 0
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                }
-              }
-            }
-          ]
-        },
-        "time_to_secure_connection_ms": {
-          "description": "HTTPS only: as defined in run record schema 0.6",
-          "allOf": [
-            {
-              "$ref": "#/$defs/wrapped"
-            },
-            {
-              "properties": {
-                "evidence": {
-                  "const": "Packet-level (pcap)"
-                },
-                "value": {
-                  "anyOf": [
-                    {
-                      "type": "number"
                     },
                     {
                       "type": "null"

@@ -43,10 +43,14 @@ def test_evidence_tags_in_the_schema_are_the_dashboard_wording():
     assert TAG_LABEL["interp"] not in json.dumps(SCHEMA["$defs"]["evidence"]["enum"], ensure_ascii=False)
 
 
-def test_record_versions_in_the_schema_are_the_readable_ones():
-    readable = sorted(SUPPORTED_VERSIONS - {"0.8"})
-    assert SCHEMA["properties"]["source"]["properties"]["record_schema_version"]["anyOf"][1]["enum"] == readable
-    assert "quic" not in SCHEMA["properties"]["scheme"]["enum"]
+def test_schema_scope_is_the_code_scope():
+    """Plain HTTP over veth (record versions 0.1-0.5) from the five original datasets, or a demo run."""
+    assert SCHEMA["properties"]["source"]["properties"]["record_schema_version"]["enum"] == \
+        list(rp.REPLAYABLE_VERSIONS) == sorted(SUPPORTED_VERSIONS - {"0.6", "0.7", "0.8"})
+    assert SCHEMA["properties"]["scheme"] == {
+        "const": "http", "description": SCHEMA["properties"]["scheme"]["description"]}
+    record_branch = SCHEMA["properties"]["provenance"]["oneOf"][0]["properties"]
+    assert record_branch["dataset"]["enum"] == list(rp.REPLAYABLE_DATASETS)
 
 
 def test_measurement_fields_match_what_replay_emits():
@@ -62,10 +66,17 @@ def test_every_example_replay_validates(i):
     assert sl.validate(outputs()[i], SCHEMA) == []
 
 
-def test_pcap_only_replay_validates(tmp_path):
-    pcap = tmp_path / "lone.pcap"
-    shutil.copy(EXAMPLES / f"{RUNS[1]}.pcap", pcap)
-    assert sl.validate(rp.replay_path(pcap), SCHEMA) == []
+def test_live_demo_object_validates(tmp_path):
+    for ext in (".json", ".pcap"):
+        shutil.copy(EXAMPLES / f"{RUNS[1]}{ext}", tmp_path / f"{RUNS[1]}{ext}")
+    rec = json.loads((tmp_path / f"{RUNS[1]}.json").read_text())
+    rec["environment"]["session_id"] = "demo-20261209T100000Z"
+    (tmp_path / f"{RUNS[1]}.json").write_text(json.dumps(rec))
+    o = rp.replay_record(tmp_path / f"{RUNS[1]}.json", repo=tmp_path, mode="live", allow_demo=True)
+    assert sl.validate(o, SCHEMA) == []
+    # and the mode must match the provenance: a live object is a demo run, a replay is a dataset record
+    assert sl.validate({**o, "mode": "replay"}, SCHEMA)
+    assert sl.validate({**outputs()[0], "mode": "live"}, SCHEMA)
 
 
 def _broken(change) -> dict:
@@ -81,6 +92,13 @@ def _broken(change) -> dict:
     ("wrong tag for the field", lambda o: o["measurements"]["oracle_setup_ms"].update(evidence="Packet-level (pcap)")),
     ("ASCII minus in Derived", lambda o: o["measurements"]["cost_of_racing_ms"].update(evidence="Derived (pcap - lab RTT)")),
     ("quic scheme", lambda o: o.update(scheme="quic")),
+    ("https scheme", lambda o: o.update(scheme="https")),
+    ("record schema 0.6 (https)", lambda o: o["source"].update(record_schema_version="0.6")),
+    ("record schema 0.7 (wifi-sim)", lambda o: o["source"].update(record_schema_version="0.7")),
+    ("later dataset", lambda o: o["provenance"].update(dataset="wifi-sim")),
+    ("record without a dataset", lambda o: o["provenance"].update(dataset=None)),
+    ("pcap-only kind", lambda o: o["provenance"].update(kind="pcap-only")),
+    ("no record", lambda o: o.update(run_id=None, scenario=None, client=None)),
     ("certified", lambda o: o["provenance"].update(certified=True)),
     ("extra top-level key", lambda o: o.update(extra=1)),
     ("unknown status", lambda o: o["measurements"]["dns_time_ms"].update(status="zero", value=None)),
@@ -132,4 +150,15 @@ def test_integration_doc_lists_record_versions_up_to_quic():
     text = (REPO / "docs" / "integration.md").read_text(encoding="utf-8")
     assert "Schema versions 0.1–0.8 exist (0.8 is the QUIC records)" in text
     assert max(SUPPORTED_VERSIONS) == "0.8"
-    assert "not supported in happylab-probe/1" in text and "not supported in happylab-probe/1" in rp.QUIC_REFUSAL
+    for refusal in (rp.QUIC_REFUSAL, rp.HTTPS_REFUSAL, rp.WIFI_REFUSAL):
+        assert "not supported in happylab-probe/1" in refusal
+
+
+def test_integration_doc_states_the_replay_scope():
+    text = (REPO / "docs" / "integration.md").read_text(encoding="utf-8")
+    scope = text.split("### Which records replay", 1)[1].split("\n### ", 1)[0]
+    for name in rp.REPLAYABLE_DATASETS:
+        assert f"`{name}`" in scope, name
+    for unsupported in ("HTTPS", "QUIC", "wifi-sim", "realnet"):
+        assert unsupported in scope, unsupported
+    assert "not supported in happylab-probe/1" in scope

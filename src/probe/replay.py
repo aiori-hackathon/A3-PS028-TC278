@@ -2,32 +2,40 @@
 
 No sudo, no lab. Only reads files. The numbers come from the capture, through exactly the calls the
 orchestrator makes when it writes a record (parse_pcap.parse over the run's window, metrics.compute,
-metrics.record_fields). Given a record, the capture must match its pcap_sha256, and the re-derived blocks
-are compared with the record's: record_check says whether they are identical.
+metrics.record_fields). The capture must match the record's pcap_sha256, and the re-derived blocks are
+compared with the record's: record_check says whether they are identical.
 
-Inputs:
-  - a run record (.json): its capture is looked for beside it (<run_id>.pcap), then at evidence.pcap_path
-    from the repository root. A capture that is present but does not match the record is refused.
-  - a capture (.pcap) with <stem>.json beside it: as for that record.
-  - a capture on its own ("pcap-only"): the whole capture is the window, the port comes from the scheme
-    the caller names (default http, port 80), and nothing that needs the record is given: scenario,
-    client, the lab's measured RTT, so no oracle or cost of racing, and no client log values.
+Scope of happylab-probe/1: plain-HTTP runs over the veth lab from the five original datasets, the ones
+the deck counts (REPLAYABLE_DATASETS). A record is replayed only if its own fields place it there:
+  - not QUIC (no quic block, environment.scheme not quic, schema_version not 0.8),
+  - not HTTPS (no tls block, environment.scheme not https, schema_version not 0.6),
+  - not wifi-sim (no link block other than veth, schema_version not 0.7),
+  - its environment.session_id, client label and scenario.id form a row of one of the five manifests
+    (the lookup summarise.load_runs makes). Every other session is refused: later datasets (https-core,
+    wifi-sim, veth-control-43, quic, quic-hev3, and any added later, realnet included), pilots, aborted
+    and test sessions. Demo runs are refused here; `happylab run` accepts its own demo record only.
+A capture without its record is refused: nothing in a capture places it in a dataset.
 
-QUIC records (schema 0.8, scheme quic) are refused: happylab-probe/1 does not cover them.
+Inputs: a run record (.json), whose capture is looked for beside it (<run_id>.pcap), then at
+evidence.pcap_path from the repository root; or a capture (.pcap) with its record (<stem>.json) beside it.
+A capture that is present but does not match the record is refused.
 """
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
 
 from analysis import metrics
 from analysis.dashboard import TAG_LABEL
+from analysis.names import label_of
 from analysis.parse_pcap import PcapError, parse
-from analysis.validate_record import SUPPORTED_VERSIONS, TLS_METRIC, record_scheme, validate
+from analysis.summarise import DATASETS_DIR, DatasetError, dataset_path, load_dataset
+from analysis.validate_record import SUPPORTED_VERSIONS, record_link, record_scheme, validate
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -42,9 +50,22 @@ PACKET = TAG_LABEL["packet"]
 CLIENT = TAG_LABEL["client"]
 DERIVED = TAG_LABEL["derived"]
 
-SCHEMES = ("http", "https")
-QUIC_REFUSAL = ("QUIC records (schema 0.8, scheme quic) are not supported in happylab-probe/1; "
+# The five original certified datasets, the ones the deck counts (pinned in src/tests/test_deck.py by PR #36).
+# All five are plain HTTP over veth. Any dataset added later is not replayable in happylab-probe/1.
+REPLAYABLE_DATASETS = ("core", "variant-control", "jitter-loss", "latency-sweep", "he-sweep")
+# Record schema versions a replayable record can have: 0.6 is HTTPS, 0.7 wifi-hwsim, 0.8 QUIC.
+REPLAYABLE_VERSIONS = ("0.1", "0.2", "0.3", "0.4", "0.5")
+
+UNSUPPORTED = "not supported in happylab-probe/1"
+QUIC_REFUSAL = (f"QUIC records (schema 0.8, scheme quic) are {UNSUPPORTED}; "
                 "use the record itself (docs/run_record_schema.md)")
+HTTPS_REFUSAL = (f"HTTPS records (schema 0.6, scheme https) are {UNSUPPORTED}; "
+                 "use the record itself (docs/run_record_schema.md)")
+WIFI_REFUSAL = (f"wifi-sim records (schema 0.7, link wifi-hwsim) are {UNSUPPORTED}; "
+                "use the record itself (docs/run_record_schema.md)")
+LONE_PCAP_REFUSAL = (f"a capture without its run record ({{stem}}.json beside it) is {UNSUPPORTED}: "
+                     "nothing in a capture places it in a replayable dataset")
+REPLAYABLE_TEXT = ", ".join(REPLAYABLE_DATASETS)
 DEMO_SESSION_PREFIX = "demo-"
 NOT_CERTIFIED = ("a probe object never certifies a run: only a dataset manifest (docs/datasets/) does, "
                  "and only through summarise.load_runs")
@@ -84,10 +105,101 @@ def _shown(path: Path) -> str:
         return str(path)
 
 
+# --- scope: which records happylab-probe/1 replays -------------------------------------------------
+
+def _env(record: dict) -> dict:
+    env = record.get("environment")
+    return env if isinstance(env, dict) else {}
+
+
 def is_quic(record: dict) -> bool:
-    env = record.get("environment") if isinstance(record.get("environment"), dict) else {}
     return (record_scheme(record) == "quic" or record.get("schema_version") == "0.8"
-            or env.get("scheme") == "quic")
+            or _env(record).get("scheme") == "quic")
+
+
+def is_https(record: dict) -> bool:
+    return (record_scheme(record) == "https" or record.get("schema_version") == "0.6"
+            or _env(record).get("scheme") == "https")
+
+
+def is_wifi(record: dict) -> bool:
+    return record_link(record) != "veth" or record.get("schema_version") == "0.7"
+
+
+@functools.lru_cache(maxsize=1)
+def replayable_cells() -> dict[str, tuple[str, str, str]]:
+    """session id -> (dataset, client label, scenario), from the five manifests (summarise.load_dataset
+    checks each one against its declared shape). Each must be plain HTTP over veth."""
+    out: dict[str, tuple[str, str, str]] = {}
+    for name in REPLAYABLE_DATASETS:
+        m = load_dataset(name)
+        if m.shape.scheme != "http" or m.shape.link != "veth":
+            raise ProbeError(f"dataset {name} is {m.shape.scheme} over {m.shape.link}; "
+                             "happylab-probe/1 replays plain HTTP over veth only")
+        for client, scenario, sid in m.sessions:
+            if sid in out:
+                raise ProbeError(f"session {sid} is listed in both {out[sid][0]} and {name}: cannot place it")
+            out[sid] = (name, client, scenario)
+    return out
+
+
+_SESSION_IN_TABLE = re.compile(r"^\|[^|\n]*\|[^|\n]*\|[^|\n]*\|\s*`(\d{8}T\d{6}Z)`", re.M)
+
+
+@functools.lru_cache(maxsize=1)
+def later_sessions() -> dict[str, str]:
+    """session id -> dataset name for every other manifest in docs/datasets/. Used only to name the
+    dataset in a refusal; refusal itself does not depend on it (anything not in replayable_cells is refused)."""
+    out: dict[str, str] = {}
+    for path in sorted(DATASETS_DIR.glob("*.md")):
+        if path.stem == "README" or path.stem in REPLAYABLE_DATASETS:
+            continue
+        for sid in _SESSION_IN_TABLE.findall(path.read_text(encoding="utf-8")):
+            out[sid] = path.stem
+    return out
+
+
+def check_scope(record: dict, where: str, allow_demo: bool = False) -> str | None:
+    """Refuse a record outside happylab-probe/1. Returns the dataset that lists the run (None for a demo run,
+    which only `happylab run` may pass with allow_demo)."""
+    if is_quic(record):
+        raise ProbeError(f"{where}: {QUIC_REFUSAL}")
+    if is_https(record):
+        raise ProbeError(f"{where}: {HTTPS_REFUSAL}")
+    if is_wifi(record):
+        raise ProbeError(f"{where}: {WIFI_REFUSAL}")
+    version = record.get("schema_version")
+    if version not in REPLAYABLE_VERSIONS:
+        known = "a version this probe does not read" if version not in SUPPORTED_VERSIONS else "not plain HTTP"
+        raise ProbeError(f"{where}: run record schema version {version!r} is {known}; {UNSUPPORTED}")
+    sid = _env(record).get("session_id")
+    if not isinstance(sid, str) or not sid:
+        raise ProbeError(f"{where}: the record has no environment.session_id, so it cannot be placed in a "
+                         f"dataset; {UNSUPPORTED}")
+    if sid.startswith(DEMO_SESSION_PREFIX):
+        if allow_demo:
+            return None
+        raise ProbeError(f"{where}: demo session {sid} is in no dataset; replaying demo runs is {UNSUPPORTED} "
+                         "(happylab run gives the object of its own demo run)")
+    cell = replayable_cells().get(sid)
+    if cell is None:
+        later = later_sessions().get(sid)
+        if later:
+            raise ProbeError(f"{where}: session {sid} belongs to the dataset {later} "
+                             f"(docs/datasets/{later}.md), added after the original five; records of later "
+                             f"datasets are {UNSUPPORTED} (replayable: {REPLAYABLE_TEXT})")
+        raise ProbeError(f"{where}: session {sid} is in none of the replayable datasets ({REPLAYABLE_TEXT}); "
+                         f"pilots, other sessions and later datasets (realnet included) are {UNSUPPORTED}")
+    name, client, scenario = cell
+    try:
+        label = label_of(record["client"])
+        scen = record["scenario"]["id"]
+    except (KeyError, TypeError) as exc:
+        raise ProbeError(f"{where}: not a valid run record: missing {exc}") from exc
+    if (label, scen) != (client, scenario):
+        raise ProbeError(f"{where}: session {sid} is {client}/{scenario} in {_shown(dataset_path(name))}, "
+                         f"but the record says {label}/{scen}; refusing it")
+    return name
 
 
 # --- re-deriving -----------------------------------------------------------------------------------
@@ -100,17 +212,15 @@ class Derived:
     families_tried: list[str]
 
 
-def derive(pcap: Path, window: tuple[int, int] | None, scheme: str) -> Derived:
-    """The orchestrator's own calls (orchestrate.build_record): parse, compute, record_fields."""
+def derive(pcap: Path, window: tuple[int, int]) -> Derived:
+    """The orchestrator's own calls for a plain-HTTP run (orchestrate.build_record): parse, compute,
+    record_fields."""
     try:
         tl = parse(pcap, window)
     except PcapError as exc:
         raise ProbeError(f"{_shown(pcap)}: {exc}") from exc
-    https = scheme == "https"
-    m = metrics.compute(tl, metrics.TLS_PORT, tls=True) if https else metrics.compute(tl)
+    m = metrics.compute(tl)
     obs, met = metrics.record_fields(m, tl)
-    if https:
-        met[TLS_METRIC] = metrics.tls_fields(m)[0]
     return Derived(obs, met, list(m.families_tried))
 
 
@@ -128,11 +238,8 @@ def first_syn_by_family(attempts_field: dict) -> tuple[dict, dict]:
     return _w(ms), _w(ns)
 
 
-def oracle(winning: dict, setup: dict, record: dict | None, families: list[str]) -> tuple[dict, dict]:
+def oracle(winning: dict, setup: dict, record: dict, families: list[str]) -> tuple[dict, dict]:
     """Oracle setup time and cost of racing (metrics.oracle_baseline, as export_csv calls it)."""
-    if record is None:
-        na = _w(None, "not_available", "pcap-only replay: no lab RTT measured before the run is known")
-        return na, na
     v = lambda w: w.get("value") if w.get("status") == "computed" else None  # noqa: E731
     o = metrics.oracle_baseline(v(winning), v(setup), record["scenario"].get("measured_rtt_ms"), families,
                                 (record["scenario"].get("dns") or {}).get("delay_ms"))
@@ -150,12 +257,12 @@ def _compared(record: dict, d: Derived) -> list[str]:
     return out
 
 
-def probe_object(*, pcap: Path, record: dict | None, record_path: Path | None, d: Derived, scheme: str,
+def probe_object(*, pcap: Path, record: dict, record_path: Path, d: Derived, dataset: str | None,
                  mode: str = "replay") -> dict:
     obs, met = d.observations, d.metrics
     first_ms, first_ns = first_syn_by_family(obs["attempts"])
     oracle_ms, cost_ms = oracle(obs["winning_family"], met["tcp_setup_time_ms"], record, d.families_tried)
-
+    out = record["outcome"]
     m = {
         "winning_family": tagged(obs["winning_family"], PACKET),
         "first_syn_ms_by_family": tagged(first_ms, PACKET),
@@ -165,77 +272,63 @@ def probe_object(*, pcap: Path, record: dict | None, record_path: Path | None, d
         "dns_time_ms": tagged(met["dns_time_ms"], PACKET),
         "attempts": tagged(obs["attempts"], PACKET),
         "failed_or_abandoned_attempts": tagged(obs["failed_or_abandoned_attempts"], PACKET),
+        "success": tagged(_w(bool(out["success"])), CLIENT),
+        "http_status": tagged(_w(out["http_status"]) if out.get("http_status") is not None
+                              else _w(None, "not_observed", "the client reported no HTTP status"), CLIENT),
+        "oracle_setup_ms": tagged(oracle_ms, DERIVED),
+        "cost_of_racing_ms": tagged(cost_ms, DERIVED),
     }
-    if scheme == "https":
-        m["time_to_secure_connection_ms"] = tagged(met[TLS_METRIC], PACKET)
-    if record is None:
-        nc = _w(None, "not_available", "pcap-only replay: no client log")
-        m["success"] = tagged(nc, CLIENT)
-        m["http_status"] = tagged(nc, CLIENT)
-    else:
-        out = record["outcome"]
-        m["success"] = tagged(_w(bool(out["success"])), CLIENT)
-        m["http_status"] = tagged(_w(out["http_status"]) if out.get("http_status") is not None
-                                  else _w(None, "not_observed", "the client reported no HTTP status"), CLIENT)
-    m["oracle_setup_ms"] = tagged(oracle_ms, DERIVED)
-    m["cost_of_racing_ms"] = tagged(cost_ms, DERIVED)
-
-    if record is None:
-        check = {"status": "no_record", "differences": []}
-        prov = {"kind": "pcap-only", "certified": False, "note": NOT_CERTIFIED}
-        run = {"run_id": None, "session_id": None, "scenario": None, "client": None}
-    else:
-        diffs = _compared(record, d)
-        check = {"status": "identical" if not diffs else "differs", "differences": diffs}
-        sid = record["environment"].get("session_id")
-        demo = isinstance(sid, str) and sid.startswith(DEMO_SESSION_PREFIX)
-        prov = {"kind": "demo" if demo else "record", "certified": False,
-                "note": ("demo run (data/demo/): never part of a dataset; " if demo else "") + NOT_CERTIFIED}
-        cl = record["client"]
-        run = {
-            "run_id": record["run_id"],
-            "session_id": sid,
-            "scenario": {"id": record["scenario"]["id"], "label": record["scenario"]["label"],
-                         "repetition": record["scenario"]["repetition"]},
-            "client": {"name": cl["name"], "variant": cl.get("variant"), "version": cl["version"]},
-        }
+    diffs = _compared(record, d)
+    sid = record["environment"]["session_id"]
+    demo = dataset is None
+    cl = record["client"]
     return {
         "schema": PROBE_SCHEMA,
         "mode": mode,
-        **run,
-        "scheme": scheme,
+        "run_id": record["run_id"],
+        "session_id": sid,
+        "scenario": {"id": record["scenario"]["id"], "label": record["scenario"]["label"],
+                     "repetition": record["scenario"]["repetition"]},
+        "client": {"name": cl["name"], "variant": cl.get("variant"), "version": cl["version"]},
+        "scheme": "http",
         "source": {
-            "record_path": _shown(record_path) if record_path else None,
-            "record_schema_version": record["schema_version"] if record else None,
+            "record_path": _shown(record_path),
+            "record_schema_version": record["schema_version"],
             "pcap_path": _shown(pcap),
             "pcap_sha256": sha256_file(pcap),
         },
-        "provenance": prov,
-        "record_check": check,
-        "cross_checks_status": record["cross_checks"]["status"] if record else None,
+        "provenance": {
+            "kind": "demo" if demo else "record",
+            "dataset": dataset,
+            "certified": False,
+            "note": ("demo run (data/demo/): never part of a dataset; " if demo
+                     else f"session listed in the {dataset} manifest; ") + NOT_CERTIFIED,
+        },
+        "record_check": {"status": "identical" if not diffs else "differs", "differences": diffs},
+        "cross_checks_status": record["cross_checks"]["status"],
         "measurements": m,
     }
 
 
 # --- inputs ----------------------------------------------------------------------------------------
 
-def load_record(path: Path) -> dict:
+def load_record(path: Path, allow_demo: bool = False) -> tuple[dict, str | None]:
+    """(record, dataset) for a record inside happylab-probe/1's scope; refused otherwise."""
     try:
         record = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise ProbeError(f"{_shown(path)}: could not read JSON: {exc}") from exc
     if not isinstance(record, dict):
         raise ProbeError(f"{_shown(path)}: not a run record (not a JSON object)")
-    if is_quic(record):
-        raise ProbeError(f"{_shown(path)}: {QUIC_REFUSAL}")
-    version = record.get("schema_version")
-    if version not in SUPPORTED_VERSIONS:
-        raise ProbeError(f"{_shown(path)}: run record schema version {version!r} is not one this probe reads")
+    try:
+        dataset = check_scope(record, _shown(path), allow_demo)
+    except DatasetError as exc:   # a replayable manifest that does not load: never guess around it
+        raise ProbeError(f"{_shown(path)}: cannot read the replayable datasets: {exc}") from exc
     problems = validate(record)
     if problems:
         raise ProbeError(f"{_shown(path)}: not a valid run record: {problems[0]}"
                          + (f" (and {len(problems) - 1} more)" if len(problems) > 1 else ""))
-    return record
+    return record, dataset
 
 
 def find_capture(record: dict, record_path: Path, repo: Path = REPO) -> Path:
@@ -253,50 +346,43 @@ def find_capture(record: dict, record_path: Path, repo: Path = REPO) -> Path:
                      + ", ".join(_shown(p) for p in candidates) + ")")
 
 
-def replay_record(record_path: Path, repo: Path = REPO, mode: str = "replay") -> dict:
-    record = load_record(record_path)
+def replay_record(record_path: Path, repo: Path = REPO, mode: str = "replay", allow_demo: bool = False) -> dict:
+    record, dataset = load_record(record_path, allow_demo)
     pcap = find_capture(record, record_path, repo)
     ts = record["timestamps"]
-    window = (ts["client_start_epoch_ns"], ts["capture_end_epoch_ns"])
-    scheme = record_scheme(record)
-    d = derive(pcap, window, scheme)
-    return probe_object(pcap=pcap, record=record, record_path=record_path, d=d, scheme=scheme, mode=mode)
+    d = derive(pcap, (ts["client_start_epoch_ns"], ts["capture_end_epoch_ns"]))
+    return probe_object(pcap=pcap, record=record, record_path=record_path, d=d, dataset=dataset, mode=mode)
 
 
-def replay_pcap(pcap: Path, scheme: str = "http") -> dict:
-    """A capture: through its record if <stem>.json lies beside it, else pcap-only."""
+def replay_pcap(pcap: Path) -> dict:
+    """A capture replays only through its record, <stem>.json beside it."""
     sibling = pcap.with_suffix(".json")
-    if sibling.is_file():
-        return replay_record(sibling)
-    if scheme == "quic":
-        raise ProbeError(f"{_shown(pcap)}: {QUIC_REFUSAL}")
-    if scheme not in SCHEMES:
-        raise ProbeError(f"{_shown(pcap)}: scheme must be one of {', '.join(SCHEMES)}, got {scheme!r}")
-    d = derive(pcap, None, scheme)
-    return probe_object(pcap=pcap, record=None, record_path=None, d=d, scheme=scheme)
+    if not sibling.is_file():
+        raise ProbeError(f"{_shown(pcap)}: " + LONE_PCAP_REFUSAL.format(stem=pcap.stem))
+    return replay_record(sibling)
 
 
 def expand(paths: list[Path]) -> list[Path]:
-    """Files to replay, in order: a directory gives its records, then its captures that have no record."""
+    """Files to replay, in order: a directory gives its records, then its captures that have no record
+    (which are refused, so that nothing in the directory is passed over silently)."""
     out: list[Path] = []
     for p in paths:
         if p.is_dir():
-            records = sorted(p.glob("*.json"))
-            out += records
+            out += sorted(p.glob("*.json"))
             out += sorted(c for c in p.glob("*.pcap") if not c.with_suffix(".json").is_file())
         else:
             out.append(p)
     return out
 
 
-def replay_path(path: Path, scheme: str = "http") -> dict:
+def replay_path(path: Path) -> dict:
     if not path.is_file():
         raise ProbeError(f"{path}: no such file")
     if path.suffix == ".json":
         return replay_record(path)
     if path.suffix in (".pcap", ".pcapng", ".cap"):
-        return replay_pcap(path, scheme)
-    raise ProbeError(f"{_shown(path)}: give a run record (.json) or a capture (.pcap)")
+        return replay_pcap(path)
+    raise ProbeError(f"{_shown(path)}: give a run record (.json) or a capture (.pcap) with its record")
 
 
 def dumps(obj: dict) -> str:

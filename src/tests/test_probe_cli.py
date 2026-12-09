@@ -11,6 +11,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import pytest
+
 from probe import cli
 
 REPO = Path(__file__).resolve().parents[2]
@@ -65,21 +67,36 @@ def test_a_refused_input_exits_1_and_the_others_are_still_written(tmp_path):
     assert [o["run_id"] for o in lines(p.stdout)] == [RUNS[0]]
 
 
-def test_quic_record_is_refused_with_the_probe_message(tmp_path):
+@pytest.mark.parametrize("change,what", [
+    ({"schema_version": "0.8"}, "QUIC records"),
+    ({"schema_version": "0.6"}, "HTTPS records"),
+    ({"schema_version": "0.7"}, "wifi-sim records"),
+    ({"environment_session_id": "20261208T120000Z"}, "in none of the replayable datasets"),
+])
+def test_out_of_scope_record_is_refused_with_the_probe_message(tmp_path, change, what):
     rec = json.loads((EXAMPLES / f"{S1_CURL}.json").read_text())
-    rec["schema_version"] = "0.8"
+    for k, v in change.items():
+        if k == "environment_session_id":
+            rec["environment"]["session_id"] = v
+        else:
+            rec[k] = v
     path = tmp_path / f"{S1_CURL}.json"
     path.write_text(json.dumps(rec))
+    shutil.copy(EXAMPLES / f"{S1_CURL}.pcap", tmp_path / f"{S1_CURL}.pcap")
     p = happylab("replay", str(path))
     assert p.returncode == 1 and p.stdout == ""
-    assert "not supported in happylab-probe/1" in p.stderr
+    assert what in p.stderr and "not supported in happylab-probe/1" in p.stderr
 
 
-def test_quic_scheme_for_a_lone_capture_is_refused(tmp_path):
+def test_a_capture_without_its_record_is_refused(tmp_path):
     shutil.copy(EXAMPLES / f"{S1_CURL}.pcap", tmp_path / "lone.pcap")
-    p = happylab("replay", "--scheme", "quic", str(tmp_path / "lone.pcap"))
+    p = happylab("replay", str(tmp_path / "lone.pcap"))
     assert p.returncode == 1 and p.stdout == ""
-    assert "not supported in happylab-probe/1" in p.stderr
+    assert "a capture without its run record" in p.stderr and "not supported in happylab-probe/1" in p.stderr
+
+
+def test_scheme_option_is_gone():
+    assert happylab("replay", "--scheme", "https", f"examples/{S1_CURL}.json").returncode == 2
 
 
 def test_record_that_differs_from_its_capture_exits_1_but_is_written(tmp_path):
