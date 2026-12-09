@@ -2,18 +2,20 @@
 
 This note is for anyone loading HappyLab results into another tool: a database, a notebook, a
 monitoring system or another team's analysis. It covers what a run record contains, how to export
-records as CSV, and what each evidence tag means. The full field reference is
+records as CSV, the one-command probe and its JSON Lines output (`happylab-probe/1`), and what each
+evidence tag means. The full field reference is
 [`run_record_schema.md`](run_record_schema.md); this page does not replace it.
 
 ## What there is to load
 
 | Artefact | Where | One per | Notes |
 |---|---|---|---|
-| Run record (JSON) | `data/generated/runs/<run_id>.json` | run | The unit of exchange. Schema versions 0.1–0.5 exist; the core dataset's records are 0.2. |
+| Run record (JSON) | `data/generated/runs/<run_id>.json` | run | The unit of exchange. Schema versions 0.1–0.8 exist (0.8 is the QUIC records); the core dataset's records are 0.2. |
 | Packet capture | `captures/<run_id>.pcap` | run | The packet-level evidence itself. The record holds its path and SHA-256. |
 | Client log | `data/generated/logs/<run_id>.log` | run | What the runner saw and ran. Chromium runs also keep a NetLog. |
 | Dataset manifest | `docs/dataset.md`, `docs/datasets/<name>.md` | dataset | Which sessions make up a dataset. |
 | CSV export | wherever `--out` points | run | One flat row per run, made by `src/analysis/export_csv.py` (below). |
+| Probe output (JSON Lines) | stdout of `scripts/happylab` | run | One `happylab-probe/1` object per run, re-parsed from the capture, each value with its evidence tag ([below](#the-probe-happylab-probe1)). Schema: [`schemas/happylab-probe-1.schema.json`](../schemas/happylab-probe-1.schema.json). |
 | Summary | `data/generated/summary/summary.json` | dataset | Per-cell statistics, including the scenario penalty, from `src/analysis/summarise.py`. |
 
 `data/generated/` and `captures/` are not in Git. Three real records with their captures and
@@ -163,6 +165,138 @@ others are not evidence about client behaviour (see the next section).
 | `cross_check_conflicts` | cross-check | conflicting fields, `;`-separated; empty when they agree |
 | `pcap_path` | metadata | packet capture, relative to the repo root |
 | `pcap_sha256` | metadata | SHA-256 of the capture as saved |
+
+## The probe (`happylab-probe/1`)
+
+`scripts/happylab` packages HappyLab as one command whose output another measurement pipeline can
+ingest. It prints JSON Lines on stdout: one object per run, one run per line, UTF-8, and nothing else.
+Every message goes to stderr. The format is
+[`schemas/happylab-probe-1.schema.json`](../schemas/happylab-probe-1.schema.json) (JSON Schema draft
+2020-12), and every object names its version in `"schema": "happylab-probe/1"`. This is a separate
+format from the run record. Its version is not one of the record's 0.x versions.
+
+### Replay: no sudo, no lab
+
+```bash
+scripts/happylab replay RECORD.json|RUN.pcap|DIR ...
+scripts/happylab replay --scheme https LONE.pcap      # a capture with no record (default: http)
+```
+
+Replay only reads files. For each run it:
+
+1. reads the run record and checks it with the record validator (`src/analysis/validate_record.py`);
+2. finds the capture, first beside the record (`<run_id>.pcap`), then at `evidence.pcap_path` from the
+   repository root, and refuses it if its SHA-256 is not the record's `evidence.pcap_sha256`;
+3. re-parses the capture over the run's window (client start to capture end), with the same calls the
+   orchestrator made when it wrote the record (`parse_pcap.parse`, `metrics.compute`,
+   `metrics.record_fields`);
+4. compares what it re-derived with the record's `packet_observations` and `metrics` blocks, in
+   `record_check`.
+
+The numbers in the output always come from the capture. Where a record disagrees with its capture,
+`record_check.status` is `differs`, the fields are listed, and the exit status is 1.
+
+| Input | What replay does |
+|---|---|
+| a run record (`.json`) | as above |
+| a capture with `<stem>.json` beside it | as for that record |
+| a capture on its own | **pcap-only**: the whole capture is the window, the port comes from `--scheme`. Scenario, client, client log values and the lab's measured RTT are not known, so `success`, `http_status`, `oracle_setup_ms` and `cost_of_racing_ms` are `not_available`. A capture holding more than one run is not split. |
+| a directory | its records, then its captures that have no record |
+| a QUIC record (schema 0.8, scheme quic), or `--scheme quic` | **refused**: QUIC runs are not supported in happylab-probe/1. Load the record itself ([`run_record_schema.md`](run_record_schema.md)). |
+
+Exit status: 0 when every input was replayed and matched its record (or had none); 1 when an input
+was refused or differed from its record (the other inputs are still written); 2 for a usage error.
+
+### The replayable set
+
+The three runs committed in [`../examples/`](../examples/) replay anywhere the repository is checked
+out, with nothing but `.venv` (`scripts/install.sh`). Each replays identical to its record
+(`record_check.status` `identical`):
+
+<!-- replayable: src/tests/test_probe_schema.py checks this table against the replay output -->
+
+| Run | Command | Winning family | TCP setup time | Inter-family attempt delay | Cost of racing |
+|---|---|---|---|---|---|
+| C0 healthy, curl | `scripts/happylab replay examples/20261026T192159Z_C0_curl_r07.json` | v6 | 20.695 ms | not observed | −0.405 ms |
+| S1 IPv6 blackhole, curl | `scripts/happylab replay examples/20261026T193106Z_S1_curl_r08.json` | v4 | 222.254 ms | 200.976 ms | 201.104 ms |
+| S1 IPv6 blackhole, Chromium | `scripts/happylab replay examples/20261026T193420Z_S1_chromium_r01.json` | v4 | 324.766 ms | 301.266 ms | 303.566 ms |
+
+`scripts/happylab replay examples/` replays all three. The winning family, TCP setup time and
+inter-family attempt delay are Packet-level (pcap). The cost of racing is Derived (pcap − lab RTT).
+In the C0 run only IPv6 was tried, so no race took place there and its cost of racing is only the
+handshake time minus the pre-run ping RTT. The object's note says so.
+
+Any other record replays the same way if its capture is present. On the lab machine those are
+`data/generated/runs/` with `captures/`, and the demo runs in `data/demo/`.
+
+### Fields
+
+| Field | Evidence tag | Meaning |
+|---|---|---|
+| `schema`, `mode` | none | `happylab-probe/1`; `replay`, or `live` for `happylab run` |
+| `run_id`, `session_id`, `scenario`, `client`, `scheme` | none (metadata) | from the record: identity, scenario ID, label and repetition, client name, variant and exact version string, `http` or `https`. `null` for pcap-only. |
+| `source` | none | record path and schema version, capture path, and the capture's SHA-256 as computed by the replay |
+| `provenance` | none | `kind`: `record`, `demo` (a `demo-` session from `data/demo/`) or `pcap-only`. `certified` is always `false` (see below). |
+| `record_check` | none | `identical`, `differs` (with the fields) or `no_record` |
+| `cross_checks_status` | none | the record's own comparison of client log and capture (`agree`, `conflict`, …) |
+| `measurements.winning_family` | Packet-level (pcap) | family of the completed handshake that carried data |
+| `measurements.first_syn_ms_by_family` | Packet-level (pcap) | each family's first SYN, ms after the run's first SYN, e.g. `{"v6": 0.0, "v4": 200.976}` |
+| `measurements.first_syn_epoch_ns_by_family` | Packet-level (pcap) | the same SYNs as capture timestamps (epoch ns) |
+| `measurements.inter_family_attempt_delay_ms` | Packet-level (pcap) | second family's first SYN minus first family's first SYN; `not_observed` if only one family was tried |
+| `measurements.tcp_setup_time_ms` | Packet-level (pcap) | first SYN to the ACK completing the winning handshake; excludes DNS |
+| `measurements.dns_time_ms` | Packet-level (pcap) | first DNS query to last DNS answer for the target name, before the first SYN |
+| `measurements.attempts` | Packet-level (pcap) | every attempt: family, destination, source port, first SYN (epoch ns), SYN retransmissions, result |
+| `measurements.failed_or_abandoned_attempts` | Packet-level (pcap) | attempts that did not win |
+| `measurements.time_to_secure_connection_ms` | Packet-level (pcap) | HTTPS runs only, as in run record schema 0.6 |
+| `measurements.success`, `measurements.http_status` | Client log | the client's outcome, from the record |
+| `measurements.oracle_setup_ms` | Derived (pcap − lab RTT) | the winning family's RTT, measured by the lab's ping check before the run |
+| `measurements.cost_of_racing_ms` | Derived (pcap − lab RTT) | TCP setup time minus the oracle setup time; not clamped, may be negative |
+
+Each `measurements` value is `{"value", "status", "note"?, "evidence"}`. The record's rules apply
+unchanged: `value` is non-null exactly when `status` is `computed`, and a null is never a zero.
+Besides the record's statuses there is `not_available`, for what the input cannot give (the
+pcap-only fields above, and the derived fields when the winning family's RTT was not measured).
+`evidence` is one of three tags, worded exactly as in the next section. Interpretation is never in a
+probe object.
+
+Rules an importer should keep, in addition to those for the run record above:
+
+- **Not certified.** A probe object never says a run belongs to a dataset. Certification is per
+  dataset manifest, through `summarise.load_runs` (see [Which records to take](#which-records-to-take)).
+  Demo runs and pcap-only replays are never part of a dataset.
+- **No scenario penalty.** It is a per-cell value (median against the same client's C0 median), so
+  it is not in a per-run object. Take it from `summary.json`.
+- **S6.** The AAAA delay shows in `dns_time_ms`, not in `tcp_setup_time_ms`. Report both.
+- **Versioning.** The schema forbids unknown fields, so any change to the fields will be a new
+  version, `happylab-probe/2`, in a new file. `happylab-probe-1.schema.json` will not change meaning.
+
+### Validating the output with a standard validator
+
+The schema is plain JSON Schema draft 2020-12, so any standard validator can check the output.
+[check-jsonschema](https://github.com/python-jsonschema/check-jsonschema) reads one JSON document per
+file, so split the JSON Lines first:
+
+```bash
+pip install check-jsonschema                     # or: pipx install check-jsonschema
+scripts/happylab replay examples/ > runs.jsonl
+mkdir -p probe-out
+n=0; while IFS= read -r line; do n=$((n+1)); printf '%s\n' "$line" > "probe-out/$n.json"; done < runs.jsonl
+check-jsonschema --check-metaschema schemas/happylab-probe-1.schema.json
+check-jsonschema --schemafile schemas/happylab-probe-1.schema.json probe-out/*.json
+```
+
+Or in Python, with the `jsonschema` package, line by line:
+
+```python
+import json, jsonschema
+schema = json.load(open("schemas/happylab-probe-1.schema.json", encoding="utf-8"))
+validator = jsonschema.Draft202012Validator(schema)
+for line in open("runs.jsonl", encoding="utf-8"):
+    validator.validate(json.loads(line))
+```
+
+The project's own tests use a small validator (`src/probe/schema_lite.py`) that covers only the
+keywords this schema uses, so they need no extra package. It is not a general validator.
 
 ## Evidence tags
 
