@@ -2,10 +2,14 @@
 
   happylab replay RECORD.json|RUN.pcap|DIR ...   re-parse committed captures (no sudo, no lab)
   happylab replay --scheme https LONE.pcap       a capture without a record (default scheme http)
+  happylab run --scenario S1 --client curl --json
+                                                 one live demo run through scripts/demo.sh (needs the lab
+                                                 and sudo, which demo.sh asks for), then replayed
 
-stdout carries only the JSON Lines; every message goes to stderr.
-Exit status: 0 every input replayed and identical to its record (or had none), 1 some input refused or
+With replay, and with run --json, stdout carries only the JSON Lines; every message goes to stderr.
+Replay exit status: 0 every input replayed and identical to its record (or had none), 1 some input refused or
 re-derived differently from its record (the others are still written), 2 usage error.
+Run exit status: demo.sh's (3: finished but flagged, object still written; see src/probe/live.py).
 The format: schemas/happylab-probe-1.schema.json and docs/integration.md.
 """
 
@@ -15,6 +19,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from probe import live
 from probe import replay as rp
 
 
@@ -36,6 +41,10 @@ def cmd_replay(args: argparse.Namespace) -> int:
     return rc
 
 
+def cmd_run(args: argparse.Namespace) -> int:
+    return live.run(args.scenario, args.client, args.link, args.json)
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="happylab", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -46,6 +55,13 @@ def build_parser() -> argparse.ArgumentParser:
                    help="for a capture with no record beside it: http (port 80) or https (port 443). "
                         "quic is refused")
     r.set_defaults(func=cmd_replay)
+    lv = sub.add_parser("run", help="one live demo run (scripts/demo.sh), written to data/demo/ only, then replayed")
+    lv.add_argument("--scenario", required=True, help="one scenario ID, e.g. S1")
+    lv.add_argument("--client", required=True, help="one client label, e.g. curl, chromium, curl@he200")
+    lv.add_argument("--link", default="veth", choices=live.LINKS, help="lab link (default veth)")
+    lv.add_argument("--json", action="store_true",
+                    help="print the probe object on stdout; demo.sh's progress then goes to stderr")
+    lv.set_defaults(func=cmd_run)
     return p
 
 

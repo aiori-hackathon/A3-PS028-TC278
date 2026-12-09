@@ -267,8 +267,43 @@ Rules an importer should keep, in addition to those for the run record above:
 - **No scenario penalty.** It is a per-cell value (median against the same client's C0 median), so
   it is not in a per-run object. Take it from `summary.json`.
 - **S6.** The AAAA delay shows in `dns_time_ms`, not in `tcp_setup_time_ms`. Report both.
+- **Large integers.** `first_syn_epoch_ns_by_family` and each attempt's `first_syn_ns` are epoch
+  nanoseconds (about 1.8 × 10¹⁸), above 2⁵³. A JSON reader that turns every number into a double
+  (JavaScript's `JSON.parse`, for example) rounds them silently. Read them as 64-bit integers, or use
+  the `_ms` fields, which are relative to the run's first SYN. The run record has the same property.
 - **Versioning.** The schema forbids unknown fields, so any change to the fields will be a new
   version, `happylab-probe/2`, in a new file. `happylab-probe-1.schema.json` will not change meaning.
+
+### Live: one demo run
+
+```bash
+scripts/happylab run --scenario S1 --client curl --json            # LINK veth by default
+scripts/happylab run --scenario S4 --client chromium --link wifi --json
+```
+
+`happylab run` does not duplicate the orchestrator. It runs [`scripts/demo.sh`](../scripts/demo.sh), the
+script behind `make demo`, with `SCENARIO`, `CLIENT`, `LINK` and `DEMO_OPEN=0`, and without
+`PYTHONPATH` and `LD_LIBRARY_PATH`. Then it replays the record demo.sh wrote, so the object is
+`mode: live` with exactly the fields of a replay. Everything about the lab is demo.sh's:
+
+- Run it as your normal user, never with sudo. demo.sh asks for the sudo password once, then uses
+  `sudo -n` only.
+- demo.sh brings the lab up, or verifies it if it is already up. It runs one repetition of one
+  scenario (`orchestrate.py --demo`), then restores the baseline and verifies it. On any error it
+  restores, converges or removes the lab.
+- **Live runs are demo runs.** They are written only under `data/demo/` (gitignored), with a `demo-`
+  session ID that no dataset manifest can list. The probe emits an object only for such a record,
+  and labels it `provenance.kind: demo`. A live run never enters a certified dataset.
+- It needs the lab host: the kernel's netem, ifb and network namespaces, and for `--link wifi`
+  mac80211_hwsim. See `scripts/install.sh` and `make demo-check`.
+
+With `--json`, demo.sh's progress goes to stderr and stdout holds the one object. Without it,
+demo.sh's output goes to stdout as with `make demo`, and the replay command for the record is
+printed to stderr.
+
+Exit status: demo.sh's own. On 0 the object is written. On 3 the run finished and the lab is back
+at baseline, but the client log and the capture disagree or a lab verify failed. The object is still
+written, and its numbers must not be quoted. On any other status nothing is written.
 
 ### Validating the output with a standard validator
 
