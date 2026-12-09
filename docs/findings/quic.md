@@ -586,6 +586,12 @@ Both definitions are in `docs/run_record_schema.md`. Both are read from the same
 - **Interpretation:** a gap of about 52 ms from the A answer to the IPv4 Initial is consistent with the
   50 ms Resolution Delay recommended in RFC 8305 Section 3 and in draft-ietf-happy-happyeyeballs-v3-06.
   The packets show the gap, not its cause, and say nothing about how Chromium sets it.
+  - **Correction (9 Dec 2026).** The bullet above is left as committed, and nothing was recomputed.
+    It wrongly gives 50 ms as the Resolution Delay that draft-ietf-happy-happyeyeballs-v3-06
+    recommends. -06 recommends 25 ms (Section 4.2: "The RECOMMENDED value for the Resolution
+    Delay is 25 milliseconds."). 50 ms is the value in RFC 8305 Section 3 and in -04, the revision
+    this project pins. So read the Interpretation as: the gap is consistent with the 50 ms in
+    RFC 8305 and -04, and longer than the 25 ms that -06 recommends.
 - For chromium in S6, the AAAA answer arrived before the client exit in 20/20 runs, and its only Initial
   (IPv6) left 1.338–2.421 ms after it.
 
