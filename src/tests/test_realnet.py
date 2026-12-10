@@ -343,3 +343,13 @@ def test_purge_checks_hash_then_deletes(tmp_path, monkeypatch):
     with pytest.raises(rr.RealnetError, match="sha256"):
         rr.purge(meta["session"])
     assert target.exists()
+
+
+@pytest.mark.skipif(not ra.RECORDS_DIR.is_dir(), reason="no A2 records in this checkout")
+def test_committed_records_and_summary():
+    recs = ra.load_records(ra.RECORDS_DIR)          # validates every record
+    assert recs and all(r["capture"]["pcap_deleted"] for r in recs)
+    assert not list(ra.RECORDS_DIR.rglob("*.pcap"))
+    summary = json.dumps(ra.summarise(recs), indent=2, sort_keys=True) + "\n"
+    assert (ra.SUMMARY_DIR / "summary.json").read_text(encoding="utf-8") == summary
+    assert (ra.SUMMARY_DIR / "summary.md").read_text(encoding="utf-8") == ra.summary_markdown(ra.summarise(recs))

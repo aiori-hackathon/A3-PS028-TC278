@@ -336,6 +336,7 @@ def build_from_artefacts(meta: dict, ids: list[str]) -> dict:
         client_log = {
             "ok": bool(rep["ok"]), "exit_code": meta["exit_code"], "http_status": rep["http_status"],
             "remote_ip": ra.canon(rep["remote_ip"]), "error": rep["error"],
+            "browser_version": rep["browser_version"], "playwright_version": rep["playwright_version"],
             "launch_check": rep["launch_check"], "timing_ms": rep["timing_ms"],
             "connect_jobs": [{k: j.get(k) for k in ("t_ms", "address", "connector", "backup_job")}
                              for j in (rep["connect_jobs"] or [])],

@@ -1,0 +1,586 @@
+{
+  "diff_reference_ms": {
+    "chromium": 300.0,
+    "curl": 200.0
+  },
+  "evidence": {
+    "client": "Client log",
+    "derived": "Derived (pcap \u2212 lab RTT)",
+    "interp": "Interpretation",
+    "packet": "Packet-level (pcap)"
+  },
+  "expectation": {
+    "evidence": "Interpretation",
+    "held": true,
+    "text": "on every target the median IPv6 - IPv4 SYN-to-SYN-ACK difference (reference probes, paired by round) is below half of ~200 ms (curl), and so below half of ~300 ms (Chromium)"
+  },
+  "far_below_fraction": 0.5,
+  "lab_T_ms": {
+    "chromium": 322.47,
+    "curl": 221.96
+  },
+  "label": "Real network, uncontrolled",
+  "runs": {
+    "client": 100,
+    "reference": 100
+  },
+  "schema": "realnet-0.1",
+  "sessions": [
+    "realnet-20261209T184026Z"
+  ],
+  "targets": {
+    "happy-eyeballs.net": {
+      "clients": {
+        "chromium": {
+          "capture_complete": 10,
+          "cross_check": {
+            "agree": 10,
+            "disagree": 0,
+            "not_available": 0
+          },
+          "failed_or_abandoned": 2,
+          "first_family": {
+            "v4": 0,
+            "v6": 10
+          },
+          "inter_family_attempt_delay_ms": {
+            "median": null,
+            "observed_in": 0
+          },
+          "runs": 10,
+          "success": 10,
+          "tcp_setup_time_ms_median": 203.516,
+          "udp_443_packets": 0,
+          "winning_family": {
+            "v4": 0,
+            "v6": 10
+          }
+        },
+        "curl": {
+          "capture_complete": 10,
+          "cross_check": {
+            "agree": 10,
+            "disagree": 0,
+            "not_available": 0
+          },
+          "failed_or_abandoned": 8,
+          "first_family": {
+            "v4": 0,
+            "v6": 10
+          },
+          "inter_family_attempt_delay_ms": {
+            "median": 200.941,
+            "observed_in": 8
+          },
+          "runs": 10,
+          "success": 10,
+          "tcp_setup_time_ms_median": 204.778,
+          "udp_443_packets": 0,
+          "winning_family": {
+            "v4": 0,
+            "v6": 10
+          }
+        }
+      },
+      "comparison_with_lab": {
+        "chromium": {
+          "diff_median_vs_reference": {
+            "diff_median_ms": -3.301,
+            "far_below": true,
+            "reference_ms": 300.0
+          },
+          "ipv6_rtt_median_vs_lab_T": {
+            "below": true,
+            "ipv6_rtt_median_ms": 246.151,
+            "lab_T_ms": 322.47
+          }
+        },
+        "curl": {
+          "diff_median_vs_reference": {
+            "diff_median_ms": -3.301,
+            "far_below": true,
+            "reference_ms": 200.0
+          },
+          "ipv6_rtt_median_vs_lab_T": {
+            "below": false,
+            "ipv6_rtt_median_ms": 246.151,
+            "lab_T_ms": 221.96
+          }
+        }
+      },
+      "reference": {
+        "ipv6_minus_ipv4_ms": {
+          "median": -3.301,
+          "range": [
+            -203.652,
+            36.901
+          ]
+        },
+        "paired_rounds": 10,
+        "probes": {
+          "curl-4": 10,
+          "curl-6": 10
+        },
+        "syn_to_synack_ms_median": {
+          "v4": 251.13,
+          "v6": 246.151
+        },
+        "syn_to_synack_ms_range": {
+          "v4": [
+            182.152,
+            397.353
+          ],
+          "v6": [
+            187.427,
+            267.11
+          ]
+        },
+        "udp_443_packets": 0
+      }
+    },
+    "www.cloudflare.com": {
+      "clients": {
+        "chromium": {
+          "capture_complete": 10,
+          "cross_check": {
+            "agree": 10,
+            "disagree": 0,
+            "not_available": 0
+          },
+          "failed_or_abandoned": 0,
+          "first_family": {
+            "v4": 0,
+            "v6": 10
+          },
+          "inter_family_attempt_delay_ms": {
+            "median": null,
+            "observed_in": 0
+          },
+          "runs": 10,
+          "success": 10,
+          "tcp_setup_time_ms_median": 6.306,
+          "udp_443_packets": 0,
+          "winning_family": {
+            "v4": 0,
+            "v6": 10
+          }
+        },
+        "curl": {
+          "capture_complete": 10,
+          "cross_check": {
+            "agree": 10,
+            "disagree": 0,
+            "not_available": 0
+          },
+          "failed_or_abandoned": 0,
+          "first_family": {
+            "v4": 0,
+            "v6": 10
+          },
+          "inter_family_attempt_delay_ms": {
+            "median": null,
+            "observed_in": 0
+          },
+          "runs": 10,
+          "success": 10,
+          "tcp_setup_time_ms_median": 7.986,
+          "udp_443_packets": 0,
+          "winning_family": {
+            "v4": 0,
+            "v6": 10
+          }
+        }
+      },
+      "comparison_with_lab": {
+        "chromium": {
+          "diff_median_vs_reference": {
+            "diff_median_ms": 2.095,
+            "far_below": true,
+            "reference_ms": 300.0
+          },
+          "ipv6_rtt_median_vs_lab_T": {
+            "below": true,
+            "ipv6_rtt_median_ms": 8.654,
+            "lab_T_ms": 322.47
+          }
+        },
+        "curl": {
+          "diff_median_vs_reference": {
+            "diff_median_ms": 2.095,
+            "far_below": true,
+            "reference_ms": 200.0
+          },
+          "ipv6_rtt_median_vs_lab_T": {
+            "below": true,
+            "ipv6_rtt_median_ms": 8.654,
+            "lab_T_ms": 221.96
+          }
+        }
+      },
+      "reference": {
+        "ipv6_minus_ipv4_ms": {
+          "median": 2.095,
+          "range": [
+            -1.257,
+            4.106
+          ]
+        },
+        "paired_rounds": 10,
+        "probes": {
+          "curl-4": 10,
+          "curl-6": 10
+        },
+        "syn_to_synack_ms_median": {
+          "v4": 6.358,
+          "v6": 8.654
+        },
+        "syn_to_synack_ms_range": {
+          "v4": [
+            5.447,
+            8.803
+          ],
+          "v6": [
+            5.858,
+            10.156
+          ]
+        },
+        "udp_443_packets": 0
+      }
+    },
+    "www.facebook.com": {
+      "clients": {
+        "chromium": {
+          "capture_complete": 10,
+          "cross_check": {
+            "agree": 10,
+            "disagree": 0,
+            "not_available": 0
+          },
+          "failed_or_abandoned": 0,
+          "first_family": {
+            "v4": 0,
+            "v6": 10
+          },
+          "inter_family_attempt_delay_ms": {
+            "median": null,
+            "observed_in": 0
+          },
+          "runs": 10,
+          "success": 10,
+          "tcp_setup_time_ms_median": 8.478,
+          "udp_443_packets": 0,
+          "winning_family": {
+            "v4": 0,
+            "v6": 10
+          }
+        },
+        "curl": {
+          "capture_complete": 10,
+          "cross_check": {
+            "agree": 10,
+            "disagree": 0,
+            "not_available": 0
+          },
+          "failed_or_abandoned": 0,
+          "first_family": {
+            "v4": 0,
+            "v6": 10
+          },
+          "inter_family_attempt_delay_ms": {
+            "median": null,
+            "observed_in": 0
+          },
+          "runs": 10,
+          "success": 10,
+          "tcp_setup_time_ms_median": 10.261,
+          "udp_443_packets": 0,
+          "winning_family": {
+            "v4": 0,
+            "v6": 10
+          }
+        }
+      },
+      "comparison_with_lab": {
+        "chromium": {
+          "diff_median_vs_reference": {
+            "diff_median_ms": -1.42,
+            "far_below": true,
+            "reference_ms": 300.0
+          },
+          "ipv6_rtt_median_vs_lab_T": {
+            "below": true,
+            "ipv6_rtt_median_ms": 9.965,
+            "lab_T_ms": 322.47
+          }
+        },
+        "curl": {
+          "diff_median_vs_reference": {
+            "diff_median_ms": -1.42,
+            "far_below": true,
+            "reference_ms": 200.0
+          },
+          "ipv6_rtt_median_vs_lab_T": {
+            "below": true,
+            "ipv6_rtt_median_ms": 9.965,
+            "lab_T_ms": 221.96
+          }
+        }
+      },
+      "reference": {
+        "ipv6_minus_ipv4_ms": {
+          "median": -1.42,
+          "range": [
+            -54.012,
+            5.236
+          ]
+        },
+        "paired_rounds": 10,
+        "probes": {
+          "curl-4": 10,
+          "curl-6": 10
+        },
+        "syn_to_synack_ms_median": {
+          "v4": 14.37,
+          "v6": 9.965
+        },
+        "syn_to_synack_ms_range": {
+          "v4": [
+            6.656,
+            60.16
+          ],
+          "v6": [
+            6.148,
+            15.938
+          ]
+        },
+        "udp_443_packets": 0
+      }
+    },
+    "www.google.com": {
+      "clients": {
+        "chromium": {
+          "capture_complete": 10,
+          "cross_check": {
+            "agree": 10,
+            "disagree": 0,
+            "not_available": 0
+          },
+          "failed_or_abandoned": 0,
+          "first_family": {
+            "v4": 0,
+            "v6": 10
+          },
+          "inter_family_attempt_delay_ms": {
+            "median": null,
+            "observed_in": 0
+          },
+          "runs": 10,
+          "success": 10,
+          "tcp_setup_time_ms_median": 14.334,
+          "udp_443_packets": 2,
+          "winning_family": {
+            "v4": 0,
+            "v6": 10
+          }
+        },
+        "curl": {
+          "capture_complete": 10,
+          "cross_check": {
+            "agree": 10,
+            "disagree": 0,
+            "not_available": 0
+          },
+          "failed_or_abandoned": 0,
+          "first_family": {
+            "v4": 0,
+            "v6": 10
+          },
+          "inter_family_attempt_delay_ms": {
+            "median": null,
+            "observed_in": 0
+          },
+          "runs": 10,
+          "success": 10,
+          "tcp_setup_time_ms_median": 14.798,
+          "udp_443_packets": 0,
+          "winning_family": {
+            "v4": 0,
+            "v6": 10
+          }
+        }
+      },
+      "comparison_with_lab": {
+        "chromium": {
+          "diff_median_vs_reference": {
+            "diff_median_ms": 0.163,
+            "far_below": true,
+            "reference_ms": 300.0
+          },
+          "ipv6_rtt_median_vs_lab_T": {
+            "below": true,
+            "ipv6_rtt_median_ms": 15.296,
+            "lab_T_ms": 322.47
+          }
+        },
+        "curl": {
+          "diff_median_vs_reference": {
+            "diff_median_ms": 0.163,
+            "far_below": true,
+            "reference_ms": 200.0
+          },
+          "ipv6_rtt_median_vs_lab_T": {
+            "below": true,
+            "ipv6_rtt_median_ms": 15.296,
+            "lab_T_ms": 221.96
+          }
+        }
+      },
+      "reference": {
+        "ipv6_minus_ipv4_ms": {
+          "median": 0.163,
+          "range": [
+            -1.496,
+            6.493
+          ]
+        },
+        "paired_rounds": 10,
+        "probes": {
+          "curl-4": 10,
+          "curl-6": 10
+        },
+        "syn_to_synack_ms_median": {
+          "v4": 14.667,
+          "v6": 15.296
+        },
+        "syn_to_synack_ms_range": {
+          "v4": [
+            11.959,
+            16.392
+          ],
+          "v6": [
+            10.927,
+            21.833
+          ]
+        },
+        "udp_443_packets": 0
+      }
+    },
+    "www.wikipedia.org": {
+      "clients": {
+        "chromium": {
+          "capture_complete": 10,
+          "cross_check": {
+            "agree": 10,
+            "disagree": 0,
+            "not_available": 0
+          },
+          "failed_or_abandoned": 0,
+          "first_family": {
+            "v4": 0,
+            "v6": 10
+          },
+          "inter_family_attempt_delay_ms": {
+            "median": null,
+            "observed_in": 0
+          },
+          "runs": 10,
+          "success": 10,
+          "tcp_setup_time_ms_median": 46.87,
+          "udp_443_packets": 0,
+          "winning_family": {
+            "v4": 0,
+            "v6": 10
+          }
+        },
+        "curl": {
+          "capture_complete": 10,
+          "cross_check": {
+            "agree": 10,
+            "disagree": 0,
+            "not_available": 0
+          },
+          "failed_or_abandoned": 0,
+          "first_family": {
+            "v4": 0,
+            "v6": 10
+          },
+          "inter_family_attempt_delay_ms": {
+            "median": null,
+            "observed_in": 0
+          },
+          "runs": 10,
+          "success": 10,
+          "tcp_setup_time_ms_median": 124.155,
+          "udp_443_packets": 0,
+          "winning_family": {
+            "v4": 0,
+            "v6": 10
+          }
+        }
+      },
+      "comparison_with_lab": {
+        "chromium": {
+          "diff_median_vs_reference": {
+            "diff_median_ms": -13.797,
+            "far_below": true,
+            "reference_ms": 300.0
+          },
+          "ipv6_rtt_median_vs_lab_T": {
+            "below": true,
+            "ipv6_rtt_median_ms": 97.095,
+            "lab_T_ms": 322.47
+          }
+        },
+        "curl": {
+          "diff_median_vs_reference": {
+            "diff_median_ms": -13.797,
+            "far_below": true,
+            "reference_ms": 200.0
+          },
+          "ipv6_rtt_median_vs_lab_T": {
+            "below": true,
+            "ipv6_rtt_median_ms": 97.095,
+            "lab_T_ms": 221.96
+          }
+        }
+      },
+      "reference": {
+        "ipv6_minus_ipv4_ms": {
+          "median": -13.797,
+          "range": [
+            -118.429,
+            26.335
+          ]
+        },
+        "paired_rounds": 10,
+        "probes": {
+          "curl-4": 10,
+          "curl-6": 10
+        },
+        "syn_to_synack_ms_median": {
+          "v4": 120.984,
+          "v6": 97.095
+        },
+        "syn_to_synack_ms_range": {
+          "v4": [
+            60.66,
+            215.392
+          ],
+          "v6": [
+            57.14,
+            149.198
+          ]
+        },
+        "udp_443_packets": 0
+      }
+    }
+  },
+  "time_local": [
+    "2026-12-10T00:10:26.995+05:30",
+    "2026-12-10T00:27:02.252+05:30"
+  ],
+  "time_utc": [
+    "2026-12-09T18:40:26.995+00:00",
+    "2026-12-09T18:57:02.252+00:00"
+  ]
+}

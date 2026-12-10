@@ -119,3 +119,13 @@ On 2026-12-05, after the HTTPS campaign, `data/generated/runs/` holds 1,803 run 
 
 The 11 `make demo` records live in `data/demo/runs/`, outside `data/generated/`, and are not part of
 these counts either.
+
+## Not a lab dataset: realnet (A2)
+
+[`realnet.md`](realnet.md) is the manifest of the A2 real-network observation, labelled "Real network,
+uncontrolled".
+- **Format:** its header is deliberately not in the format above, so `summarise.load_manifest`
+  refuses it. `summary_fingerprint` lists it in `NOT_LAB_DATASETS` and never rebuilds it.
+- **Where its data live:** records in `data/realnet/runs/` (schema `realnet-0.1`, not
+  `data/generated/runs/`), and its own summary from `src/analysis/realnet.py`.
+- **Counts:** it is never certified and never counted in any total.
