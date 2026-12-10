@@ -15,7 +15,8 @@ description: curl and Chromium over HTTPS on a home Wi-Fi network, five public t
   `src/analysis/realnet.py summary`.
 - **Design:** the design and the pre-registered expectation are in
   [`docs/findings/realnet.md`](../findings/realnet.md). That file was committed and pushed in
-  `15d2f59` before the session ran, and it has not been changed since.
+  `15d2f59` before the session ran. Its design and pre-registration have not been changed since;
+  a "Changed after the run" section was added at its end on 2026-12-10.
 
 ## Session
 
@@ -54,8 +55,10 @@ description: curl and Chromium over HTTPS on a home Wi-Fi network, five public t
 - **The check:** in all 200 items, the runner's `getent ahosts` from inside that namespace listed
   IPv6 first (Client log).
 - **Chromium:** in all 50 Chromium runs the NetLog shows only Chromium's built-in DNS task resolving
-  the target, with no system-resolver task. So the run-local gai.conf is **not shown to apply** to
-  Chromium. Its DNS task listed IPv6 first in all 50 (Client log).
+  the target, with no system-resolver task. Its DNS task listed IPv6 first in all 50 (Client log).
+- **What this means:** the run-local gai.conf applies to curl only (client runs and reference
+  probes). Chromium used its built-in DNS, so its IPv6-first order is its own, not the effect of the
+  run-local gai.conf.
 
 ### QUIC
 - **Setting:** these runs show the TCP race only, because Chromium ran with `--disable-quic`.
@@ -82,7 +85,7 @@ description: curl and Chromium over HTTPS on a home Wi-Fi network, five public t
   success.
 - **Cross-checks:** all 200 `agree` (the client's connected address is the winning attempt's).
 - **Connections set aside by server name:** 20, all `ot.www.cloudflare.com`. That host shares
-  www.cloudflare.com's addresses; Chromium opened 2 such connections per Cloudflare run.
+  www.cloudflare.com's addresses; there were 20 over the 10 Chromium runs to that target.
 
 ## What was observed
 
@@ -105,17 +108,16 @@ in `data/realnet/summary.md`.
   scenarios S1 and S2 (200.956 ms) [Interpretation].
 
 ### happy-eyeballs.net with Chromium
-- **No IPv4 attempt:** no IPv4 SYN in any run. The IPv6 SYN-ACK came 164.1–258.0 ms after the SYN.
-- **Second IPv6 connection:** in the two runs where it came after 250 ms (255.2 and 258.0 ms), a
+- **No IPv4 attempt:** no IPv4 SYN in any run. The IPv6 SYN-ACK came 164.1–257.9 ms after the SYN.
+- **Second IPv6 connection:** in the two runs where it came after 250 ms (255.2 and 257.9 ms), a
   second IPv6 connection to the same address started at 251.7 and 253.0 ms and was abandoned.
   Chromium's NetLog marks each of these as a backup connect job (Client log).
 
 ### Variation on the real paths
 - **www.wikipedia.org:** curl and Chromium reached the same IPv6 address.
   - curl's TCP setup times were 55.8–151.3 ms (median 124.16).
-  - Chromium's were 41.4–212.5 ms (median 46.87), mostly 41–59 ms.
-  - In every round the two clients ran seconds apart, so time of day does not explain the
-    difference. Its cause is not known [Interpretation].
+  - Chromium's were 41.4–212.5 ms (median 46.87), 7 of 10 between 41 and 59 ms.
+  - Cause not known.
 - **Reference probes:** single rounds varied widely. The largest IPv6 − IPv4 pair was −203.65 ms:
   happy-eyeballs.net, round 4, where the IPv4 SYN-ACK came after 397.4 ms.
 
@@ -153,3 +155,15 @@ in `data/realnet/summary.md`.
 - **Repeatability:** none. Another session, day or network may differ.
 
 Nothing here states what curl or Chromium implement, decide or intend.
+
+## Changed after the run (2026-12-10)
+
+None of these changes any pre-registered result. The expectation is evaluated from the reference
+probes' SYN-to-SYN-ACK times (Packet-level (pcap)), and none of the three touches packet parsing or
+the summary's comparison.
+
+| Change | Commit | What it changes | Pre-registered result changed? |
+|---|---|---|---|
+| NetLog HTTPS-record check reads type `metadata` as well as `data` | `320ea18` | One Client-log field, `client_log.resolver.https_record_data`. All 200 records were rebuilt from the saved artefacts before the pcaps were deleted. The code diff from `15d2f59` touches only that check and the new `analysis_code_version` stamp. | No |
+| Chromium records carry `browser_version` and `playwright_version` | `97c8544` | Future sessions only. This session's records lack the fields; the saved client logs give 156.0.8078.4 and 1.64.1 in all 50 runs (above). | No |
+| realnet excluded from manifest rebuilds (`summary_fingerprint.NOT_LAB_DATASETS`); `data/realnet/` fingerprinted | `97c8544` | `make demo-isolation-check` no longer tries to rebuild this manifest as a lab dataset (which summarise refuses). No record or summary changes. | No |

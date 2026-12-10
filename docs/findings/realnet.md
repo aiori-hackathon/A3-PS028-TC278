@@ -170,3 +170,21 @@ Nothing here states what curl or Chromium implement, decide or intend.
         .venv/bin/python src/runner/realnet_run.py run --rounds 10
     .venv/bin/python src/runner/realnet_run.py purge --session realnet-<UTC>
     .venv/bin/python src/analysis/realnet.py summary
+
+## Changed after the run (2026-12-10)
+
+Everything above this section is the design as committed in `15d2f59` before the session and is
+unchanged. The session (`realnet-20261209T184026Z`) and its results are in
+[`docs/datasets/realnet.md`](../datasets/realnet.md).
+
+- **gai.conf, as it turned out:** the run-local gai.conf applies to curl only (client runs and
+  reference probes). Chromium used its built-in DNS in all 50 runs (NetLog, Client log), so its
+  IPv6-first order is its own, not the effect of the run-local gai.conf.
+- **Changes**, none of which changes any pre-registered result (the expectation rests on the
+  reference probes' SYN-to-SYN-ACK times, Packet-level (pcap), which none of them touches):
+
+| Change | Commit | Pre-registered result changed? |
+|---|---|---|
+| NetLog HTTPS-record check reads type `metadata` as well as `data` (one Client-log field; records rebuilt before the pcaps were deleted) | `320ea18` | No |
+| Chromium records carry `browser_version` and `playwright_version` (future sessions; this session's versions are in the manifest from the saved client logs) | `97c8544` | No |
+| realnet excluded from manifest rebuilds (`summary_fingerprint.NOT_LAB_DATASETS`) | `97c8544` | No |

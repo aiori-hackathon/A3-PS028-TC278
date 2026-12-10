@@ -108,7 +108,7 @@ def test_every_slide_has_speaker_notes_with_a_time_budget():
         slides = [n for n in z.namelist() if re.match(r"ppt/slides/slide\d+\.xml$", n)]
         notes = [z.read(n).decode("utf-8") for n in z.namelist() if re.match(r"ppt/notesSlides/notesSlide\d+\.xml$", n)]
     total = int(re.search(r"const TOTAL = (\d+);", BUILD.read_text(encoding="utf-8")).group(1))
-    assert len(notes) == len(slides) == total == 16   # 14 talk slides + References + Thank You
+    assert len(notes) == len(slides) == total == 17   # 15 talk slides (15: real network) + References + Thank You
     assert all("TIME: " in x and "NUMBER NOT TO FORGET" in x for x in notes)
 
 
@@ -148,7 +148,7 @@ def test_committed_pptx_carries_the_make_demo_notes():
 def test_clock_times_run_on_without_gaps():
     clocks = re.findall(r'^notes\(s, "[^"]*", "(\d+):(\d\d)-(\d+):(\d\d)"', BUILD.read_text(encoding="utf-8"), re.MULTILINE)
     spans = [(int(a) * 60 + int(b), int(c) * 60 + int(d)) for a, b, c, d in clocks]
-    assert len(spans) == 16 and spans[0][0] == 0
+    assert len(spans) == 17 and spans[0][0] == 0
     for (_, end), (start, _) in zip(spans, spans[1:]):
         assert start == end, f"clock gap or overlap at {start // 60}:{start % 60:02d}"
 

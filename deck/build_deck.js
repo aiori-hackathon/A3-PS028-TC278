@@ -48,7 +48,7 @@ const CHR = "B4461C";      // darker than the figures' orange so text passes con
 const FONT = "Calibri";
 // Type sizes in points: title, subtitle and panel titles, body, secondary, captions, header and footer.
 const PT = { title: 32, sub: 18, body: 20, second: 16, caption: 13, chrome: 11 };
-const TOTAL = 16;          // slides; the footer reads "n / 16" as the proposal's does
+const TOTAL = 17;          // slides; the footer reads "n / 17" as the proposal's does
 const DATE = "26 November 2026";
 const Y0 = 1.5;            // top of the content area, below the title
 
@@ -520,10 +520,40 @@ text(s, [
 ], { x: 7.25, y: Y0 + 0.75, w: 5.25, h: 4.25, paraSpaceAfter: 10 });
 notes(s, "40s", "12:40-13:20", [
   ["20s", "Limits, plainly: one lab on one host and kernel, synthetic impairments - mobile-inspired latency conditions, not carrier measurements - plain HTTP only, two clients at one version each. And our DNS returns one IPv6 and one IPv4 address, so we cannot say how many addresses a client would try."],
-  ["20s", "Next: a second host and kernel; names with several addresses; delaying the A answer instead of AAAA, which would address the open S6 question; TLS, QUIC and SVCB; more clients. Everything is in the repository - code, report and the certified datasets. Thank you."],
+  ["20s", "Next: a second host and kernel; names with several addresses; delaying the A answer instead of AAAA, which would address the open S6 question; TLS, QUIC and SVCB; more clients. Everything is in the repository - code, report and the certified datasets."],
 ], "1,328 runs, all from one host - say it as a limit, not just a boast.");
 
-// 15. References (the proposal's bibliography page: numbered entries on one panel)
+// 15. Real network, uncontrolled (A2: one session on home Wi-Fi; never certified, never counted)
+s = content();
+title(s, "Real network, uncontrolled: one session on home Wi-Fi");
+tag(s, "Real network, uncontrolled", 0.6, Y0, 4.2);
+text(s, "Not certified like the lab data, and not in the 1,328 total.", { x: 5.05, y: Y0, w: 7.7, h: 0.42, valign: "middle",
+     color: MUTED, fontSize: PT.second });
+card(s, 0.6, Y0 + 0.7, 5.3, 3.85);
+card(s, 6.2, Y0 + 0.7, 6.55, 3.85);
+panelTitle(s, "What we ran", 0.9, Y0 + 0.9, 4.8);
+text(s, [
+  { text: "curl and Chromium, lab settings, HTTPS, QUIC off", options: { bullet: true, breakLine: true } },
+  { text: "happy-eyeballs.net [6] and four large sites", options: { bullet: true, breakLine: true } },
+  { text: `${n("rn_runs")}`, options: { bullet: true, breakLine: true } },
+  { text: `one session, ${n("rn_minutes")}, after midnight local time`, options: { bullet: true } },
+], { x: 0.9, y: Y0 + 1.45, w: 4.8, h: 3.6, fontSize: PT.second, paraSpaceAfter: 8 });
+panelTitle(s, "What the packets showed", 6.5, Y0 + 0.9, 6.0);
+text(s, [
+  { text: `${n("rn_v6_all")}: first SYN IPv6, IPv6 won`, options: { bullet: true, breakLine: true } },
+  { text: `happy-eyeballs.net, curl ${n("rn_ifd_runs")}: IPv4 SYN at ${n("rn_ifd_range")}; IPv6 still won (IPv4 path ${n("rn_he_v4")})`,
+    options: { bullet: true, breakLine: true } },
+  { text: `median IPv6 − IPv4 SYN-to-SYN-ACK per target (forced-family probes): ${n("rn_diff")}`, options: { bullet: true } },
+], { x: 6.5, y: Y0 + 1.45, w: 6.0, h: 2.7, fontSize: PT.second, paraSpaceAfter: 8 });
+tag(s, "Packet-level (pcap)", 6.5, Y0 + 3.85, 2.8);
+text(s, "Run-local gai.conf applies to curl only; Chromium used its built-in DNS, so its IPv6-first order is its own.",
+     { x: 0.6, y: 6.25, w: 12.15, h: 0.4, fontSize: PT.caption, color: MUTED });
+notes(s, "40s", "13:20-14:00", [
+  ["20s", "One step outside the lab, labelled real network, uncontrolled: one session on home Wi-Fi, curl and Chromium with the lab settings against happy-eyeballs.net and four large sites, ten runs each plus forced-family probes. It is not certified and not in our run total."],
+  ["20s", "In every client run the first SYN was IPv6 and IPv6 won. Only happy-eyeballs.net, about 250 ms away on both families, showed a race: curl's IPv4 SYN came about 200 ms after the IPv6 SYN in 8 of 10 runs, and IPv6 still won. The difference we pre-registered stayed far below 200 ms everywhere. One session on one network: no claim beyond it. Thank you."],
+], "8 of 10 curl runs to happy-eyeballs.net: IPv4 SYN at about 200 ms, IPv6 still won.");
+
+// 16. References (the proposal's bibliography page: numbered entries on one panel)
 S = sec("References");
 s = content();
 title(s, "References");
@@ -543,11 +573,11 @@ refs.forEach((r, i) => {
   text(s, r, { x: 1.5, y: ry, w: 11.0, h, fontSize: PT.second });
   ry += h + 0.22;
 });
-notes(s, "10s", "13:20-13:30", [
+notes(s, "10s", "14:00-14:10", [
   ["10s", "Everything we cite is here; our curl and Chromium delays reproduce Sattler et al."],
 ], "[3] Sattler et al., IMC 2025: the 200 ms and 300 ms we reproduce.");
 
-// 16. Thank you (the proposal's closing page: the title page's layout, with the race illustration)
+// 17. Thank you (the proposal's closing page: the title page's layout, with the race illustration)
 s = pres.addSlide({ masterName: "TITLE", sectionTitle: S });
 s.addImage({ path: path.join(__dirname, "assets", "aiori_logo.png"), x: 0.6, y: 0.45, w: 1.2, h: 1.2 * 119 / 120,
              altText: "AIORI logo" });
@@ -556,7 +586,7 @@ text(s, "Questions?", { x: 0.6, y: 3.7, w: 7.0, h: 0.55, fontSize: 28 });
 text(s, "NetDefenders · A3-PS028-TC278", { x: 0.6, y: 4.75, w: 7.0, h: 0.4, bold: true });
 text(s, "happylab-aiori-ps-028.vercel.app", { x: 0.6, y: 5.2, w: 7.0, h: 0.35, fontSize: PT.second, color: BLUE });
 race(s);
-notes(s, "5s, then questions", "13:30-13:35", [
+notes(s, "5s, then questions", "14:10-14:15", [
   ["5s", "Thank you. We are happy to take questions."],
 ], "1,328 runs, 280 of them the PS-028 core.");
 
