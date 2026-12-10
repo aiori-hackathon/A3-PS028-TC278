@@ -212,7 +212,8 @@ def netlog_resolver(netlog: dict | None, host: str) -> dict:
                 out[key] = "failed" if failed else "succeeded"
         results = p.get("results") if isinstance(p.get("results"), list) else []
         for r in results:
-            if r.get("query_type") == "HTTPS" and r.get("type") == "data":
+            # Chromium 156 logs a usable HTTPS record as type "metadata" (ALPNs, ECH config); "data" kept too
+            if r.get("query_type") == "HTTPS" and r.get("type") in ("data", "metadata"):
                 https_seen = True
             if (t == "HOST_RESOLVER_DNS_TASK" and r.get("query_type") == "UNSPECIFIED" and r.get("endpoints")
                     and out["dns_task_order"] is None):

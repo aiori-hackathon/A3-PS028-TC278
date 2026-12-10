@@ -474,14 +474,30 @@ def run_session(rounds: int, gap_s: float, targets: tuple[str, ...]) -> int:
 
 # --- rebuild and purge (as the user, no sudo) ---------------------------------------------------
 
+def analysis_version() -> str:
+    """The commit the records are rebuilt with (as the user, no sudo); refuses a dirty tree."""
+    def g(*args: str) -> str:
+        return subprocess.run(["git", "-C", str(REPO), *args], capture_output=True, text=True,
+                              check=True).stdout.strip()
+    rev = g("rev-parse", "--short", "HEAD")
+    if g("status", "--porcelain", "--untracked-files=no"):
+        raise RealnetError("tracked files changed: commit before rebuilding records")
+    return rev
+
+
 def rebuild(session: str) -> int:
+    """Rebuild every record from the saved artefacts with the current analysis code. The record keeps
+    the code_version it was run with and gains analysis_code_version, the commit that parsed it."""
     ids = json.loads((WORK / session / "identifiers.json").read_text(encoding="utf-8"))
+    rev = analysis_version()
     n = 0
     for m in sorted((WORK / session / "meta").glob("*.json")):
         meta = json.loads(m.read_text(encoding="utf-8"))
         if not (REPO / meta["pcap"]).exists():
             raise RealnetError(f"{meta['run_id']}: pcap already purged; the record cannot be rebuilt")
-        write_record(build_from_artefacts(meta, ids))
+        rec = build_from_artefacts(meta, ids)
+        rec["analysis_code_version"] = rev
+        write_record(rec)
         n += 1
     print(f"rebuilt {n} records for {session}")
     return 0

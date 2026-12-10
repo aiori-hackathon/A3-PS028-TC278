@@ -92,7 +92,8 @@ def test_netlog_resolver_dns_task_only():
     nl = _netlog([("HOST_RESOLVER_MANAGER_JOB", 7, 1, {"host": f"https://{T}"}),
                   ("HOST_RESOLVER_DNS_TASK", 7, 1, {"secure": False}),
                   ("HOST_RESOLVER_DNS_TASK_EXTRACTION_RESULTS", 7, 0,
-                   {"results": [{"query_type": "HTTPS", "type": "data", "domain_name": T}]}),
+                   {"results": [{"query_type": "HTTPS", "type": "metadata", "domain_name": T,
+                                 "metadatas": [{"metadata_value": {"supported_protocol_alpns": ["h3", "h2"]}}]}]}),
                   ("HOST_RESOLVER_DNS_TASK", 7, 2, {"results": [{"domain_name": T, "query_type": "UNSPECIFIED",
                                                                 "endpoints": [{"address": S6}, {"address": S4}]}]}),
                   ("HOST_RESOLVER_SYSTEM_TASK", 9, 2, {})])   # another job's task: ignored
@@ -110,7 +111,7 @@ def test_netlog_resolver_system_task_after_dns_failure():
                   ("HOST_RESOLVER_SYSTEM_TASK", 3, 2, {})])
     r = ra.netlog_resolver(nl, T)
     assert r["dns_task"] == "failed" and r["system_task"] == "succeeded"
-    assert "can apply" in r["gai_conf_sorting"]
+    assert "can apply" in r["gai_conf_sorting"] and r["https_record_data"] is False
     assert "not known" in ra.netlog_resolver(None, T)["gai_conf_sorting"]
     assert "not known" in ra.netlog_resolver(_netlog([]), T)["gai_conf_sorting"]
 
