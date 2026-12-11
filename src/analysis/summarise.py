@@ -150,6 +150,9 @@ def _front_matter(doc: Path, text: str) -> tuple[dict | None, str]:
 
 
 def _shape_from_header(doc: Path, h: dict) -> Shape:
+    if h.get("scheme") == "quic":
+        raise DatasetError(f"{doc}: header scheme must be one of {', '.join(SCHEMES)}; got 'quic': a QUIC dataset "
+                           "(schema 0.8) is certified and summarised by src/analysis/quic_vs_tcp.py, not by summarise.py")
     missing = sorted(_HEADER_KEYS - set(h))
     unknown = sorted(set(h) - _HEADER_KEYS - _OPTIONAL_KEYS)
     if missing:

@@ -386,11 +386,15 @@ quantities is a measured interval between packets. It is not a reading of a clie
 | RD | Not one of our metrics. In S6 we report the time from the first A answer to the first SYN, and that SYN's family. DNS time is reported separately | Packet-level (pcap) | 2.5 |
 | (no RFC term) | T: the run's first SYN to the first SYN-ACK of its IPv4 attempt. It is the inter-family attempt delay plus the IPv4 handshake | Packet-level (pcap); the decomposition is derived | 4.3 |
 
-### 4.3 Independent reproduction of the published delays
+### 4.3 The published delays beside our measured delays
 
-Our measured crossovers **reproduce** the values Sattler et al. published: 200 ms for curl and
-300 ms for Chromium. This is an independent reproduction in a separate lab with our own client
-builds (curl 8.5.0, Chromium 156.0.8078.4). It is not a discovery: they published the values first.
+Sattler et al. (IMC 2025) report a 300 ms Connection Attempt Delay for Chrome and Chromium ("All
+Chromium-based browsers", their section 5.1) and 200 ms for curl (the same section). Our measured
+median inter-family attempt delay was 300.3–301.1 ms for Chromium and 200.4–200.9 ms for curl, in every
+jitter-loss cell where it was observed [Packet-level (pcap);
+[`syn_retransmission_partial_loss.md`](findings/syn_retransmission_partial_loss.md)]. These were measured
+in a separate lab with our own client builds (curl 8.5.0, Chromium 156.0.8078.4). It is not a
+discovery: they published the values first.
 
 T is given to two decimal places, with the campaign it was measured in, as in the findings docs.
 
@@ -404,9 +408,14 @@ T is given to two decimal places, with the campaign it was measured in, as in th
   sections 2.1–2.2,
   [`syn_retransmission_partial_loss.md`](findings/syn_retransmission_partial_loss.md) and
   [`latency_and_he_sweeps.md`](findings/latency_and_he_sweeps.md).
+- **The core S1 / S2 column.** These are the medians of the frozen core dataset
+  ([`dataset.md`](dataset.md)), as `src/analysis/summarise.py` computes them. `src/analysis/figures.py`
+  pins the S1 values in `CORE_FACTS`, and `src/tests/test_figures.py` recomputes them from the run
+  records.
 - **T against the published values.** T is the attempt delay plus the IPv4 handshake, which takes
-  about 21 ms in this lab [Derived]. So 221.96 ms corresponds to curl's 200 ms and 322.47 ms to
-  Chromium's 300 ms.
+  about 21 ms in this lab [Derived]. So T (221.96 and 322.47 ms) does not match the published values.
+  The attempt delays in the third column are the ones that compare with the 200 ms they report for
+  curl and the 300 ms they report for Chromium-based browsers.
 
 **The he-sweep is the check (curl only).** We ran curl with `--happy-eyeballs-timeout-ms` set to eight
 values from 50 to 500 ms, with IPv6 blackholed (he-sweep, 10 runs per cell).

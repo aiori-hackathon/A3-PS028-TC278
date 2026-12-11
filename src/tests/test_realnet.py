@@ -353,3 +353,18 @@ def test_committed_records_and_summary():
     summary = json.dumps(ra.summarise(recs), indent=2, sort_keys=True) + "\n"
     assert (ra.SUMMARY_DIR / "summary.json").read_text(encoding="utf-8") == summary
     assert (ra.SUMMARY_DIR / "summary.md").read_text(encoding="utf-8") == ra.summary_markdown(ra.summarise(recs))
+
+
+# --- happylab replay refuses A2 ------------------------------------------------------------------
+
+def test_happylab_replay_refuses_realnet_records():
+    """happylab-probe/1 replays only the five original lab datasets: an A2 record is refused, and so is a
+    lab-shaped record that names the A2 session."""
+    from probe.replay import ProbeError, check_scope
+    for rec in ra.load_records(ra.RECORDS_DIR) if ra.RECORDS_DIR.is_dir() else []:
+        with pytest.raises(ProbeError, match="not supported in happylab-probe/1"):
+            check_scope(rec, rec["run_id"])
+    lab_shaped = {"schema_version": "0.5", "environment": {"session_id": "realnet-20261209T184026Z"},
+                  "client": {"name": "curl"}, "scenario": {"id": "C0"}}
+    with pytest.raises(ProbeError, match=r"later datasets \(realnet included\)"):
+        check_scope(lab_shaped, "lab-shaped")

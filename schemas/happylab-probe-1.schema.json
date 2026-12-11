@@ -1,0 +1,694 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/aiori-hackathon/A3-PS028-TC278/blob/main/schemas/happylab-probe-1.schema.json",
+  "title": "happylab-probe/1: one HappyLab run, as printed by `happylab replay` and `happylab run --json`",
+  "description": "One JSON object per run, one per line (JSON Lines). Scope: plain-HTTP runs over the veth lab from the five original datasets (core, variant-control, jitter-loss, latency-sweep, he-sweep), and live demo runs of the same kind. HTTPS, QUIC, wifi-sim and later datasets (realnet included) are not supported in happylab-probe/1. Every measured value is wrapped as {value, status[, note], evidence}: value is non-null exactly when status is computed, and evidence is one of the project's evidence tags. Field meanings: docs/integration.md. Run record fields: docs/run_record_schema.md.",
+  "type": "object",
+  "required": [
+    "schema",
+    "mode",
+    "run_id",
+    "session_id",
+    "scenario",
+    "client",
+    "scheme",
+    "source",
+    "provenance",
+    "record_check",
+    "cross_checks_status",
+    "measurements"
+  ],
+  "additionalProperties": false,
+  "oneOf": [
+    {
+      "properties": {
+        "mode": {
+          "const": "replay"
+        },
+        "provenance": {
+          "properties": {
+            "kind": {
+              "const": "record"
+            }
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "mode": {
+          "const": "live"
+        },
+        "provenance": {
+          "properties": {
+            "kind": {
+              "const": "demo"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "properties": {
+    "schema": {
+      "const": "happylab-probe/1"
+    },
+    "mode": {
+      "enum": [
+        "replay",
+        "live"
+      ],
+      "description": "replay: a record of one of the five datasets, re-parsed from its capture; live: a demo run made just now (happylab run), then replayed"
+    },
+    "run_id": {
+      "type": "string",
+      "pattern": "^\\d{8}T\\d{6}Z_[A-Za-z0-9]+_[\\w.@-]+_r\\d{2}$",
+      "description": "the run record's run_id"
+    },
+    "session_id": {
+      "type": "string",
+      "description": "orchestrator session; a demo- prefix marks a demo run"
+    },
+    "scenario": {
+      "type": "object",
+      "required": [
+        "id",
+        "label",
+        "repetition"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "repetition": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "client": {
+      "type": "object",
+      "required": [
+        "name",
+        "variant",
+        "version"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "enum": [
+            "curl",
+            "chromium"
+          ]
+        },
+        "variant": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "version": {
+          "type": "string"
+        }
+      }
+    },
+    "scheme": {
+      "const": "http",
+      "description": "plain HTTP only: HTTPS (0.6), wifi-sim (0.7) and QUIC (0.8) records are not supported in happylab-probe/1"
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "record_path",
+        "record_schema_version",
+        "pcap_path",
+        "pcap_sha256"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "record_path": {
+          "type": "string"
+        },
+        "record_schema_version": {
+          "enum": [
+            "0.1",
+            "0.2",
+            "0.3",
+            "0.4",
+            "0.5"
+          ]
+        },
+        "pcap_path": {
+          "type": "string"
+        },
+        "pcap_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "SHA-256 of the capture, computed when replayed"
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "required": [
+        "kind",
+        "dataset",
+        "certified",
+        "note"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "record",
+            "demo"
+          ]
+        },
+        "dataset": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "the manifest that lists the run's session; null for a demo run"
+        },
+        "certified": {
+          "const": false,
+          "description": "always false: only a dataset manifest certifies runs, through summarise.load_runs"
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "kind": {
+              "const": "record"
+            },
+            "dataset": {
+              "enum": [
+                "core",
+                "variant-control",
+                "jitter-loss",
+                "latency-sweep",
+                "he-sweep"
+              ]
+            }
+          }
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "demo"
+            },
+            "dataset": {
+              "type": "null"
+            }
+          }
+        }
+      ]
+    },
+    "record_check": {
+      "type": "object",
+      "required": [
+        "status",
+        "differences"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "identical",
+            "differs"
+          ]
+        },
+        "differences": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "cross_checks_status": {
+      "enum": [
+        "agree",
+        "conflict",
+        "not_yet_computed",
+        "not_applicable"
+      ],
+      "description": "the record's comparison of client log and capture"
+    },
+    "measurements": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "winning_family",
+        "first_syn_ms_by_family",
+        "first_syn_epoch_ns_by_family",
+        "inter_family_attempt_delay_ms",
+        "tcp_setup_time_ms",
+        "dns_time_ms",
+        "attempts",
+        "failed_or_abandoned_attempts",
+        "success",
+        "http_status",
+        "oracle_setup_ms",
+        "cost_of_racing_ms"
+      ],
+      "properties": {
+        "winning_family": {
+          "description": "family of the completed handshake that carried data",
+          "allOf": [
+            {
+              "$ref": "#/$defs/wrapped"
+            },
+            {
+              "properties": {
+                "evidence": {
+                  "const": "Packet-level (pcap)"
+                },
+                "value": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/family"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "first_syn_ms_by_family": {
+          "description": "each family's first SYN, ms after the run's first SYN",
+          "allOf": [
+            {
+              "$ref": "#/$defs/wrapped"
+            },
+            {
+              "properties": {
+                "evidence": {
+                  "const": "Packet-level (pcap)"
+                },
+                "value": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "propertyNames": {
+                        "$ref": "#/$defs/family"
+                      },
+                      "additionalProperties": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "first_syn_epoch_ns_by_family": {
+          "description": "each family's first SYN, capture time (epoch ns)",
+          "allOf": [
+            {
+              "$ref": "#/$defs/wrapped"
+            },
+            {
+              "properties": {
+                "evidence": {
+                  "const": "Packet-level (pcap)"
+                },
+                "value": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "propertyNames": {
+                        "$ref": "#/$defs/family"
+                      },
+                      "additionalProperties": {
+                        "type": "integer"
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "inter_family_attempt_delay_ms": {
+          "description": "second family's first SYN minus first family's first SYN; not_observed if only one family was tried",
+          "allOf": [
+            {
+              "$ref": "#/$defs/wrapped"
+            },
+            {
+              "properties": {
+                "evidence": {
+                  "const": "Packet-level (pcap)"
+                },
+                "value": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "tcp_setup_time_ms": {
+          "description": "first SYN to the ACK completing the winning handshake; excludes DNS",
+          "allOf": [
+            {
+              "$ref": "#/$defs/wrapped"
+            },
+            {
+              "properties": {
+                "evidence": {
+                  "const": "Packet-level (pcap)"
+                },
+                "value": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "dns_time_ms": {
+          "description": "first DNS query to last DNS answer for the target name, before the first SYN",
+          "allOf": [
+            {
+              "$ref": "#/$defs/wrapped"
+            },
+            {
+              "properties": {
+                "evidence": {
+                  "const": "Packet-level (pcap)"
+                },
+                "value": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "attempts": {
+          "description": "every TCP connection attempt to the target port, in SYN order",
+          "allOf": [
+            {
+              "$ref": "#/$defs/wrapped"
+            },
+            {
+              "properties": {
+                "evidence": {
+                  "const": "Packet-level (pcap)"
+                },
+                "value": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/attempt"
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "failed_or_abandoned_attempts": {
+          "description": "attempts that did not win",
+          "allOf": [
+            {
+              "$ref": "#/$defs/wrapped"
+            },
+            {
+              "properties": {
+                "evidence": {
+                  "const": "Packet-level (pcap)"
+                },
+                "value": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "success": {
+          "description": "the client completed the request and got an HTTP response",
+          "allOf": [
+            {
+              "$ref": "#/$defs/wrapped"
+            },
+            {
+              "properties": {
+                "evidence": {
+                  "const": "Client log"
+                },
+                "value": {
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "http_status": {
+          "description": "HTTP status the client reported",
+          "allOf": [
+            {
+              "$ref": "#/$defs/wrapped"
+            },
+            {
+              "properties": {
+                "evidence": {
+                  "const": "Client log"
+                },
+                "value": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "oracle_setup_ms": {
+          "description": "the winning family's RTT measured by the lab's ping check before the run",
+          "allOf": [
+            {
+              "$ref": "#/$defs/wrapped"
+            },
+            {
+              "properties": {
+                "evidence": {
+                  "const": "Derived (pcap − lab RTT)"
+                },
+                "value": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "cost_of_racing_ms": {
+          "description": "tcp_setup_time_ms minus oracle_setup_ms; not clamped, may be negative",
+          "allOf": [
+            {
+              "$ref": "#/$defs/wrapped"
+            },
+            {
+              "properties": {
+                "evidence": {
+                  "const": "Derived (pcap − lab RTT)"
+                },
+                "value": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "family": {
+      "enum": [
+        "v4",
+        "v6"
+      ]
+    },
+    "status": {
+      "enum": [
+        "computed",
+        "not_observed",
+        "not_applicable",
+        "not_yet_computed",
+        "not_available"
+      ]
+    },
+    "evidence": {
+      "enum": [
+        "Packet-level (pcap)",
+        "Client log",
+        "Derived (pcap − lab RTT)"
+      ],
+      "description": "the project's evidence tags; Interpretation never appears in a probe object"
+    },
+    "wrapped": {
+      "type": "object",
+      "required": [
+        "value",
+        "status",
+        "evidence"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "value": true,
+        "status": {
+          "$ref": "#/$defs/status"
+        },
+        "note": {
+          "type": "string"
+        },
+        "evidence": {
+          "$ref": "#/$defs/evidence"
+        }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "status": {
+              "const": "computed"
+            },
+            "value": {
+              "not": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "status": {
+              "not": {
+                "const": "computed"
+              }
+            },
+            "value": {
+              "type": "null"
+            }
+          }
+        }
+      ]
+    },
+    "attempt": {
+      "type": "object",
+      "required": [
+        "family",
+        "dst",
+        "src_port",
+        "first_syn_ns",
+        "syn_retransmits",
+        "result"
+      ],
+      "properties": {
+        "family": {
+          "$ref": "#/$defs/family"
+        },
+        "dst": {
+          "type": "string"
+        },
+        "src_port": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "first_syn_ns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "syn_retransmits": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "result": {
+          "enum": [
+            "won",
+            "failed",
+            "abandoned",
+            "no_reply"
+          ]
+        }
+      }
+    }
+  }
+}

@@ -51,6 +51,57 @@ have_nss_tool() {
     command -v certutil >/dev/null 2>&1
 }
 
+# no_tracked_keys REPO: no tracked file of that checkout holds a private key
+no_tracked_keys() {
+    if git -C "$1" grep -lE -- '-----BEGIN ([A-Z]+ )?PRIVATE KEY-----' >/dev/null 2>&1; then
+        bad "a tracked file in git ($1) contains a private key: $(git -C "$1" grep -lE -- '-----BEGIN ([A-Z]+ )?PRIVATE KEY-----' | tr '\n' ' ')"
+    else
+        pass "no private key in any tracked file ($1)"
+    fi
+}
+
+# check_ignored: the key material cannot be committed. git check-ignore refuses a path beyond a symlink
+# ("beyond a symbolic link"), and a worktree may symlink data/generated to the main checkout. So:
+#   no symlink between REPO and TLS_DIR: TLS_DIR/ca.key is ignored here (as always);
+#   a symlink L on the way: (a) this checkout ignores L itself, and (b) the real path of ca.key is
+#   ignored by the git repository that contains it (found from its real directory), or lies outside
+#   any repository. That repository's tracked files must not hold a private key either.
+check_ignored() {
+    local rel part p="$REPO" link="" real owner
+    rel=${TLS_DIR#"$REPO"/}
+    IFS=/ read -ra parts <<<"$rel"
+    for part in "${parts[@]}"; do
+        p="$p/$part"
+        if [[ -L $p ]]; then link=$p; break; fi
+    done
+    if [[ -z $link ]]; then
+        if git -C "$REPO" check-ignore -q -- "$TLS_DIR/ca.key"; then
+            pass "$TLS_DIR is gitignored"
+        else
+            bad "$TLS_DIR is not gitignored"
+        fi
+        return 0
+    fi
+    if git -C "$REPO" check-ignore -q -- "${link#"$REPO"/}"; then
+        pass "symlink ${link#"$REPO"/} is gitignored in $REPO"
+    else
+        bad "symlink ${link#"$REPO"/} is not gitignored in $REPO (add /${link#"$REPO"/} to .gitignore)"
+    fi
+    real=$(realpath -e -- "$TLS_DIR/ca.key" 2>/dev/null) || { bad "cannot resolve $TLS_DIR/ca.key"; return 0; }
+    if ! owner=$(git -C "$(dirname "$real")" rev-parse --show-toplevel 2>/dev/null); then
+        pass "symlink target $(dirname "$real") is outside any git repository"
+        return 0
+    fi
+    if git -C "$owner" check-ignore -q -- "$real"; then
+        pass "symlink target $(dirname "$real") is gitignored in $owner"
+    else
+        bad "symlink target $(dirname "$real") is not gitignored in $owner"
+    fi
+    if [[ $owner != "$REPO" ]]; then
+        no_tracked_keys "$owner"
+    fi
+}
+
 need_tools() {
     command -v openssl >/dev/null || { echo "error: openssl not found" >&2; exit 1; }
     if [[ $NSS == 1 ]] && ! have_nss_tool; then
@@ -190,17 +241,9 @@ cmd_verify() {
     else
         echo "SKIP NSS store (HL_TLS_NSS=0: unit tests only; the runner refuses this material)"
     fi
-    if git -C "$REPO" grep -lE -- '-----BEGIN ([A-Z]+ )?PRIVATE KEY-----' >/dev/null 2>&1; then
-        bad "a tracked file in git contains a private key: $(git -C "$REPO" grep -lE -- '-----BEGIN ([A-Z]+ )?PRIVATE KEY-----' | tr '\n' ' ')"
-    else
-        pass "no private key in any tracked file"
-    fi
+    no_tracked_keys "$REPO"
     if [[ $TLS_DIR == "$REPO"/* ]]; then
-        if git -C "$REPO" check-ignore -q "$TLS_DIR/ca.key"; then
-            pass "$TLS_DIR is gitignored"
-        else
-            bad "$TLS_DIR is not gitignored"
-        fi
+        check_ignored
     fi
     echo "ca.pem sha256 $(fingerprint "$TLS_DIR/ca.pem")"
     echo "server.pem sha256 $(fingerprint "$TLS_DIR/server.pem")"

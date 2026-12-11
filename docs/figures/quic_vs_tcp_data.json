@@ -1,0 +1,3474 @@
+{
+ "framing": "with QUIC forced by --origin-to-force-quic-on (a test flag)",
+ "figure_label": "QUIC forced by a test flag",
+ "tags": {
+  "winners, attempts, Initials, setup, DNS, ICMP": "Packet-level (pcap)",
+  "navigation error, NetLog feature state, client process time": "Client log",
+  "excess_ms (setup − winning family's ping RTT)": "Derived (pcap − lab RTT)"
+ },
+ "near_miss_rule": "a check that passes by less than 1 ms (reporting aid, not a window)",
+ "provenance": {
+  "chromium": {
+   "code_versions": [
+    "2e64e8b"
+   ],
+   "kernels": [
+    "7.0.0-43-generic"
+   ],
+   "client_versions": [
+    "Chromium 156.0.8078.4"
+   ],
+   "playwright": [
+    "1.64.1"
+   ],
+   "server": [
+    "Caddy v2.11.9 (quic-go v0.63.0), src/config/caddy_quic.json rendered per session (HTTP/3 only on UDP 443, TLS 1.3, no session tickets, no 0-RTT)"
+   ],
+   "server_config_sha256": [
+    "a993dce4b8c0dac426744c25c3595c7ed29871ad65a87a0470780581bcefd08f"
+   ],
+   "sessions": {
+    "C0": [
+     "20261206T194841Z"
+    ],
+    "S1": [
+     "20261206T195537Z"
+    ],
+    "S2": [
+     "20261206T201038Z"
+    ],
+    "S3": [
+     "20261206T201942Z"
+    ],
+    "S6": [
+     "20261206T202652Z"
+    ]
+   },
+   "dataset": "docs/datasets/quic.md",
+   "replaced_runs": []
+  },
+  "chromium@hev3": {
+   "code_versions": [
+    "2e64e8b"
+   ],
+   "kernels": [
+    "7.0.0-43-generic"
+   ],
+   "client_versions": [
+    "Chromium 156.0.8078.4"
+   ],
+   "playwright": [
+    "1.64.1"
+   ],
+   "server": [
+    "Caddy v2.11.9 (quic-go v0.63.0), src/config/caddy_quic.json rendered per session (HTTP/3 only on UDP 443, TLS 1.3, no session tickets, no 0-RTT)"
+   ],
+   "server_config_sha256": [
+    "a993dce4b8c0dac426744c25c3595c7ed29871ad65a87a0470780581bcefd08f"
+   ],
+   "sessions": {
+    "C0": [
+     "20261206T203357Z"
+    ],
+    "S1": [
+     "20261206T204056Z"
+    ],
+    "S2": [
+     "20261206T205559Z",
+     "20261207T044721Z"
+    ],
+    "S3": [
+     "20261207T045556Z"
+    ],
+    "S6": [
+     "20261207T050305Z"
+    ]
+   },
+   "dataset": "docs/datasets/quic-hev3.md",
+   "replaced_runs": [
+    "20261206T205627Z_S2_chromium-hev3_r02"
+   ]
+  }
+ },
+ "tcp_reference": {
+  "dataset": "docs/datasets/https-core.md",
+  "client": "chromium",
+  "cells": {
+   "C0": {
+    "runs": 20,
+    "success": 20,
+    "winners": {
+     "v6": 20,
+     "v4": 0,
+     "none": 0
+    },
+    "attempt_families": {
+     "v6": 20
+    },
+    "tcp_setup_ms": {
+     "n": 20,
+     "median": 20.088,
+     "q1": 20.084,
+     "q3": 20.096,
+     "min": 20.074,
+     "max": 20.113
+    },
+    "ttsc_ms": {
+     "n": 20,
+     "median": 46.615,
+     "q1": 46.255,
+     "q3": 47.294,
+     "min": 45.836,
+     "max": 48.598
+    },
+    "inter_family_observed_runs": 0,
+    "inter_family_ms": null,
+    "second_v6_attempt_runs": 0,
+    "second_v6_attempt_ms": null,
+    "v6_syn_retransmits": 0,
+    "dns_ms": {
+     "n": 20,
+     "median": 0.764,
+     "q1": 0.703,
+     "q3": 0.891,
+     "min": 0.565,
+     "max": 1.135
+    }
+   },
+   "S1": {
+    "runs": 20,
+    "success": 20,
+    "winners": {
+     "v6": 0,
+     "v4": 20,
+     "none": 0
+    },
+    "attempt_families": {
+     "v4+v6+v6": 20
+    },
+    "tcp_setup_ms": {
+     "n": 20,
+     "median": 321.568,
+     "q1": 321.001,
+     "q3": 322.112,
+     "min": 320.339,
+     "max": 324.226
+    },
+    "ttsc_ms": {
+     "n": 20,
+     "median": 350.093,
+     "q1": 348.274,
+     "q3": 351.568,
+     "min": 346.544,
+     "max": 354.673
+    },
+    "inter_family_observed_runs": 20,
+    "inter_family_ms": {
+     "n": 20,
+     "median": 300.949,
+     "q1": 300.724,
+     "q3": 301.455,
+     "min": 300.197,
+     "max": 303.167
+    },
+    "second_v6_attempt_runs": 20,
+    "second_v6_attempt_ms": {
+     "n": 20,
+     "median": 250.363,
+     "q1": 249.914,
+     "q3": 250.641,
+     "min": 249.102,
+     "max": 252.776
+    },
+    "v6_syn_retransmits": 0,
+    "dns_ms": {
+     "n": 20,
+     "median": 0.839,
+     "q1": 0.722,
+     "q3": 0.988,
+     "min": 0.567,
+     "max": 1.19
+    }
+   },
+   "S2": {
+    "runs": 20,
+    "success": 20,
+    "winners": {
+     "v6": 0,
+     "v4": 20,
+     "none": 0
+    },
+    "attempt_families": {
+     "v4+v6+v6": 20
+    },
+    "tcp_setup_ms": {
+     "n": 20,
+     "median": 321.162,
+     "q1": 320.632,
+     "q3": 322.026,
+     "min": 320.196,
+     "max": 323.187
+    },
+    "ttsc_ms": {
+     "n": 20,
+     "median": 348.763,
+     "q1": 347.535,
+     "q3": 351.519,
+     "min": 346.707,
+     "max": 353.585
+    },
+    "inter_family_observed_runs": 20,
+    "inter_family_ms": {
+     "n": 20,
+     "median": 300.853,
+     "q1": 300.466,
+     "q3": 301.192,
+     "min": 300.122,
+     "max": 302.188
+    },
+    "second_v6_attempt_runs": 20,
+    "second_v6_attempt_ms": {
+     "n": 20,
+     "median": 250.071,
+     "q1": 249.954,
+     "q3": 250.324,
+     "min": 249.486,
+     "max": 251.134
+    },
+    "v6_syn_retransmits": 0,
+    "dns_ms": {
+     "n": 20,
+     "median": 0.792,
+     "q1": 0.726,
+     "q3": 0.919,
+     "min": 0.599,
+     "max": 1.364
+    }
+   },
+   "S3": {
+    "runs": 20,
+    "success": 20,
+    "winners": {
+     "v6": 20,
+     "v4": 0,
+     "none": 0
+    },
+    "attempt_families": {
+     "v6": 20
+    },
+    "tcp_setup_ms": {
+     "n": 20,
+     "median": 170.182,
+     "q1": 170.128,
+     "q3": 171.362,
+     "min": 170.091,
+     "max": 172.184
+    },
+    "ttsc_ms": {
+     "n": 20,
+     "median": 348.525,
+     "q1": 347.954,
+     "q3": 349.779,
+     "min": 346.532,
+     "max": 351.824
+    },
+    "inter_family_observed_runs": 0,
+    "inter_family_ms": null,
+    "second_v6_attempt_runs": 0,
+    "second_v6_attempt_ms": null,
+    "v6_syn_retransmits": 0,
+    "dns_ms": {
+     "n": 20,
+     "median": 0.915,
+     "q1": 0.821,
+     "q3": 1.014,
+     "min": 0.571,
+     "max": 1.216
+    }
+   },
+   "S6": {
+    "runs": 20,
+    "success": 20,
+    "winners": {
+     "v6": 20,
+     "v4": 0,
+     "none": 0
+    },
+    "attempt_families": {
+     "v6": 20
+    },
+    "tcp_setup_ms": {
+     "n": 20,
+     "median": 21.021,
+     "q1": 20.582,
+     "q3": 22.285,
+     "min": 20.064,
+     "max": 24.452
+    },
+    "ttsc_ms": {
+     "n": 20,
+     "median": 48.876,
+     "q1": 48.393,
+     "q3": 50.549,
+     "min": 47.006,
+     "max": 52.644
+    },
+    "inter_family_observed_runs": 0,
+    "inter_family_ms": null,
+    "second_v6_attempt_runs": 0,
+    "second_v6_attempt_ms": null,
+    "v6_syn_retransmits": 0,
+    "dns_ms": {
+     "n": 20,
+     "median": 301.318,
+     "q1": 300.928,
+     "q3": 301.788,
+     "min": 300.527,
+     "max": 303.198
+    }
+   }
+  }
+ },
+ "cells": [
+  {
+   "setting": "chromium",
+   "cell": "C0",
+   "dataset": "docs/datasets/quic.md",
+   "runs": 20,
+   "sessions": [
+    "20261206T194841Z"
+   ],
+   "success": 20,
+   "errors": [],
+   "winners": {
+    "v6": 20,
+    "v4": 0,
+    "none": 0
+   },
+   "attempt_families": {
+    "v6": 20
+   },
+   "inter_family_observed_runs": 0,
+   "inter_family_ms": null,
+   "second_v6_attempt_runs": 0,
+   "second_v6_attempt_ms": null,
+   "setup_ms": {
+    "n": 20,
+    "median": 27.193,
+    "q1": 26.428,
+    "q3": 27.374,
+    "min": 25.508,
+    "max": 28.665
+   },
+   "excess_ms": {
+    "n": 20,
+    "median": 6.693,
+    "q1": 5.915,
+    "q3": 6.951,
+    "min": 4.858,
+    "max": 8.165
+   },
+   "dns_ms": {
+    "n": 20,
+    "median": 0.939,
+    "q1": 0.814,
+    "q3": 1.043,
+    "min": 0.604,
+    "max": 1.216
+   },
+   "rtt_ms": {
+    "v4": {
+     "n": 20,
+     "median": 20.55,
+     "q1": 20.45,
+     "q3": 20.6,
+     "min": 20.1,
+     "max": 20.95
+    },
+    "v6": {
+     "n": 20,
+     "median": 20.5,
+     "q1": 20.4,
+     "q3": 20.6,
+     "min": 20.1,
+     "max": 20.7
+    }
+   },
+   "initial_retransmissions_per_run": [
+    0
+   ],
+   "initial_retransmission_ms": [],
+   "retry_vn_0rtt_packets": 0,
+   "hrr_runs": 0,
+   "resumption_checks_ok_runs": 20,
+   "enable_features_switch": [
+    "--enable-features=CDPScreenshotNewSurface"
+   ],
+   "hev3_netlog_events": {
+    "n": 20,
+    "median": 0.0,
+    "q1": 0.0,
+    "q3": 0.0,
+    "min": 0,
+    "max": 0
+   },
+   "hev3_consistent_runs": 20,
+   "client_s": {
+    "n": 20,
+    "median": 0.876,
+    "q1": 0.868,
+    "q3": 0.883,
+    "min": 0.773,
+    "max": 0.899
+   },
+   "icmp_errors": {
+    "sent on hl-ctlc (ICMP type 3 code 3)": 8
+   },
+   "icmp_error_runs_before_exit": 7,
+   "tcp_attempts": 0,
+   "dns_answer_ms": {
+    "A": {
+     "n": 20,
+     "median": -1.006,
+     "q1": -1.261,
+     "q3": -0.939,
+     "min": -1.333,
+     "max": -0.751
+    },
+    "AAAA": {
+     "n": 20,
+     "median": -1.052,
+     "q1": -1.329,
+     "q3": -0.989,
+     "min": -1.376,
+     "max": -0.793
+    },
+    "HTTPS": {
+     "n": 20,
+     "median": -1.313,
+     "q1": -1.556,
+     "q3": -1.216,
+     "min": -1.705,
+     "max": -0.984
+    }
+   },
+   "first_initial_after_answer_ms": {
+    "A": {
+     "n": 20,
+     "median": 1.006,
+     "q1": 0.939,
+     "q3": 1.261,
+     "min": 0.751,
+     "max": 1.333
+    },
+    "AAAA": {
+     "n": 20,
+     "median": 1.052,
+     "q1": 0.989,
+     "q3": 1.329,
+     "min": 0.793,
+     "max": 1.376
+    },
+    "HTTPS": {
+     "n": 20,
+     "median": 1.313,
+     "q1": 1.216,
+     "q3": 1.556,
+     "min": 0.984,
+     "max": 1.705
+    }
+   },
+   "aaaa_answer_after_client_exit_ms": {
+    "n": 20,
+    "median": -160.829,
+    "q1": -167.094,
+    "q3": -156.15,
+    "min": -182.322,
+    "max": -153.498
+   },
+   "aaaa_answer_after_client_exit_runs": 0,
+   "checks": {
+    "A": [
+     {
+      "item": "winners v6/v4/none",
+      "expected": {
+       "v6": 20,
+       "v4": 0,
+       "none": 0
+      },
+      "observed": {
+       "v6": 20,
+       "v4": 0,
+       "none": 0
+      },
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "quic_inter_family_attempt_delay_ms",
+      "expected": "not observed",
+      "observed": "not observed",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "second IPv6 attempt",
+      "expected": "none",
+      "observed": "none",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "quic_setup_time_ms (median)",
+      "expected": "26.49 ± 5",
+      "observed": "27.193 (difference +0.703)",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": 4.297
+     }
+    ],
+    "B": [
+     {
+      "item": "winners v6/v4/none",
+      "expected": {
+       "v6": 20,
+       "v4": 0,
+       "none": 0
+      },
+      "observed": {
+       "v6": 20,
+       "v4": 0,
+       "none": 0
+      },
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "quic_inter_family_attempt_delay_ms",
+      "expected": "not observed",
+      "observed": "not observed",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "second IPv6 attempt",
+      "expected": "none",
+      "observed": "none",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "quic_setup_time_ms (median)",
+      "expected": "26.49 ± 5",
+      "observed": "27.193 (difference +0.703)",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": 4.297
+     }
+    ]
+   },
+   "verdict": {
+    "A": "match",
+    "B": "match"
+   }
+  },
+  {
+   "setting": "chromium",
+   "cell": "S1",
+   "dataset": "docs/datasets/quic.md",
+   "runs": 20,
+   "sessions": [
+    "20261206T195537Z"
+   ],
+   "success": 0,
+   "errors": [
+    "Page.goto: net::ERR_QUIC_PROTOCOL_ERROR at https://www.hl.test/chromium.html"
+   ],
+   "winners": {
+    "v6": 0,
+    "v4": 0,
+    "none": 20
+   },
+   "attempt_families": {
+    "v6": 20
+   },
+   "inter_family_observed_runs": 0,
+   "inter_family_ms": null,
+   "second_v6_attempt_runs": 0,
+   "second_v6_attempt_ms": null,
+   "setup_ms": null,
+   "excess_ms": null,
+   "dns_ms": {
+    "n": 20,
+    "median": 0.82,
+    "q1": 0.762,
+    "q3": 0.954,
+    "min": 0.67,
+    "max": 1.126
+   },
+   "rtt_ms": {
+    "v4": {
+     "n": 20,
+     "median": 20.775,
+     "q1": 20.188,
+     "q3": 20.95,
+     "min": 20.1,
+     "max": 20.95
+    },
+    "v6": null
+   },
+   "initial_retransmissions_per_run": [
+    3
+   ],
+   "initial_retransmission_ms": [
+    {
+     "n": 20,
+     "median": 301.15,
+     "q1": 300.644,
+     "q3": 301.498,
+     "min": 300.191,
+     "max": 302.72
+    },
+    {
+     "n": 20,
+     "median": 902.111,
+     "q1": 901.429,
+     "q3": 902.727,
+     "min": 900.856,
+     "max": 903.511
+    },
+    {
+     "n": 20,
+     "median": 2103.672,
+     "q1": 2102.636,
+     "q3": 2103.967,
+     "min": 2101.687,
+     "max": 2105.255
+    }
+   ],
+   "retry_vn_0rtt_packets": 0,
+   "hrr_runs": 0,
+   "resumption_checks_ok_runs": 20,
+   "enable_features_switch": [
+    "--enable-features=CDPScreenshotNewSurface"
+   ],
+   "hev3_netlog_events": {
+    "n": 20,
+    "median": 0.0,
+    "q1": 0.0,
+    "q3": 0.0,
+    "min": 0,
+    "max": 0
+   },
+   "hev3_consistent_runs": 20,
+   "client_s": {
+    "n": 20,
+    "median": 4.846,
+    "q1": 4.832,
+    "q3": 4.854,
+    "min": 4.669,
+    "max": 4.89
+   },
+   "icmp_errors": {
+    "sent on hl-ctlc (ICMP type 3 code 3)": 8
+   },
+   "icmp_error_runs_before_exit": 7,
+   "tcp_attempts": 0,
+   "failed_load": {
+    "give_up_ms": {
+     "n": 20,
+     "median": 4000.609,
+     "q1": 4000.2,
+     "q3": 4000.91,
+     "min": 3999.857,
+     "max": 4001.878
+    },
+    "close_reasons": [
+     "client: 25:No recent network activity"
+    ],
+    "first_flight_datagrams": [
+     2
+    ],
+    "retransmission_gaps_ms": [
+     {
+      "n": 20,
+      "median": 301.08,
+      "q1": 300.578,
+      "q3": 301.433,
+      "min": 300.124,
+      "max": 302.684
+     },
+     {
+      "n": 20,
+      "median": 600.958,
+      "q1": 600.623,
+      "q3": 601.297,
+      "min": 600.175,
+      "max": 601.829
+     },
+     {
+      "n": 20,
+      "median": 1201.51,
+      "q1": 1200.983,
+      "q3": 1201.746,
+      "min": 1200.729,
+      "max": 1201.883
+     }
+    ]
+   },
+   "dns_answer_ms": {
+    "A": {
+     "n": 20,
+     "median": -1.054,
+     "q1": -1.238,
+     "q3": -0.976,
+     "min": -1.451,
+     "max": -0.713
+    },
+    "AAAA": {
+     "n": 20,
+     "median": -1.103,
+     "q1": -1.293,
+     "q3": -1.015,
+     "min": -1.496,
+     "max": -0.75
+    },
+    "HTTPS": {
+     "n": 20,
+     "median": -1.336,
+     "q1": -1.525,
+     "q3": -1.21,
+     "min": -1.712,
+     "max": -0.947
+    }
+   },
+   "first_initial_after_answer_ms": {
+    "A": {
+     "n": 20,
+     "median": 1.054,
+     "q1": 0.976,
+     "q3": 1.238,
+     "min": 0.713,
+     "max": 1.451
+    },
+    "AAAA": {
+     "n": 20,
+     "median": 1.103,
+     "q1": 1.015,
+     "q3": 1.293,
+     "min": 0.75,
+     "max": 1.496
+    },
+    "HTTPS": {
+     "n": 20,
+     "median": 1.336,
+     "q1": 1.21,
+     "q3": 1.525,
+     "min": 0.947,
+     "max": 1.712
+    }
+   },
+   "aaaa_answer_after_client_exit_ms": {
+    "n": 20,
+    "median": -4132.609,
+    "q1": -4141.387,
+    "q3": -4128.646,
+    "min": -4171.556,
+    "max": -4123.393
+   },
+   "aaaa_answer_after_client_exit_runs": 0,
+   "checks": {
+    "A": [
+     {
+      "item": "winners v6/v4/none",
+      "expected": {
+       "v6": 0,
+       "v4": 20,
+       "none": 0
+      },
+      "observed": {
+       "v6": 0,
+       "v4": 0,
+       "none": 20
+      },
+      "ok": false,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "quic_inter_family_attempt_delay_ms",
+      "expected": "300.949 ± 10",
+      "observed": "not observed (only one family sent an Initial)",
+      "ok": false,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "second IPv6 attempt",
+      "expected": "at 250 ± 10 ms",
+      "observed": "none (one attempt per run)",
+      "ok": false,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "quic_setup_time_ms (median)",
+      "expected": "329.693 ± 5",
+      "observed": "not observed (no run completed a handshake)",
+      "ok": false,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     }
+    ],
+    "B": [
+     {
+      "item": "winners v6/v4/none",
+      "expected": {
+       "v6": 0,
+       "v4": 0,
+       "none": 20
+      },
+      "observed": {
+       "v6": 0,
+       "v4": 0,
+       "none": 20
+      },
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "quic_inter_family_attempt_delay_ms",
+      "expected": "not observed",
+      "observed": "not observed",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "second IPv6 attempt",
+      "expected": "none",
+      "observed": "none",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "one attempt: IPv6 only, one source port, one original DCID",
+      "expected": "20 of 20 runs",
+      "observed": "20 of 20 runs",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "first flight: one or two Initial datagrams",
+      "expected": "1 or 2",
+      "observed": [
+       2
+      ],
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "retransmissions repeat the ClientHello's CRYPTO offsets",
+      "expected": "20 of 20 runs",
+      "observed": "20 of 20 runs",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "gaps between retransmission flights do not shrink",
+      "expected": "20 of 20 runs",
+      "observed": "20 of 20 runs",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "no server packet",
+      "expected": "0",
+      "observed": 0,
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "no ICMP error",
+      "expected": "none in any run",
+      "observed": "ICMP errors in 7 of 20 runs, 0 of them on the QUIC path (hl-v4c, hl-v6c)",
+      "ok": false,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "no IPv4 Initial",
+      "expected": "0",
+      "observed": 0,
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "no TCP SYN",
+      "expected": "0",
+      "observed": 0,
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "last client packet after the first Initial (give-up)",
+      "expected": "4000–11000 ms in every run",
+      "observed": "median 4000.609, range 3999.857–4001.878; 1 of 20 runs outside (3999.857)",
+      "ok": false,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": -0.143
+     },
+     {
+      "item": "navigation error net::ERR_QUIC_PROTOCOL_ERROR",
+      "expected": "20 of 20 runs",
+      "observed": "20 of 20 runs",
+      "ok": true,
+      "tag": "Client log",
+      "margin_ms": null
+     },
+     {
+      "item": "error before the 60 s navigation limit (client process time)",
+      "expected": "< 60 s",
+      "observed": "max 4.890 s",
+      "ok": true,
+      "tag": "Client log",
+      "margin_ms": null
+     },
+     {
+      "item": "full record with outcome.success false",
+      "expected": "20 of 20 runs",
+      "observed": "20 of 20 runs",
+      "ok": true,
+      "tag": "Client log",
+      "margin_ms": null
+     }
+    ]
+   },
+   "verdict": {
+    "A": "mismatch",
+    "B": "mismatch"
+   }
+  },
+  {
+   "setting": "chromium",
+   "cell": "S2",
+   "dataset": "docs/datasets/quic.md",
+   "runs": 20,
+   "sessions": [
+    "20261206T201038Z"
+   ],
+   "success": 20,
+   "errors": [],
+   "winners": {
+    "v6": 20,
+    "v4": 0,
+    "none": 0
+   },
+   "attempt_families": {
+    "v6": 20
+   },
+   "inter_family_observed_runs": 0,
+   "inter_family_ms": null,
+   "second_v6_attempt_runs": 0,
+   "second_v6_attempt_ms": null,
+   "setup_ms": {
+    "n": 20,
+    "median": 629.872,
+    "q1": 629.283,
+    "q3": 630.046,
+    "min": 627.949,
+    "max": 631.218
+   },
+   "excess_ms": {
+    "n": 20,
+    "median": 8.872,
+    "q1": 8.283,
+    "q3": 9.046,
+    "min": 6.949,
+    "max": 10.218
+   },
+   "dns_ms": {
+    "n": 20,
+    "median": 0.933,
+    "q1": 0.862,
+    "q3": 1.021,
+    "min": 0.817,
+    "max": 1.123
+   },
+   "rtt_ms": {
+    "v4": {
+     "n": 20,
+     "median": 20.9,
+     "q1": 20.8,
+     "q3": 20.95,
+     "min": 20.6,
+     "max": 21.25
+    },
+    "v6": {
+     "n": 20,
+     "median": 621.0,
+     "q1": 621.0,
+     "q3": 621.0,
+     "min": 621.0,
+     "max": 621.0
+    }
+   },
+   "initial_retransmissions_per_run": [
+    1
+   ],
+   "initial_retransmission_ms": [
+    {
+     "n": 20,
+     "median": 301.316,
+     "q1": 301.119,
+     "q3": 301.687,
+     "min": 300.462,
+     "max": 302.373
+    }
+   ],
+   "retry_vn_0rtt_packets": 0,
+   "hrr_runs": 0,
+   "resumption_checks_ok_runs": 20,
+   "enable_features_switch": [
+    "--enable-features=CDPScreenshotNewSurface"
+   ],
+   "hev3_netlog_events": {
+    "n": 20,
+    "median": 0.0,
+    "q1": 0.0,
+    "q3": 0.0,
+    "min": 0,
+    "max": 0
+   },
+   "hev3_consistent_runs": 20,
+   "client_s": {
+    "n": 20,
+    "median": 2.104,
+    "q1": 2.102,
+    "q3": 2.108,
+    "min": 2.096,
+    "max": 2.119
+   },
+   "icmp_errors": {
+    "sent on hl-ctlc (ICMP type 3 code 3)": 9,
+    "sent on hl-v6c (ICMPv6 type 1 code 4), after the client exit": 84
+   },
+   "icmp_error_runs_before_exit": 7,
+   "tcp_attempts": 0,
+   "dns_answer_ms": {
+    "A": {
+     "n": 20,
+     "median": -1.006,
+     "q1": -1.271,
+     "q3": -0.978,
+     "min": -2.034,
+     "max": -0.921
+    },
+    "AAAA": {
+     "n": 20,
+     "median": -1.073,
+     "q1": -1.344,
+     "q3": -1.032,
+     "min": -2.092,
+     "max": -0.976
+    },
+    "HTTPS": {
+     "n": 20,
+     "median": -1.347,
+     "q1": -1.59,
+     "q3": -1.301,
+     "min": -2.398,
+     "max": -1.25
+    }
+   },
+   "first_initial_after_answer_ms": {
+    "A": {
+     "n": 20,
+     "median": 1.006,
+     "q1": 0.978,
+     "q3": 1.271,
+     "min": 0.921,
+     "max": 2.034
+    },
+    "AAAA": {
+     "n": 20,
+     "median": 1.073,
+     "q1": 1.032,
+     "q3": 1.344,
+     "min": 0.976,
+     "max": 2.092
+    },
+    "HTTPS": {
+     "n": 20,
+     "median": 1.347,
+     "q1": 1.301,
+     "q3": 1.59,
+     "min": 1.25,
+     "max": 2.398
+    }
+   },
+   "aaaa_answer_after_client_exit_ms": {
+    "n": 20,
+    "median": -1395.76,
+    "q1": -1397.885,
+    "q3": -1392.626,
+    "min": -1414.455,
+    "max": -1389.982
+   },
+   "aaaa_answer_after_client_exit_runs": 0,
+   "checks": {
+    "A": [
+     {
+      "item": "winners v6/v4/none",
+      "expected": {
+       "v6": 0,
+       "v4": 20,
+       "none": 0
+      },
+      "observed": {
+       "v6": 20,
+       "v4": 0,
+       "none": 0
+      },
+      "ok": false,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "quic_inter_family_attempt_delay_ms",
+      "expected": "300.853 ± 10",
+      "observed": "not observed (only one family sent an Initial)",
+      "ok": false,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "second IPv6 attempt",
+      "expected": "at 250 ± 10 ms",
+      "observed": "none (one attempt per run)",
+      "ok": false,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "quic_setup_time_ms (median)",
+      "expected": "328.213 ± 5",
+      "observed": "629.872 (difference +301.659)",
+      "ok": false,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": -296.659
+     }
+    ],
+    "B": [
+     {
+      "item": "winners v6/v4/none",
+      "expected": {
+       "v6": 20,
+       "v4": 0,
+       "none": 0
+      },
+      "observed": {
+       "v6": 20,
+       "v4": 0,
+       "none": 0
+      },
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "quic_inter_family_attempt_delay_ms",
+      "expected": "not observed",
+      "observed": "not observed",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "second IPv6 attempt",
+      "expected": "none",
+      "observed": "none",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "quic_setup_time_ms (median)",
+      "expected": "627.365 ± 10",
+      "observed": "629.872 (difference +2.507)",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": 7.493
+     }
+    ]
+   },
+   "verdict": {
+    "A": "mismatch",
+    "B": "match"
+   }
+  },
+  {
+   "setting": "chromium",
+   "cell": "S3",
+   "dataset": "docs/datasets/quic.md",
+   "runs": 20,
+   "sessions": [
+    "20261206T201942Z"
+   ],
+   "success": 20,
+   "errors": [],
+   "winners": {
+    "v6": 20,
+    "v4": 0,
+    "none": 0
+   },
+   "attempt_families": {
+    "v6": 20
+   },
+   "inter_family_observed_runs": 0,
+   "inter_family_ms": null,
+   "second_v6_attempt_runs": 0,
+   "second_v6_attempt_ms": null,
+   "setup_ms": {
+    "n": 20,
+    "median": 180.094,
+    "q1": 179.152,
+    "q3": 180.507,
+    "min": 177.498,
+    "max": 181.746
+   },
+   "excess_ms": {
+    "n": 20,
+    "median": 9.094,
+    "q1": 8.152,
+    "q3": 9.508,
+    "min": 6.498,
+    "max": 10.746
+   },
+   "dns_ms": {
+    "n": 20,
+    "median": 0.905,
+    "q1": 0.84,
+    "q3": 0.999,
+    "min": 0.725,
+    "max": 1.209
+   },
+   "rtt_ms": {
+    "v4": {
+     "n": 20,
+     "median": 20.9,
+     "q1": 20.6,
+     "q3": 20.962,
+     "min": 20.6,
+     "max": 21.05
+    },
+    "v6": {
+     "n": 20,
+     "median": 171.0,
+     "q1": 171.0,
+     "q3": 171.0,
+     "min": 171.0,
+     "max": 171.0
+    }
+   },
+   "initial_retransmissions_per_run": [
+    0
+   ],
+   "initial_retransmission_ms": [],
+   "retry_vn_0rtt_packets": 0,
+   "hrr_runs": 0,
+   "resumption_checks_ok_runs": 20,
+   "enable_features_switch": [
+    "--enable-features=CDPScreenshotNewSurface"
+   ],
+   "hev3_netlog_events": {
+    "n": 20,
+    "median": 0.0,
+    "q1": 0.0,
+    "q3": 0.0,
+    "min": 0,
+    "max": 0
+   },
+   "hev3_consistent_runs": 20,
+   "client_s": {
+    "n": 20,
+    "median": 1.203,
+    "q1": 1.2,
+    "q3": 1.206,
+    "min": 1.191,
+    "max": 1.21
+   },
+   "icmp_errors": {
+    "sent on hl-ctlc (ICMP type 3 code 3)": 5,
+    "sent on hl-v6c (ICMPv6 type 1 code 4), after the client exit": 20
+   },
+   "icmp_error_runs_before_exit": 4,
+   "tcp_attempts": 0,
+   "dns_answer_ms": {
+    "A": {
+     "n": 20,
+     "median": -1.086,
+     "q1": -1.202,
+     "q3": -1.004,
+     "min": -1.343,
+     "max": -0.914
+    },
+    "AAAA": {
+     "n": 20,
+     "median": -1.148,
+     "q1": -1.243,
+     "q3": -1.062,
+     "min": -1.391,
+     "max": -0.975
+    },
+    "HTTPS": {
+     "n": 20,
+     "median": -1.412,
+     "q1": -1.533,
+     "q3": -1.322,
+     "min": -1.663,
+     "max": -1.248
+    }
+   },
+   "first_initial_after_answer_ms": {
+    "A": {
+     "n": 20,
+     "median": 1.086,
+     "q1": 1.004,
+     "q3": 1.202,
+     "min": 0.914,
+     "max": 1.343
+    },
+    "AAAA": {
+     "n": 20,
+     "median": 1.148,
+     "q1": 1.062,
+     "q3": 1.243,
+     "min": 0.975,
+     "max": 1.391
+    },
+    "HTTPS": {
+     "n": 20,
+     "median": 1.412,
+     "q1": 1.322,
+     "q3": 1.533,
+     "min": 1.248,
+     "max": 1.663
+    }
+   },
+   "aaaa_answer_after_client_exit_ms": {
+    "n": 20,
+    "median": -492.12,
+    "q1": -493.873,
+    "q3": -490.536,
+    "min": -501.141,
+    "max": -487.112
+   },
+   "aaaa_answer_after_client_exit_runs": 0,
+   "checks": {
+    "A": [
+     {
+      "item": "winners v6/v4/none",
+      "expected": {
+       "v6": 20,
+       "v4": 0,
+       "none": 0
+      },
+      "observed": {
+       "v6": 20,
+       "v4": 0,
+       "none": 0
+      },
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "quic_inter_family_attempt_delay_ms",
+      "expected": "not observed",
+      "observed": "not observed",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "second IPv6 attempt",
+      "expected": "none",
+      "observed": "none",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "quic_setup_time_ms (median)",
+      "expected": "177.525 ± 5",
+      "observed": "180.094 (difference +2.569)",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": 2.431
+     }
+    ],
+    "B": [
+     {
+      "item": "winners v6/v4/none",
+      "expected": {
+       "v6": 20,
+       "v4": 0,
+       "none": 0
+      },
+      "observed": {
+       "v6": 20,
+       "v4": 0,
+       "none": 0
+      },
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "quic_inter_family_attempt_delay_ms",
+      "expected": "not observed",
+      "observed": "not observed",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "second IPv6 attempt",
+      "expected": "none",
+      "observed": "none",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "quic_setup_time_ms (median)",
+      "expected": "177.525 ± 5",
+      "observed": "180.094 (difference +2.569)",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": 2.431
+     }
+    ]
+   },
+   "verdict": {
+    "A": "match",
+    "B": "match"
+   }
+  },
+  {
+   "setting": "chromium",
+   "cell": "S6",
+   "dataset": "docs/datasets/quic.md",
+   "runs": 20,
+   "sessions": [
+    "20261206T202652Z"
+   ],
+   "success": 20,
+   "errors": [],
+   "winners": {
+    "v6": 20,
+    "v4": 0,
+    "none": 0
+   },
+   "attempt_families": {
+    "v6": 20
+   },
+   "inter_family_observed_runs": 0,
+   "inter_family_ms": null,
+   "second_v6_attempt_runs": 0,
+   "second_v6_attempt_ms": null,
+   "setup_ms": {
+    "n": 20,
+    "median": 29.523,
+    "q1": 29.046,
+    "q3": 29.802,
+    "min": 28.473,
+    "max": 31.378
+   },
+   "excess_ms": {
+    "n": 20,
+    "median": 8.523,
+    "q1": 8.047,
+    "q3": 8.838,
+    "min": 7.473,
+    "max": 10.378
+   },
+   "dns_ms": {
+    "n": 20,
+    "median": 301.692,
+    "q1": 301.525,
+    "q3": 302.073,
+    "min": 301.024,
+    "max": 302.385
+   },
+   "rtt_ms": {
+    "v4": {
+     "n": 20,
+     "median": 20.9,
+     "q1": 20.675,
+     "q3": 20.962,
+     "min": 20.55,
+     "max": 21.15
+    },
+    "v6": {
+     "n": 20,
+     "median": 21.0,
+     "q1": 20.988,
+     "q3": 21.0,
+     "min": 20.85,
+     "max": 21.05
+    }
+   },
+   "initial_retransmissions_per_run": [
+    0
+   ],
+   "initial_retransmission_ms": [],
+   "retry_vn_0rtt_packets": 0,
+   "hrr_runs": 0,
+   "resumption_checks_ok_runs": 20,
+   "enable_features_switch": [
+    "--enable-features=CDPScreenshotNewSurface"
+   ],
+   "hev3_netlog_events": {
+    "n": 20,
+    "median": 0.0,
+    "q1": 0.0,
+    "q3": 0.0,
+    "min": 0,
+    "max": 0
+   },
+   "hev3_consistent_runs": 20,
+   "client_s": {
+    "n": 20,
+    "median": 1.204,
+    "q1": 1.201,
+    "q3": 1.209,
+    "min": 1.195,
+    "max": 1.215
+   },
+   "icmp_errors": {
+    "sent on hl-ctlc (ICMP type 3 code 3)": 11
+   },
+   "icmp_error_runs_before_exit": 8,
+   "tcp_attempts": 0,
+   "dns_answer_ms": {
+    "A": {
+     "n": 20,
+     "median": -302.87,
+     "q1": -303.275,
+     "q3": -302.453,
+     "min": -303.591,
+     "max": -301.548
+    },
+    "AAAA": {
+     "n": 20,
+     "median": -1.933,
+     "q1": -2.114,
+     "q3": -1.729,
+     "min": -2.421,
+     "max": -1.338
+    },
+    "HTTPS": {
+     "n": 20,
+     "median": -303.12,
+     "q1": -303.505,
+     "q3": -302.704,
+     "min": -303.837,
+     "max": -301.785
+    }
+   },
+   "first_initial_after_answer_ms": {
+    "A": {
+     "n": 20,
+     "median": 302.87,
+     "q1": 302.453,
+     "q3": 303.275,
+     "min": 301.548,
+     "max": 303.591
+    },
+    "AAAA": {
+     "n": 20,
+     "median": 1.933,
+     "q1": 1.729,
+     "q3": 2.114,
+     "min": 1.338,
+     "max": 2.421
+    },
+    "HTTPS": {
+     "n": 20,
+     "median": 303.12,
+     "q1": 302.704,
+     "q3": 303.505,
+     "min": 301.785,
+     "max": 303.837
+    }
+   },
+   "aaaa_answer_after_client_exit_ms": {
+    "n": 20,
+    "median": -193.417,
+    "q1": -196.469,
+    "q3": -190.928,
+    "min": -201.993,
+    "max": -187.529
+   },
+   "aaaa_answer_after_client_exit_runs": 0,
+   "checks": {
+    "A": [
+     {
+      "item": "winners v6/v4/none",
+      "expected": {
+       "v6": 20,
+       "v4": 0,
+       "none": 0
+      },
+      "observed": {
+       "v6": 20,
+       "v4": 0,
+       "none": 0
+      },
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "quic_inter_family_attempt_delay_ms",
+      "expected": "not observed",
+      "observed": "not observed",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "second IPv6 attempt",
+      "expected": "none",
+      "observed": "none",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "quic_setup_time_ms (median)",
+      "expected": "27.826 ± 5",
+      "observed": "29.523 (difference +1.697)",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": 3.303
+     },
+     {
+      "item": "S6: family of the first Initial",
+      "expected": "v6 in every run",
+      "observed": "v6 20",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "S6: first Initial after the AAAA answer",
+      "expected": "0–5 ms in every run",
+      "observed": "median 1.933, range 1.338–2.421; 0 of 20 runs outside",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": 1.338
+     }
+    ],
+    "B": [
+     {
+      "item": "winners v6/v4/none",
+      "expected": {
+       "v6": 20,
+       "v4": 0,
+       "none": 0
+      },
+      "observed": {
+       "v6": 20,
+       "v4": 0,
+       "none": 0
+      },
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "quic_inter_family_attempt_delay_ms",
+      "expected": "not observed",
+      "observed": "not observed",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "second IPv6 attempt",
+      "expected": "none",
+      "observed": "none",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "quic_setup_time_ms (median)",
+      "expected": "27.826 ± 5",
+      "observed": "29.523 (difference +1.697)",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": 3.303
+     },
+     {
+      "item": "S6: family of the first Initial",
+      "expected": "v6 in every run",
+      "observed": "v6 20",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "S6: first Initial after the AAAA answer",
+      "expected": "0–5 ms in every run",
+      "observed": "median 1.933, range 1.338–2.421; 0 of 20 runs outside",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": 1.338
+     }
+    ]
+   },
+   "verdict": {
+    "A": "match",
+    "B": "match"
+   }
+  },
+  {
+   "setting": "chromium@hev3",
+   "cell": "C0",
+   "dataset": "docs/datasets/quic-hev3.md",
+   "runs": 20,
+   "sessions": [
+    "20261206T203357Z"
+   ],
+   "success": 20,
+   "errors": [],
+   "winners": {
+    "v6": 20,
+    "v4": 0,
+    "none": 0
+   },
+   "attempt_families": {
+    "v6": 20
+   },
+   "inter_family_observed_runs": 0,
+   "inter_family_ms": null,
+   "second_v6_attempt_runs": 0,
+   "second_v6_attempt_ms": null,
+   "setup_ms": {
+    "n": 20,
+    "median": 27.572,
+    "q1": 27.25,
+    "q3": 27.898,
+    "min": 26.928,
+    "max": 29.109
+   },
+   "excess_ms": {
+    "n": 20,
+    "median": 6.514,
+    "q1": 6.369,
+    "q3": 6.817,
+    "min": 5.928,
+    "max": 8.059
+   },
+   "dns_ms": {
+    "n": 20,
+    "median": 0.964,
+    "q1": 0.844,
+    "q3": 0.988,
+    "min": 0.742,
+    "max": 1.232
+   },
+   "rtt_ms": {
+    "v4": {
+     "n": 20,
+     "median": 21.0,
+     "q1": 20.875,
+     "q3": 21.0,
+     "min": 20.55,
+     "max": 21.2
+    },
+    "v6": {
+     "n": 20,
+     "median": 21.0,
+     "q1": 20.988,
+     "q3": 21.05,
+     "min": 20.65,
+     "max": 21.3
+    }
+   },
+   "initial_retransmissions_per_run": [
+    0
+   ],
+   "initial_retransmission_ms": [],
+   "retry_vn_0rtt_packets": 0,
+   "hrr_runs": 0,
+   "resumption_checks_ok_runs": 20,
+   "enable_features_switch": [
+    "--enable-features=CDPScreenshotNewSurface,HappyEyeballsV3"
+   ],
+   "hev3_netlog_events": {
+    "n": 20,
+    "median": 78.0,
+    "q1": 78.0,
+    "q3": 78.0,
+    "min": 78,
+    "max": 78
+   },
+   "hev3_consistent_runs": 20,
+   "client_s": {
+    "n": 20,
+    "median": 0.897,
+    "q1": 0.893,
+    "q3": 0.902,
+    "min": 0.881,
+    "max": 0.927
+   },
+   "icmp_errors": {
+    "sent on hl-ctlc (ICMP type 3 code 3)": 8
+   },
+   "icmp_error_runs_before_exit": 8,
+   "tcp_attempts": 0,
+   "dns_answer_ms": {
+    "A": {
+     "n": 20,
+     "median": -1.006,
+     "q1": -1.157,
+     "q3": -0.928,
+     "min": -1.224,
+     "max": -0.848
+    },
+    "AAAA": {
+     "n": 20,
+     "median": -1.062,
+     "q1": -1.206,
+     "q3": -0.987,
+     "min": -1.266,
+     "max": -0.917
+    },
+    "HTTPS": {
+     "n": 20,
+     "median": -1.324,
+     "q1": -1.455,
+     "q3": -1.217,
+     "min": -1.544,
+     "max": -1.162
+    }
+   },
+   "first_initial_after_answer_ms": {
+    "A": {
+     "n": 20,
+     "median": 1.006,
+     "q1": 0.928,
+     "q3": 1.157,
+     "min": 0.848,
+     "max": 1.224
+    },
+    "AAAA": {
+     "n": 20,
+     "median": 1.062,
+     "q1": 0.987,
+     "q3": 1.206,
+     "min": 0.917,
+     "max": 1.266
+    },
+    "HTTPS": {
+     "n": 20,
+     "median": 1.324,
+     "q1": 1.217,
+     "q3": 1.455,
+     "min": 1.162,
+     "max": 1.544
+    }
+   },
+   "aaaa_answer_after_client_exit_ms": {
+    "n": 20,
+    "median": -188.058,
+    "q1": -191.733,
+    "q3": -185.978,
+    "min": -196.193,
+    "max": -170.465
+   },
+   "aaaa_answer_after_client_exit_runs": 0,
+   "checks": {
+    "A": [
+     {
+      "item": "winners v6/v4/none",
+      "expected": {
+       "v6": 20,
+       "v4": 0,
+       "none": 0
+      },
+      "observed": {
+       "v6": 20,
+       "v4": 0,
+       "none": 0
+      },
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "quic_inter_family_attempt_delay_ms",
+      "expected": "not observed",
+      "observed": "not observed",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "second IPv6 attempt",
+      "expected": "none",
+      "observed": "none",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "quic_setup_time_ms (median)",
+      "expected": "26.49 ± 5",
+      "observed": "27.572 (difference +1.082)",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": 3.918
+     }
+    ],
+    "B": [
+     {
+      "item": "winners v6/v4/none",
+      "expected": {
+       "v6": 20,
+       "v4": 0,
+       "none": 0
+      },
+      "observed": {
+       "v6": 20,
+       "v4": 0,
+       "none": 0
+      },
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "quic_inter_family_attempt_delay_ms",
+      "expected": "not observed",
+      "observed": "not observed",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "second IPv6 attempt",
+      "expected": "none",
+      "observed": "none",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "quic_setup_time_ms (median)",
+      "expected": "26.49 ± 5",
+      "observed": "27.572 (difference +1.082)",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": 3.918
+     }
+    ]
+   },
+   "verdict": {
+    "A": "match",
+    "B": "match"
+   }
+  },
+  {
+   "setting": "chromium@hev3",
+   "cell": "S1",
+   "dataset": "docs/datasets/quic-hev3.md",
+   "runs": 20,
+   "sessions": [
+    "20261206T204056Z"
+   ],
+   "success": 0,
+   "errors": [
+    "Page.goto: net::ERR_QUIC_PROTOCOL_ERROR at https://www.hl.test/chromium.html"
+   ],
+   "winners": {
+    "v6": 0,
+    "v4": 0,
+    "none": 20
+   },
+   "attempt_families": {
+    "v6": 20
+   },
+   "inter_family_observed_runs": 0,
+   "inter_family_ms": null,
+   "second_v6_attempt_runs": 0,
+   "second_v6_attempt_ms": null,
+   "setup_ms": null,
+   "excess_ms": null,
+   "dns_ms": {
+    "n": 20,
+    "median": 0.868,
+    "q1": 0.832,
+    "q3": 0.969,
+    "min": 0.76,
+    "max": 1.142
+   },
+   "rtt_ms": {
+    "v4": {
+     "n": 20,
+     "median": 20.95,
+     "q1": 20.862,
+     "q3": 21.0,
+     "min": 20.6,
+     "max": 21.0
+    },
+    "v6": null
+   },
+   "initial_retransmissions_per_run": [
+    3
+   ],
+   "initial_retransmission_ms": [
+    {
+     "n": 20,
+     "median": 301.038,
+     "q1": 300.808,
+     "q3": 301.531,
+     "min": 300.318,
+     "max": 302.622
+    },
+    {
+     "n": 20,
+     "median": 902.394,
+     "q1": 901.911,
+     "q3": 903.133,
+     "min": 900.656,
+     "max": 903.931
+    },
+    {
+     "n": 20,
+     "median": 2104.079,
+     "q1": 2103.447,
+     "q3": 2104.738,
+     "min": 2101.794,
+     "max": 2106.822
+    }
+   ],
+   "retry_vn_0rtt_packets": 0,
+   "hrr_runs": 0,
+   "resumption_checks_ok_runs": 20,
+   "enable_features_switch": [
+    "--enable-features=CDPScreenshotNewSurface,HappyEyeballsV3"
+   ],
+   "hev3_netlog_events": {
+    "n": 20,
+    "median": 112.0,
+    "q1": 112.0,
+    "q3": 112.0,
+    "min": 112,
+    "max": 112
+   },
+   "hev3_consistent_runs": 20,
+   "client_s": {
+    "n": 20,
+    "median": 4.848,
+    "q1": 4.837,
+    "q3": 4.874,
+    "min": 4.829,
+    "max": 4.887
+   },
+   "icmp_errors": {
+    "sent on hl-ctlc (ICMP type 3 code 3)": 3
+   },
+   "icmp_error_runs_before_exit": 3,
+   "tcp_attempts": 0,
+   "failed_load": {
+    "give_up_ms": {
+     "n": 20,
+     "median": 4000.837,
+     "q1": 4000.413,
+     "q3": 4001.071,
+     "min": 3999.627,
+     "max": 4002.443
+    },
+    "close_reasons": [
+     "client: 25:No recent network activity"
+    ],
+    "first_flight_datagrams": [
+     2
+    ],
+    "retransmission_gaps_ms": [
+     {
+      "n": 20,
+      "median": 300.991,
+      "q1": 300.755,
+      "q3": 301.466,
+      "min": 300.243,
+      "max": 302.575
+     },
+     {
+      "n": 20,
+      "median": 601.083,
+      "q1": 600.844,
+      "q3": 601.804,
+      "min": 600.175,
+      "max": 602.413
+     },
+     {
+      "n": 20,
+      "median": 1201.574,
+      "q1": 1201.243,
+      "q3": 1201.947,
+      "min": 1201.039,
+      "max": 1202.891
+     }
+    ]
+   },
+   "dns_answer_ms": {
+    "A": {
+     "n": 20,
+     "median": -1.099,
+     "q1": -1.219,
+     "q3": -0.958,
+     "min": -1.236,
+     "max": -0.666
+    },
+    "AAAA": {
+     "n": 20,
+     "median": -1.152,
+     "q1": -1.266,
+     "q3": -1.012,
+     "min": -1.293,
+     "max": -0.694
+    },
+    "HTTPS": {
+     "n": 20,
+     "median": -1.413,
+     "q1": -1.483,
+     "q3": -1.264,
+     "min": -1.58,
+     "max": -0.851
+    }
+   },
+   "first_initial_after_answer_ms": {
+    "A": {
+     "n": 20,
+     "median": 1.099,
+     "q1": 0.958,
+     "q3": 1.219,
+     "min": 0.666,
+     "max": 1.236
+    },
+    "AAAA": {
+     "n": 20,
+     "median": 1.152,
+     "q1": 1.012,
+     "q3": 1.266,
+     "min": 0.694,
+     "max": 1.293
+    },
+    "HTTPS": {
+     "n": 20,
+     "median": 1.413,
+     "q1": 1.264,
+     "q3": 1.483,
+     "min": 0.851,
+     "max": 1.58
+    }
+   },
+   "aaaa_answer_after_client_exit_ms": {
+    "n": 20,
+    "median": -4137.394,
+    "q1": -4160.715,
+    "q3": -4128.628,
+    "min": -4165.777,
+    "max": -4122.411
+   },
+   "aaaa_answer_after_client_exit_runs": 0,
+   "checks": {
+    "A": [
+     {
+      "item": "winners v6/v4/none",
+      "expected": {
+       "v6": 0,
+       "v4": 20,
+       "none": 0
+      },
+      "observed": {
+       "v6": 0,
+       "v4": 0,
+       "none": 20
+      },
+      "ok": false,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "quic_inter_family_attempt_delay_ms",
+      "expected": "300.949 ± 10",
+      "observed": "not observed (only one family sent an Initial)",
+      "ok": false,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "second IPv6 attempt",
+      "expected": "at 250 ± 10 ms",
+      "observed": "none (one attempt per run)",
+      "ok": false,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "quic_setup_time_ms (median)",
+      "expected": "329.693 ± 5",
+      "observed": "not observed (no run completed a handshake)",
+      "ok": false,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     }
+    ],
+    "B": [
+     {
+      "item": "winners v6/v4/none",
+      "expected": {
+       "v6": 0,
+       "v4": 0,
+       "none": 20
+      },
+      "observed": {
+       "v6": 0,
+       "v4": 0,
+       "none": 20
+      },
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "quic_inter_family_attempt_delay_ms",
+      "expected": "not observed",
+      "observed": "not observed",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "second IPv6 attempt",
+      "expected": "none",
+      "observed": "none",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "one attempt: IPv6 only, one source port, one original DCID",
+      "expected": "20 of 20 runs",
+      "observed": "20 of 20 runs",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "first flight: one or two Initial datagrams",
+      "expected": "1 or 2",
+      "observed": [
+       2
+      ],
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "retransmissions repeat the ClientHello's CRYPTO offsets",
+      "expected": "20 of 20 runs",
+      "observed": "20 of 20 runs",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "gaps between retransmission flights do not shrink",
+      "expected": "20 of 20 runs",
+      "observed": "20 of 20 runs",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "no server packet",
+      "expected": "0",
+      "observed": 0,
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "no ICMP error",
+      "expected": "none in any run",
+      "observed": "ICMP errors in 3 of 20 runs, 0 of them on the QUIC path (hl-v4c, hl-v6c)",
+      "ok": false,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "no IPv4 Initial",
+      "expected": "0",
+      "observed": 0,
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "no TCP SYN",
+      "expected": "0",
+      "observed": 0,
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "last client packet after the first Initial (give-up)",
+      "expected": "4000–11000 ms in every run",
+      "observed": "median 4000.837, range 3999.627–4002.443; 1 of 20 runs outside (3999.627)",
+      "ok": false,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": -0.373
+     },
+     {
+      "item": "navigation error net::ERR_QUIC_PROTOCOL_ERROR",
+      "expected": "20 of 20 runs",
+      "observed": "20 of 20 runs",
+      "ok": true,
+      "tag": "Client log",
+      "margin_ms": null
+     },
+     {
+      "item": "error before the 60 s navigation limit (client process time)",
+      "expected": "< 60 s",
+      "observed": "max 4.887 s",
+      "ok": true,
+      "tag": "Client log",
+      "margin_ms": null
+     },
+     {
+      "item": "full record with outcome.success false",
+      "expected": "20 of 20 runs",
+      "observed": "20 of 20 runs",
+      "ok": true,
+      "tag": "Client log",
+      "margin_ms": null
+     }
+    ]
+   },
+   "verdict": {
+    "A": "mismatch",
+    "B": "mismatch"
+   }
+  },
+  {
+   "setting": "chromium@hev3",
+   "cell": "S2",
+   "dataset": "docs/datasets/quic-hev3.md",
+   "runs": 20,
+   "sessions": [
+    "20261206T205559Z",
+    "20261207T044721Z"
+   ],
+   "success": 20,
+   "errors": [],
+   "winners": {
+    "v6": 20,
+    "v4": 0,
+    "none": 0
+   },
+   "attempt_families": {
+    "v6": 20
+   },
+   "inter_family_observed_runs": 0,
+   "inter_family_ms": null,
+   "second_v6_attempt_runs": 0,
+   "second_v6_attempt_ms": null,
+   "setup_ms": {
+    "n": 20,
+    "median": 627.601,
+    "q1": 626.943,
+    "q3": 628.674,
+    "min": 626.347,
+    "max": 630.64
+   },
+   "excess_ms": {
+    "n": 20,
+    "median": 6.628,
+    "q1": 6.466,
+    "q3": 7.746,
+    "min": 5.492,
+    "max": 9.64
+   },
+   "dns_ms": {
+    "n": 20,
+    "median": 0.867,
+    "q1": 0.745,
+    "q3": 1.069,
+    "min": 0.476,
+    "max": 1.261
+   },
+   "rtt_ms": {
+    "v4": {
+     "n": 20,
+     "median": 20.75,
+     "q1": 20.3,
+     "q3": 21.1,
+     "min": 20.1,
+     "max": 21.5
+    },
+    "v6": {
+     "n": 20,
+     "median": 621.0,
+     "q1": 620.875,
+     "q3": 621.0,
+     "min": 620.0,
+     "max": 621.0
+    }
+   },
+   "initial_retransmissions_per_run": [
+    1
+   ],
+   "initial_retransmission_ms": [
+    {
+     "n": 20,
+     "median": 301.009,
+     "q1": 300.775,
+     "q3": 301.238,
+     "min": 300.416,
+     "max": 303.593
+    }
+   ],
+   "retry_vn_0rtt_packets": 0,
+   "hrr_runs": 0,
+   "resumption_checks_ok_runs": 20,
+   "enable_features_switch": [
+    "--enable-features=CDPScreenshotNewSurface,HappyEyeballsV3"
+   ],
+   "hev3_netlog_events": {
+    "n": 20,
+    "median": 95.0,
+    "q1": 95.0,
+    "q3": 95.0,
+    "min": 93,
+    "max": 95
+   },
+   "hev3_consistent_runs": 20,
+   "client_s": {
+    "n": 20,
+    "median": 2.058,
+    "q1": 2.034,
+    "q3": 2.101,
+    "min": 1.942,
+    "max": 2.137
+   },
+   "icmp_errors": {
+    "sent on hl-ctlc (ICMP type 3 code 3)": 6,
+    "sent on hl-v6c (ICMPv6 type 1 code 4), after the client exit": 82
+   },
+   "icmp_error_runs_before_exit": 6,
+   "tcp_attempts": 0,
+   "dns_answer_ms": {
+    "A": {
+     "n": 20,
+     "median": -1.036,
+     "q1": -1.191,
+     "q3": -0.937,
+     "min": -1.595,
+     "max": -0.87
+    },
+    "AAAA": {
+     "n": 20,
+     "median": -1.072,
+     "q1": -1.24,
+     "q3": -0.981,
+     "min": -1.625,
+     "max": -0.897
+    },
+    "HTTPS": {
+     "n": 20,
+     "median": -1.29,
+     "q1": -1.466,
+     "q3": -1.169,
+     "min": -1.801,
+     "max": -1.03
+    }
+   },
+   "first_initial_after_answer_ms": {
+    "A": {
+     "n": 20,
+     "median": 1.036,
+     "q1": 0.937,
+     "q3": 1.191,
+     "min": 0.87,
+     "max": 1.595
+    },
+    "AAAA": {
+     "n": 20,
+     "median": 1.072,
+     "q1": 0.981,
+     "q3": 1.24,
+     "min": 0.897,
+     "max": 1.625
+    },
+    "HTTPS": {
+     "n": 20,
+     "median": 1.29,
+     "q1": 1.169,
+     "q3": 1.466,
+     "min": 1.03,
+     "max": 1.801
+    }
+   },
+   "aaaa_answer_after_client_exit_ms": {
+    "n": 20,
+    "median": -1390.814,
+    "q1": -1398.306,
+    "q3": -1388.57,
+    "min": -1432.869,
+    "max": -1366.498
+   },
+   "aaaa_answer_after_client_exit_runs": 0,
+   "checks": {
+    "A": [
+     {
+      "item": "winners v6/v4/none",
+      "expected": {
+       "v6": 0,
+       "v4": 20,
+       "none": 0
+      },
+      "observed": {
+       "v6": 20,
+       "v4": 0,
+       "none": 0
+      },
+      "ok": false,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "quic_inter_family_attempt_delay_ms",
+      "expected": "300.853 ± 10",
+      "observed": "not observed (only one family sent an Initial)",
+      "ok": false,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "second IPv6 attempt",
+      "expected": "at 250 ± 10 ms",
+      "observed": "none (one attempt per run)",
+      "ok": false,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "quic_setup_time_ms (median)",
+      "expected": "328.213 ± 5",
+      "observed": "627.601 (difference +299.388)",
+      "ok": false,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": -294.388
+     }
+    ],
+    "B": [
+     {
+      "item": "winners v6/v4/none",
+      "expected": {
+       "v6": 20,
+       "v4": 0,
+       "none": 0
+      },
+      "observed": {
+       "v6": 20,
+       "v4": 0,
+       "none": 0
+      },
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "quic_inter_family_attempt_delay_ms",
+      "expected": "not observed",
+      "observed": "not observed",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "second IPv6 attempt",
+      "expected": "none",
+      "observed": "none",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "quic_setup_time_ms (median)",
+      "expected": "627.365 ± 10",
+      "observed": "627.601 (difference +0.236)",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": 9.764
+     }
+    ]
+   },
+   "verdict": {
+    "A": "mismatch",
+    "B": "match"
+   }
+  },
+  {
+   "setting": "chromium@hev3",
+   "cell": "S3",
+   "dataset": "docs/datasets/quic-hev3.md",
+   "runs": 20,
+   "sessions": [
+    "20261207T045556Z"
+   ],
+   "success": 20,
+   "errors": [],
+   "winners": {
+    "v6": 20,
+    "v4": 0,
+    "none": 0
+   },
+   "attempt_families": {
+    "v6": 20
+   },
+   "inter_family_observed_runs": 0,
+   "inter_family_ms": null,
+   "second_v6_attempt_runs": 0,
+   "second_v6_attempt_ms": null,
+   "setup_ms": {
+    "n": 20,
+    "median": 177.813,
+    "q1": 176.831,
+    "q3": 178.473,
+    "min": 175.648,
+    "max": 179.063
+   },
+   "excess_ms": {
+    "n": 20,
+    "median": 7.239,
+    "q1": 6.273,
+    "q3": 8.008,
+    "min": 5.015,
+    "max": 8.866
+   },
+   "dns_ms": {
+    "n": 20,
+    "median": 0.855,
+    "q1": 0.781,
+    "q3": 1.091,
+    "min": 0.468,
+    "max": 1.467
+   },
+   "rtt_ms": {
+    "v4": {
+     "n": 20,
+     "median": 20.5,
+     "q1": 20.238,
+     "q3": 20.762,
+     "min": 20.1,
+     "max": 21.45
+    },
+    "v6": {
+     "n": 20,
+     "median": 170.75,
+     "q1": 170.0,
+     "q3": 171.0,
+     "min": 170.0,
+     "max": 171.0
+    }
+   },
+   "initial_retransmissions_per_run": [
+    0
+   ],
+   "initial_retransmission_ms": [],
+   "retry_vn_0rtt_packets": 0,
+   "hrr_runs": 0,
+   "resumption_checks_ok_runs": 20,
+   "enable_features_switch": [
+    "--enable-features=CDPScreenshotNewSurface,HappyEyeballsV3"
+   ],
+   "hev3_netlog_events": {
+    "n": 20,
+    "median": 78.0,
+    "q1": 78.0,
+    "q3": 78.0,
+    "min": 78,
+    "max": 78
+   },
+   "hev3_consistent_runs": 20,
+   "client_s": {
+    "n": 20,
+    "median": 1.158,
+    "q1": 1.129,
+    "q3": 1.164,
+    "min": 0.986,
+    "max": 1.22
+   },
+   "icmp_errors": {
+    "sent on hl-ctlc (ICMP type 3 code 3)": 2,
+    "sent on hl-v6c (ICMPv6 type 1 code 4), after the client exit": 20
+   },
+   "icmp_error_runs_before_exit": 2,
+   "tcp_attempts": 0,
+   "dns_answer_ms": {
+    "A": {
+     "n": 20,
+     "median": -0.971,
+     "q1": -1.086,
+     "q3": -0.884,
+     "min": -1.432,
+     "max": -0.682
+    },
+    "AAAA": {
+     "n": 20,
+     "median": -1.026,
+     "q1": -1.122,
+     "q3": -0.914,
+     "min": -1.465,
+     "max": -0.711
+    },
+    "HTTPS": {
+     "n": 20,
+     "median": -1.281,
+     "q1": -1.406,
+     "q3": -1.081,
+     "min": -1.728,
+     "max": -0.862
+    }
+   },
+   "first_initial_after_answer_ms": {
+    "A": {
+     "n": 20,
+     "median": 0.971,
+     "q1": 0.884,
+     "q3": 1.086,
+     "min": 0.682,
+     "max": 1.432
+    },
+    "AAAA": {
+     "n": 20,
+     "median": 1.026,
+     "q1": 0.914,
+     "q3": 1.122,
+     "min": 0.711,
+     "max": 1.465
+    },
+    "HTTPS": {
+     "n": 20,
+     "median": 1.281,
+     "q1": 1.081,
+     "q3": 1.406,
+     "min": 0.862,
+     "max": 1.728
+    }
+   },
+   "aaaa_answer_after_client_exit_ms": {
+    "n": 20,
+    "median": -483.752,
+    "q1": -489.402,
+    "q3": -460.768,
+    "min": -491.804,
+    "max": -452.641
+   },
+   "aaaa_answer_after_client_exit_runs": 0,
+   "checks": {
+    "A": [
+     {
+      "item": "winners v6/v4/none",
+      "expected": {
+       "v6": 20,
+       "v4": 0,
+       "none": 0
+      },
+      "observed": {
+       "v6": 20,
+       "v4": 0,
+       "none": 0
+      },
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "quic_inter_family_attempt_delay_ms",
+      "expected": "not observed",
+      "observed": "not observed",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "second IPv6 attempt",
+      "expected": "none",
+      "observed": "none",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "quic_setup_time_ms (median)",
+      "expected": "177.525 ± 5",
+      "observed": "177.813 (difference +0.288)",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": 4.712
+     }
+    ],
+    "B": [
+     {
+      "item": "winners v6/v4/none",
+      "expected": {
+       "v6": 20,
+       "v4": 0,
+       "none": 0
+      },
+      "observed": {
+       "v6": 20,
+       "v4": 0,
+       "none": 0
+      },
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "quic_inter_family_attempt_delay_ms",
+      "expected": "not observed",
+      "observed": "not observed",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "second IPv6 attempt",
+      "expected": "none",
+      "observed": "none",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "quic_setup_time_ms (median)",
+      "expected": "177.525 ± 5",
+      "observed": "177.813 (difference +0.288)",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": 4.712
+     }
+    ]
+   },
+   "verdict": {
+    "A": "match",
+    "B": "match"
+   }
+  },
+  {
+   "setting": "chromium@hev3",
+   "cell": "S6",
+   "dataset": "docs/datasets/quic-hev3.md",
+   "runs": 20,
+   "sessions": [
+    "20261207T050305Z"
+   ],
+   "success": 20,
+   "errors": [],
+   "winners": {
+    "v6": 0,
+    "v4": 20,
+    "none": 0
+   },
+   "attempt_families": {
+    "v4": 20
+   },
+   "inter_family_observed_runs": 0,
+   "inter_family_ms": null,
+   "second_v6_attempt_runs": 0,
+   "second_v6_attempt_ms": null,
+   "setup_ms": {
+    "n": 20,
+    "median": 27.29,
+    "q1": 26.928,
+    "q3": 27.69,
+    "min": 25.665,
+    "max": 28.723
+   },
+   "excess_ms": {
+    "n": 20,
+    "median": 6.492,
+    "q1": 5.998,
+    "q3": 7.193,
+    "min": 5.409,
+    "max": 7.646
+   },
+   "dns_ms": {
+    "n": 20,
+    "median": 301.775,
+    "q1": 301.533,
+    "q3": 302.029,
+    "min": 301.052,
+    "max": 303.349
+   },
+   "rtt_ms": {
+    "v4": {
+     "n": 20,
+     "median": 20.85,
+     "q1": 20.188,
+     "q3": 21.1,
+     "min": 20.1,
+     "max": 21.15
+    },
+    "v6": {
+     "n": 20,
+     "median": 20.725,
+     "q1": 20.2,
+     "q3": 20.9,
+     "min": 20.1,
+     "max": 21.15
+    }
+   },
+   "initial_retransmissions_per_run": [
+    0
+   ],
+   "initial_retransmission_ms": [],
+   "retry_vn_0rtt_packets": 0,
+   "hrr_runs": 0,
+   "resumption_checks_ok_runs": 20,
+   "enable_features_switch": [
+    "--enable-features=CDPScreenshotNewSurface,HappyEyeballsV3"
+   ],
+   "hev3_netlog_events": {
+    "n": 20,
+    "median": 76.0,
+    "q1": 76.0,
+    "q3": 76.0,
+    "min": 76,
+    "max": 76
+   },
+   "hev3_consistent_runs": 20,
+   "client_s": {
+    "n": 20,
+    "median": 0.903,
+    "q1": 0.879,
+    "q3": 0.924,
+    "min": 0.784,
+    "max": 1.236
+   },
+   "icmp_errors": {
+    "sent on hl-ctlc (ICMP type 3 code 3)": 1,
+    "sent on hl-ctlc (ICMP type 3 code 3), after the client exit": 20
+   },
+   "icmp_error_runs_before_exit": 1,
+   "tcp_attempts": 0,
+   "dns_answer_ms": {
+    "A": {
+     "n": 20,
+     "median": -52.164,
+     "q1": -52.247,
+     "q3": -51.869,
+     "min": -52.625,
+     "max": -51.309
+    },
+    "AAAA": {
+     "n": 20,
+     "median": 248.851,
+     "q1": 248.506,
+     "q3": 249.09,
+     "min": 247.807,
+     "max": 250.46
+    },
+    "HTTPS": {
+     "n": 20,
+     "median": -52.365,
+     "q1": -52.458,
+     "q3": -52.146,
+     "min": -52.827,
+     "max": -51.534
+    }
+   },
+   "first_initial_after_answer_ms": {
+    "A": {
+     "n": 20,
+     "median": 52.164,
+     "q1": 51.869,
+     "q3": 52.247,
+     "min": 51.309,
+     "max": 52.625
+    },
+    "AAAA": {
+     "n": 20,
+     "median": -248.851,
+     "q1": -249.09,
+     "q3": -248.506,
+     "min": -250.46,
+     "max": -247.807
+    },
+    "HTTPS": {
+     "n": 20,
+     "median": 52.365,
+     "q1": 52.146,
+     "q3": 52.458,
+     "min": 51.534,
+     "max": 52.827
+    }
+   },
+   "aaaa_answer_after_client_exit_ms": {
+    "n": 20,
+    "median": 61.203,
+    "q1": 58.311,
+    "q3": 66.944,
+    "min": 40.251,
+    "max": 95.126
+   },
+   "aaaa_answer_after_client_exit_runs": 20,
+   "checks": {
+    "A": [
+     {
+      "item": "winners v6/v4/none",
+      "expected": {
+       "v6": 20,
+       "v4": 0,
+       "none": 0
+      },
+      "observed": {
+       "v6": 0,
+       "v4": 20,
+       "none": 0
+      },
+      "ok": false,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "quic_inter_family_attempt_delay_ms",
+      "expected": "not observed",
+      "observed": "not observed",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "second IPv6 attempt",
+      "expected": "none",
+      "observed": "none",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "quic_setup_time_ms (median)",
+      "expected": "27.826 ± 5",
+      "observed": "27.29 (difference -0.536)",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": 4.464
+     },
+     {
+      "item": "S6: family of the first Initial",
+      "expected": "v6 in every run",
+      "observed": "v4 20",
+      "ok": false,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "S6: first Initial after the AAAA answer",
+      "expected": "0–5 ms in every run",
+      "observed": "median -248.851, range -250.460–-247.807; 20 of 20 runs outside (-250.460, -249.278, -249.256, -249.164, -249.136, -249.075, -248.982, -248.962, -248.962, -248.898, -248.803, -248.697, -248.667, -248.617, -248.545, -248.388, -248.363, -248.312, -247.985, -247.807)",
+      "ok": false,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": -250.46
+     }
+    ],
+    "B": [
+     {
+      "item": "winners v6/v4/none",
+      "expected": {
+       "v6": 0,
+       "v4": 20,
+       "none": 0
+      },
+      "observed": {
+       "v6": 0,
+       "v4": 20,
+       "none": 0
+      },
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "quic_inter_family_attempt_delay_ms",
+      "expected": "not observed",
+      "observed": "not observed",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "second IPv6 attempt",
+      "expected": "none",
+      "observed": "none",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "quic_setup_time_ms (median)",
+      "expected": "26.49 ± 5",
+      "observed": "27.29 (difference +0.800)",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": 4.2
+     },
+     {
+      "item": "S6: family of the first Initial",
+      "expected": "v4 in every run",
+      "observed": "v4 20",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": null
+     },
+     {
+      "item": "S6: first Initial after the A answer",
+      "expected": "45–60 ms in every run",
+      "observed": "median 52.164, range 51.309–52.625; 0 of 20 runs outside",
+      "ok": true,
+      "tag": "Packet-level (pcap)",
+      "margin_ms": 6.309
+     }
+    ]
+   },
+   "verdict": {
+    "A": "mismatch",
+    "B": "match"
+   }
+  }
+ ],
+ "mismatches": [
+  {
+   "setting": "chromium",
+   "cell": "S1",
+   "hypothesis": "A",
+   "item": "winners v6/v4/none",
+   "expected": {
+    "v6": 0,
+    "v4": 20,
+    "none": 0
+   },
+   "observed": {
+    "v6": 0,
+    "v4": 0,
+    "none": 20
+   },
+   "ok": false,
+   "tag": "Packet-level (pcap)",
+   "margin_ms": null
+  },
+  {
+   "setting": "chromium",
+   "cell": "S1",
+   "hypothesis": "A",
+   "item": "quic_inter_family_attempt_delay_ms",
+   "expected": "300.949 ± 10",
+   "observed": "not observed (only one family sent an Initial)",
+   "ok": false,
+   "tag": "Packet-level (pcap)",
+   "margin_ms": null
+  },
+  {
+   "setting": "chromium",
+   "cell": "S1",
+   "hypothesis": "A",
+   "item": "second IPv6 attempt",
+   "expected": "at 250 ± 10 ms",
+   "observed": "none (one attempt per run)",
+   "ok": false,
+   "tag": "Packet-level (pcap)",
+   "margin_ms": null
+  },
+  {
+   "setting": "chromium",
+   "cell": "S1",
+   "hypothesis": "A",
+   "item": "quic_setup_time_ms (median)",
+   "expected": "329.693 ± 5",
+   "observed": "not observed (no run completed a handshake)",
+   "ok": false,
+   "tag": "Packet-level (pcap)",
+   "margin_ms": null
+  },
+  {
+   "setting": "chromium",
+   "cell": "S1",
+   "hypothesis": "B",
+   "item": "no ICMP error",
+   "expected": "none in any run",
+   "observed": "ICMP errors in 7 of 20 runs, 0 of them on the QUIC path (hl-v4c, hl-v6c)",
+   "ok": false,
+   "tag": "Packet-level (pcap)",
+   "margin_ms": null
+  },
+  {
+   "setting": "chromium",
+   "cell": "S1",
+   "hypothesis": "B",
+   "item": "last client packet after the first Initial (give-up)",
+   "expected": "4000–11000 ms in every run",
+   "observed": "median 4000.609, range 3999.857–4001.878; 1 of 20 runs outside (3999.857)",
+   "ok": false,
+   "tag": "Packet-level (pcap)",
+   "margin_ms": -0.143
+  },
+  {
+   "setting": "chromium",
+   "cell": "S2",
+   "hypothesis": "A",
+   "item": "winners v6/v4/none",
+   "expected": {
+    "v6": 0,
+    "v4": 20,
+    "none": 0
+   },
+   "observed": {
+    "v6": 20,
+    "v4": 0,
+    "none": 0
+   },
+   "ok": false,
+   "tag": "Packet-level (pcap)",
+   "margin_ms": null
+  },
+  {
+   "setting": "chromium",
+   "cell": "S2",
+   "hypothesis": "A",
+   "item": "quic_inter_family_attempt_delay_ms",
+   "expected": "300.853 ± 10",
+   "observed": "not observed (only one family sent an Initial)",
+   "ok": false,
+   "tag": "Packet-level (pcap)",
+   "margin_ms": null
+  },
+  {
+   "setting": "chromium",
+   "cell": "S2",
+   "hypothesis": "A",
+   "item": "second IPv6 attempt",
+   "expected": "at 250 ± 10 ms",
+   "observed": "none (one attempt per run)",
+   "ok": false,
+   "tag": "Packet-level (pcap)",
+   "margin_ms": null
+  },
+  {
+   "setting": "chromium",
+   "cell": "S2",
+   "hypothesis": "A",
+   "item": "quic_setup_time_ms (median)",
+   "expected": "328.213 ± 5",
+   "observed": "629.872 (difference +301.659)",
+   "ok": false,
+   "tag": "Packet-level (pcap)",
+   "margin_ms": -296.659
+  },
+  {
+   "setting": "chromium@hev3",
+   "cell": "S1",
+   "hypothesis": "A",
+   "item": "winners v6/v4/none",
+   "expected": {
+    "v6": 0,
+    "v4": 20,
+    "none": 0
+   },
+   "observed": {
+    "v6": 0,
+    "v4": 0,
+    "none": 20
+   },
+   "ok": false,
+   "tag": "Packet-level (pcap)",
+   "margin_ms": null
+  },
+  {
+   "setting": "chromium@hev3",
+   "cell": "S1",
+   "hypothesis": "A",
+   "item": "quic_inter_family_attempt_delay_ms",
+   "expected": "300.949 ± 10",
+   "observed": "not observed (only one family sent an Initial)",
+   "ok": false,
+   "tag": "Packet-level (pcap)",
+   "margin_ms": null
+  },
+  {
+   "setting": "chromium@hev3",
+   "cell": "S1",
+   "hypothesis": "A",
+   "item": "second IPv6 attempt",
+   "expected": "at 250 ± 10 ms",
+   "observed": "none (one attempt per run)",
+   "ok": false,
+   "tag": "Packet-level (pcap)",
+   "margin_ms": null
+  },
+  {
+   "setting": "chromium@hev3",
+   "cell": "S1",
+   "hypothesis": "A",
+   "item": "quic_setup_time_ms (median)",
+   "expected": "329.693 ± 5",
+   "observed": "not observed (no run completed a handshake)",
+   "ok": false,
+   "tag": "Packet-level (pcap)",
+   "margin_ms": null
+  },
+  {
+   "setting": "chromium@hev3",
+   "cell": "S1",
+   "hypothesis": "B",
+   "item": "no ICMP error",
+   "expected": "none in any run",
+   "observed": "ICMP errors in 3 of 20 runs, 0 of them on the QUIC path (hl-v4c, hl-v6c)",
+   "ok": false,
+   "tag": "Packet-level (pcap)",
+   "margin_ms": null
+  },
+  {
+   "setting": "chromium@hev3",
+   "cell": "S1",
+   "hypothesis": "B",
+   "item": "last client packet after the first Initial (give-up)",
+   "expected": "4000–11000 ms in every run",
+   "observed": "median 4000.837, range 3999.627–4002.443; 1 of 20 runs outside (3999.627)",
+   "ok": false,
+   "tag": "Packet-level (pcap)",
+   "margin_ms": -0.373
+  },
+  {
+   "setting": "chromium@hev3",
+   "cell": "S2",
+   "hypothesis": "A",
+   "item": "winners v6/v4/none",
+   "expected": {
+    "v6": 0,
+    "v4": 20,
+    "none": 0
+   },
+   "observed": {
+    "v6": 20,
+    "v4": 0,
+    "none": 0
+   },
+   "ok": false,
+   "tag": "Packet-level (pcap)",
+   "margin_ms": null
+  },
+  {
+   "setting": "chromium@hev3",
+   "cell": "S2",
+   "hypothesis": "A",
+   "item": "quic_inter_family_attempt_delay_ms",
+   "expected": "300.853 ± 10",
+   "observed": "not observed (only one family sent an Initial)",
+   "ok": false,
+   "tag": "Packet-level (pcap)",
+   "margin_ms": null
+  },
+  {
+   "setting": "chromium@hev3",
+   "cell": "S2",
+   "hypothesis": "A",
+   "item": "second IPv6 attempt",
+   "expected": "at 250 ± 10 ms",
+   "observed": "none (one attempt per run)",
+   "ok": false,
+   "tag": "Packet-level (pcap)",
+   "margin_ms": null
+  },
+  {
+   "setting": "chromium@hev3",
+   "cell": "S2",
+   "hypothesis": "A",
+   "item": "quic_setup_time_ms (median)",
+   "expected": "328.213 ± 5",
+   "observed": "627.601 (difference +299.388)",
+   "ok": false,
+   "tag": "Packet-level (pcap)",
+   "margin_ms": -294.388
+  },
+  {
+   "setting": "chromium@hev3",
+   "cell": "S6",
+   "hypothesis": "A",
+   "item": "winners v6/v4/none",
+   "expected": {
+    "v6": 20,
+    "v4": 0,
+    "none": 0
+   },
+   "observed": {
+    "v6": 0,
+    "v4": 20,
+    "none": 0
+   },
+   "ok": false,
+   "tag": "Packet-level (pcap)",
+   "margin_ms": null
+  },
+  {
+   "setting": "chromium@hev3",
+   "cell": "S6",
+   "hypothesis": "A",
+   "item": "S6: family of the first Initial",
+   "expected": "v6 in every run",
+   "observed": "v4 20",
+   "ok": false,
+   "tag": "Packet-level (pcap)",
+   "margin_ms": null
+  },
+  {
+   "setting": "chromium@hev3",
+   "cell": "S6",
+   "hypothesis": "A",
+   "item": "S6: first Initial after the AAAA answer",
+   "expected": "0–5 ms in every run",
+   "observed": "median -248.851, range -250.460–-247.807; 20 of 20 runs outside (-250.460, -249.278, -249.256, -249.164, -249.136, -249.075, -248.982, -248.962, -248.962, -248.898, -248.803, -248.697, -248.667, -248.617, -248.545, -248.388, -248.363, -248.312, -247.985, -247.807)",
+   "ok": false,
+   "tag": "Packet-level (pcap)",
+   "margin_ms": -250.46
+  }
+ ],
+ "near_misses": []
+}
