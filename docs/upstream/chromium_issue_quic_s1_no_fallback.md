@@ -13,17 +13,18 @@
 All of this is **with QUIC forced by a test flag** (`--origin-to-force-quic-on=www.hl.test:443`).
 The test host has both an A and an AAAA record, and the server offers HTTP/3 only. Every packet to
 the IPv6 address is silently dropped, and the IPv4 path works. The client-side packet capture
-shows the same pattern in 20 of 20 runs:
+shows the same pattern in 20 of 20 runs [Packet-level (pcap)]:
 
 1. One QUIC connection attempt to the IPv6 address: one source port and one original DCID.
 2. The ClientHello is retransmitted at about 0.3, 0.9 and 2.1 s.
 3. At about 4.0 s the client sends an Initial carrying CONNECTION_CLOSE, and the attempt ends.
 4. **No Initial to the IPv4 address** is sent at any point, and no TCP SYN either.
 
-The page load fails with `net::ERR_QUIC_PROTOCOL_ERROR`.
+The page load fails with `net::ERR_QUIC_PROTOCOL_ERROR`. [Client log]
 
 The same client, over TCP + TLS in the same lab with the same IPv6 blackhole, sent an IPv4 SYN
-about 301 ms after its first IPv6 SYN and loaded the page in 20 of 20 runs.
+about 301 ms after its first IPv6 SYN [Packet-level (pcap)] and loaded the page in 20 of 20 runs
+[Client log].
 
 We report only what the packets and the NetLog show. We make no claim about how Chromium is built
 inside or what it is meant to do with this flag. We are asking whether the absence of an IPv4
@@ -38,9 +39,9 @@ attempt is intended when QUIC is forced.
   fresh browser process and a fresh temporary profile.
 - **OS:** Ubuntu, Linux 7.0.0-43-generic x86_64.
 - **Field trials:** none. `--disable-field-trial-config` is present, and the NetLog lists no active
-  field trials.
+  field trials. [Client log]
 - **HappyEyeballsV3:** left at its default. The NetLog has no `HTTP_STREAM_POOL_*` event in any of
-  the 20 runs.
+  the 20 runs. [Client log]
 - **Switches we set ourselves:**
   - `--origin-to-force-quic-on=www.hl.test:443`
   - `--disable-features=…,DnsOverHttps`: Playwright's own list with `DnsOverHttps` added
@@ -79,12 +80,12 @@ chrome --disable-field-trial-config --disable-background-networking --disable-ba
 - **URL:** `https://www.hl.test/chromium.html`.
 - **DNS:** a local authoritative server. `www.hl.test` has A 192.0.2.2 and AAAA 2001:db8:28:6::2,
   TTL 0. It answers the HTTPS (type 65) query with NOERROR and no records.
-- **Client log:** the NetLog's DNS result for run 1 lists both addresses, IPv6 first.
+- **Resolution:** the NetLog's DNS result for run 1 lists both addresses, IPv6 first. [Client log]
 - **Baseline:** 10 ms one-way delay on each data link, so the RTT is about 20 ms.
 - **Impairment:** 100 % loss on the IPv6 link in both directions, applied by netem on the server-side
   link ends. The client interface keeps its default qdisc, so the client-side capture records every
   packet when it is sent. Static permanent neighbour entries keep the drop silent: no ICMPv6 error
-  reaches the client.
+  reaches the client. [Packet-level (pcap)]
 - **Capture:** `tcpdump -i any --immediate-mode` inside the client namespace.
 
 ### Steps to reproduce
@@ -118,7 +119,7 @@ We have only observed this in our lab and have not reproduced it on another setu
 We expected an IPv4 attempt after some delay, and a successful load over IPv4. The basis for that
 expectation:
 - Chromium's own behaviour over TCP in the same lab and scenario: an IPv4 SYN a median 300.949 ms
-  after the first IPv6 SYN, and 20 of 20 loads succeeded over IPv4.
+  after the first IPv6 SYN [Packet-level (pcap)], and 20 of 20 loads succeeded over IPv4 [Client log].
 - RFC 8305 Section 5, which describes starting the next address after a Connection Attempt Delay.
 
 We know the flag is a testing aid and that TCP is excluded by it. Our question is only about the

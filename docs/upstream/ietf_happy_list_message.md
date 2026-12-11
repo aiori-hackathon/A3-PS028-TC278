@@ -42,10 +42,11 @@ We read draft-ietf-happy-happyeyeballs-v3-06 (dated 27 November 2026; the Datatr
 - **Over TCP, HTTP and HTTPS** (datasets core and https-core, 20 runs per client and scheme): curl
   and Chromium sent their first SYN over IPv6 0.32–1.12 ms after the AAAA answer, about 301 ms after
   the A answer. No run sent an IPv4 SYN. [Packet-level (pcap)]
-- **Over QUIC with HappyEyeballsV3 at its default (off)** (dataset quic, 20 runs): the only Initial
+- **Over QUIC, forced by a test flag, with HappyEyeballsV3 at its default (off)** (dataset quic,
+  20 runs): the only Initial
   was IPv6, 1.3–2.4 ms after the AAAA answer. [Packet-level (pcap)]
-- **Over QUIC with HappyEyeballsV3 turned on** through `--enable-features` (dataset quic-hev3, 20
-  runs):
+- **Over QUIC, forced by a test flag, with HappyEyeballsV3 turned on** through `--enable-features`
+  (dataset quic-hev3, 20 runs):
   - The first IPv4 Initial left a median of 52.2 ms (51.3–52.6 ms) after the A answer.
     [Packet-level (pcap)]
   - It was sent before the AAAA answer arrived, and IPv4 won 20/20. [Packet-level (pcap)]
@@ -110,7 +111,7 @@ These runs add IPv6 partial loss and jitter, with 20–50 runs per cell.
 
 **Related work**
 
-We build on, and in places reproduce, earlier work. Statements about what a client implements are
+We build on earlier work. Statements about what a client implements are
 the authors' own.
 
 - **Sattler et al., "Lazy Eye Inspection: Capturing the State of Happy Eyeballs Implementations"**

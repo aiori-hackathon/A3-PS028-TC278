@@ -481,7 +481,7 @@ const prow = [
   ["Chromium", "300 ms", `${n("chr_ifd_S1")} ms`, `${n("chr_T_jl")} ms`],
 ];
 table(s, prow, { colW: [2.2, 2.9, 4.2, 2.85] });
-text(s, "Our crossovers reproduce their published values; they published them first.", { x: 0.6, y: 3.3, w: 12.15, h: 0.4, bold: true });
+text(s, "Our measured inter-family attempt delays (200.956 ms for curl, 301.067 ms for Chromium) match the values they published first.", { x: 0.6, y: 3.15, w: 12.15, h: 0.7, bold: true });
 card(s, 0.6, 3.95, 12.15, 2.4);
 panelTitle(s, "What we add", 0.9, 4.1, 11.5);
 text(s, [

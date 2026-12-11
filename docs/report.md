@@ -413,8 +413,9 @@ T is given to two decimal places, with the campaign it was measured in, as in th
   pins the S1 values in `CORE_FACTS`, and `src/tests/test_figures.py` recomputes them from the run
   records.
 - **T against the published values.** T is the attempt delay plus the IPv4 handshake, which takes
-  about 21 ms in this lab [Derived]. So 221.96 ms corresponds to the 200 ms they report for curl, and
-  322.47 ms to the 300 ms they report for Chromium-based browsers.
+  about 21 ms in this lab [Derived]. So T (221.96 and 322.47 ms) does not match the published values.
+  The attempt delays in the third column are the ones that compare with the 200 ms they report for
+  curl and the 300 ms they report for Chromium-based browsers.
 
 **The he-sweep is the check (curl only).** We ran curl with `--happy-eyeballs-timeout-ms` set to eight
 values from 50 to 500 ms, with IPv6 blackholed (he-sweep, 10 runs per cell).
