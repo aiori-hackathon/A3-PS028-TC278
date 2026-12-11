@@ -107,9 +107,11 @@ below are quoted from the findings docs. The figures are in [`docs/figures/`](do
   - The captures showed about 1 s between every SYN, up to the fifth, for both clients.
   - Our reading (*Interpretation*): this matches `net.ipv4.tcp_syn_linear_timeouts`, which reads 4 inside
     hl-client.
-- **Prior work.** Sattler et al. (IMC 2025) published curl's Connection Attempt Delay as 200 ms and 300 ms
-  for Chromium-based browsers. Our 200.956 and 301.067 ms (core, S1) reproduce those values; we did not
-  discover them.
+- **Prior work.** Sattler et al. (IMC 2025, §5.1) report a 300 ms Connection Attempt Delay for Chrome and
+  Chromium (all Chromium-based browsers) and 200 ms for curl. Our measured median inter-family attempt
+  delay was 300.3–301.1 ms for Chromium and 200.4–200.9 ms for curl (*Packet-level*; jitter-loss,
+  [`syn_retransmission_partial_loss.md`](docs/findings/syn_retransmission_partial_loss.md)). They published
+  these values first; we did not discover them.
 
 ## Lab architecture
 

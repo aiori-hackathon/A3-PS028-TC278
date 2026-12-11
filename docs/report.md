@@ -388,9 +388,13 @@ quantities is a measured interval between packets. It is not a reading of a clie
 
 ### 4.3 Independent reproduction of the published delays
 
-Our measured crossovers **reproduce** the values Sattler et al. published: 200 ms for curl and
-300 ms for Chromium. This is an independent reproduction in a separate lab with our own client
-builds (curl 8.5.0, Chromium 156.0.8078.4). It is not a discovery: they published the values first.
+Sattler et al. (IMC 2025) report a 300 ms Connection Attempt Delay for Chrome and Chromium ("All
+Chromium-based browsers", their section 5.1) and 200 ms for curl (the same section). Our measured
+median inter-family attempt delay was 300.3–301.1 ms for Chromium and 200.4–200.9 ms for curl, in every
+jitter-loss cell where it was observed [Packet-level (pcap);
+[`syn_retransmission_partial_loss.md`](findings/syn_retransmission_partial_loss.md)]. These were measured
+in a separate lab with our own client builds (curl 8.5.0, Chromium 156.0.8078.4). It is not a
+discovery: they published the values first.
 
 T is given to two decimal places, with the campaign it was measured in, as in the findings docs.
 
