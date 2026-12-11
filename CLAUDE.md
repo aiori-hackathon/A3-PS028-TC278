@@ -134,7 +134,9 @@ TCP setup time excludes DNS, so S6's delay shows only in dns_time_ms; always rep
 - The jitter model was committed together with its results. It was not "predicted before the data".
 - The he sweep "tracks" timeout plus handshake (0.69–1.99 ms late). Never say it "equals" it.
 - "Within 0.9 ms of zero" holds for the latency-sweep campaign only.
-- Our crossovers reproduce the Connection Attempt Delays that Sattler et al. published.
+- Our measured inter-family attempt delays (200.956 ms for curl, 301.067 ms for Chromium) match the values they published first.
+  ("They" is Sattler et al. These are attempt delays, not crossovers: the crossover T adds the IPv4
+  handshake, so T never matches 200/300 ms.)
 - The kernel's connect give-up (~131 s with `tcp_syn_retries=6`, `tcp_syn_linear_timeouts=4`) is
   documented, not measured.
 

@@ -82,7 +82,7 @@ def test_an_unknown_evidence_tag_fails():
 @pytest.mark.parametrize("old, new, expect", [
     ("so it is not a prediction registered before they existed", "so it was predicted before the data", "predicted before"),
     ("tracks the configured timeout", "equals the configured timeout", "'equals'"),
-    ("Our measured crossovers <b>reproduce</b>", "We discovered", "discover"),
+    ("Our measured inter-family attempt delays (200.956 ms for curl, 301.067 ms for Chromium) match the values they published first.", "We discovered these delays.", "discover"),
     ("the jitter cells show 95% Wilson intervals", "the jitter cells show 95% Wilson intervals; colour is analyzed",
      "British spelling"),
 ])

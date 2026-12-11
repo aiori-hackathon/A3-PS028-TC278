@@ -107,9 +107,11 @@ below are quoted from the findings docs. The figures are in [`docs/figures/`](do
   - The captures showed about 1 s between every SYN, up to the fifth, for both clients.
   - Our reading (*Interpretation*): this matches `net.ipv4.tcp_syn_linear_timeouts`, which reads 4 inside
     hl-client.
-- **Prior work.** Sattler et al. (IMC 2025) published curl's Connection Attempt Delay as 200 ms and 300 ms
-  for Chromium-based browsers. Our 200.956 and 301.067 ms (core, S1) reproduce those values; we did not
-  discover them.
+- **Prior work.** Sattler et al. (IMC 2025, §5.1) report a 300 ms Connection Attempt Delay for Chrome and
+  Chromium (all Chromium-based browsers) and 200 ms for curl. Our measured median inter-family attempt
+  delay was 300.3–301.1 ms for Chromium and 200.4–200.9 ms for curl (*Packet-level*; jitter-loss,
+  [`syn_retransmission_partial_loss.md`](docs/findings/syn_retransmission_partial_loss.md)). They published
+  these values first; we did not discover them.
 
 ## Lab architecture
 
@@ -481,8 +483,10 @@ Team **NetDefenders**, AIORI-3 problem statement **PS-028** (team code A3-PS028-
 - P. Sattler, M. Kirstein, L. Wüstrich, J. Zirngibl and G. Carle, "Lazy Eye Inspection: Capturing
   the State of Happy Eyeballs Implementations", ACM IMC 2025,
   doi:[10.1145/3730567.3732925](https://doi.org/10.1145/3730567.3732925); preprint
-  [arXiv:2412.00263](https://arxiv.org/abs/2412.00263). Our curl and Chromium delays reproduce their
-  published values; see [Related work](docs/report.md#4-related-work) in the report.
+  [arXiv:2412.00263](https://arxiv.org/abs/2412.00263). They report a Connection Attempt Delay of 200 ms
+  for curl and 300 ms for Chromium-based browsers (their section 5.1). Our core S1 medians are 200.956 ms
+  (curl) and 301.067 ms (Chromium) (`summarise.py` on the frozen core dataset, [`docs/dataset.md`](docs/dataset.md));
+  see [Related work](docs/report.md#4-related-work) in the report.
 - Happy Eyeballs Webtester, [happy-eyeballs.net](https://happy-eyeballs.net), source at
   [github.com/happy-eyeballs/he-webtester](https://github.com/happy-eyeballs/he-webtester).
 - V. Bajpai and J. Schönwälder, "Measuring the Effects of Happy Eyeballs", ACM/IRTF/ISOC ANRW 2016,

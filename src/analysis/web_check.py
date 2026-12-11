@@ -21,9 +21,9 @@ It fails when any of these diverge:
      digits are checked: small counts such as "20 runs" match almost anywhere.
   3. Evidence tags. The Extensions block carries the dashboard's four tags verbatim, and every
      data-tag on the page names one of them.
-  4. Wording. The Extensions page says the he sweep "tracks", the crossovers "reproduce" published
-     work, and the jitter model was not a prediction registered before the data; it never uses the
-     banned phrasings below, and uses British spelling.
+  4. Wording. The Extensions page says the he sweep "tracks", the attempt delays "match the values
+     they published first", and the jitter model was not a prediction registered before the data; it
+     never uses the banned phrasings below, and uses British spelling.
   5. Figures. Every figures/<name>.svg the page uses is in web/figures/ and byte-identical to
      docs/figures/<name>.svg, and web/figures/ holds nothing else.
   6. Offline. No stylesheet, script, image, frame or font is loaded from another host.
@@ -60,13 +60,14 @@ DATASET_DECK = {"latency-sweep": "ls_runs", "he-sweep": "he_runs", "jitter-loss"
 
 REQUIRED = (
     ("tracks", "the he sweep: T minus the handshake tracks the timeout"),
-    ("reproduce", "the crossovers reproduce the published values"),
+    ("Our measured inter-family attempt delays (200.956 ms for curl, 301.067 ms for Chromium) match the values they published first.",
+     "the attempt delays, not the crossovers, are what match the published values"),
     ("not a prediction registered before", "the jitter model was not registered before the data"),
 )
 BANNED = (
     (r"predicted before the data|pre-registered|preregistered", "the jitter model was not predicted before the data"),
     (r"\bequals?\b|\bequal to\b", "the he sweep tracks the timeout; it does not equal it"),
-    (r"\bdiscover", "the crossovers reproduce published work; they are not a discovery"),
+    (r"\bdiscover", "the attempt delays match published work; they are not a discovery"),
     (r"\bconform", "no conformance claims"),
     (r"\bimplement(s|ed|ation|ations)?\b|\btimer value|\binternal timer", "no claims about client internals"),
     (r"RFC 8305 predicts|\bpredicted by RFC", "RFC 8305 is a reference, not a predictor"),
