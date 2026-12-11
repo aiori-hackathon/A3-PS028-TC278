@@ -5,9 +5,11 @@ PDF on an unfamiliar laptop: PowerPoint substitutes fonts between machines, and 
 changed that way. The speaker notes, with a time budget for each slide, are in the .pptx only.
 
 The deck follows the AIORI-3 order, with one section each: problem (slides 1–2), approach (3),
-architecture (4), implementation (5–6, including the live demo) and impact (7–14). It ends with the
-references (15) and a thank-you slide (16). It runs to about 13 min 35 s: 9 min 55 s of slides plus a
-3 min 40 s demo slot on slide 6, then questions.
+architecture (4), implementation (5–6, including the live demo) and impact (7–15). Slide 15 is the A2
+real-network observation, labelled "Real network, uncontrolled": not certified and not in the run total
+(its numbers come from `docs/datasets/realnet.md`). It ends with the references (16) and a thank-you
+slide (17). It runs to about 14 min 15 s: 10 min 35 s of slides plus a 3 min 40 s demo slot on slide 6,
+then questions.
 
 ## Design
 
@@ -18,7 +20,7 @@ The style follows our project proposal, `A3-PS028-HappyLab-Project-Proposal.pdf`
 - **Type sizes.** Titles 32 pt, panel titles 18 pt bold, body 20 pt, secondary text 16 pt, figure captions
   13 pt, header and footer 11 pt.
 - **Header and footer.** A small centred header reads "AIORI 3" and the section name. A small grey footer
-  carries the team code, the date and "n / 16".
+  carries the team code, the date and "n / 17".
 - **Title, references and closing slides.** These are laid out like the proposal's title, bibliography and
   closing pages. The title and closing slides carry the AIORI logo and the race illustration.
 - **Logo.** `assets/aiori_logo.png` is the organisers' own image, taken out unchanged (see
