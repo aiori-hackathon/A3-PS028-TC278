@@ -1,7 +1,6 @@
 # Python packages for the replay-only image (docker/replay/Dockerfile), installed with --no-deps:
-# this is the complete set, transitive dependencies included. Versions are those of requirements.txt
-# (and, for packaging, which requirements.txt does not list, the project .venv's).
-# src/tests/test_probe_docker.py checks the shared pins against requirements.txt.
+# this is the complete set, transitive dependencies included. Every package here is pinned in
+# requirements.txt too, at the same version; src/tests/test_probe_docker.py checks that.
 dnslib==0.9.26
 narwhals==2.28.0
 packaging==26.3

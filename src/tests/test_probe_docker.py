@@ -50,8 +50,8 @@ def test_packages_are_pinned_installed_without_dependencies_and_match_requiremen
     project = pins(REPO / "requirements.txt")
     assert set(image) == {"dnslib", "narwhals", "packaging", "plotly", "pyyaml"}
     for name, version in image.items():
-        if name in project:
-            assert version == project[name], name
+        assert name in project, f"{name} is pinned in the image but not in requirements.txt"
+        assert version == project[name], f"{name}: image {version}, requirements.txt {project[name]}"
     assert "pip install --no-deps -r /tmp/replay-requirements.txt" in DOCKERFILE
     assert "pip check" in DOCKERFILE
 
