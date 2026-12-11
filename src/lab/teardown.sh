@@ -19,6 +19,13 @@ need_root
 
 echo "== HappyLab teardown: $(date -u +%Y-%m-%dT%H:%M:%SZ) =="
 
+# The wifi-real testbed holds the host's own radios: they are put back by wifi_real_restore.sh (via
+# wifi_real_teardown.sh) before any namespace goes. Never rely on namespace deletion to return them.
+if [[ $(hl_link_type) == wifi-real || -e $WIFIR_RUN_DIR ]]; then
+    echo "error: the wifi-real testbed is up; run sudo src/lab/wifi_real_teardown.sh (it restores the radios first)" >&2
+    exit 1
+fi
+
 stop_processes() {  # stop_processes NS: TERM, wait up to 2 s, then KILL
     local ns=$1 pids i
     pids=$(ip netns pids "$ns" 2>/dev/null || true)

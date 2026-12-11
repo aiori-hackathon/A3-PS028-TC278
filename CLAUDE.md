@@ -60,6 +60,11 @@ TCP setup time excludes DNS, so S6's delay shows only in dns_time_ms; always rep
 - All impairments live in namespaces prefixed `hl-`. Never touch the host's default namespace, Wi-Fi interface, routes or firewall.
 - Every setup script has a matching teardown and a verify step. Scripts use `set -euo pipefail`.
 - Claude writes network/sudo scripts; Sam reviews and runs them in a separate terminal and pastes the output back.
+- Step 3 exception (wifi-real only, approved by Sam on 2026-12-11): `src/lab/wifi_real_setup.sh` moves the
+  host's Wi-Fi card (`wlp1s0`, driver `rtw89_8852bte`) into hl-client and the USB dongle into hl-server, sets
+  NetworkManager `managed no` and `iw reg set IN` at runtime only, and refuses while a host default route uses
+  either radio; `wifi_real_restore.sh` (run by teardown and on any setup failure) puts both back and restores
+  domain `00`. Kernel 7.0.0-43-generic only. No other script or step may use this exception.
 
 ## Gotchas
 - The dev shell sources ROS (`/opt/ros/jazzy/setup.bash`), which sets `PYTHONPATH` and `LD_LIBRARY_PATH`. Never let them reach tests, clients or lab services.

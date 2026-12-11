@@ -1,0 +1,361 @@
+# The race over a real 802.11 link (planned datasets `wifi-real` and `wifi-real-crossover`)
+
+**Status: design and prediction only (11 Dec 2026). Nothing has been set up or run. No RTT, ping,
+scan or client data from this testbed exist yet, and the machine check has not run.** The
+[prediction](#prediction-committed-before-any-run) is frozen by the commit that adds this file; anything
+learned later goes into dated addenda below it, never into the prediction itself.
+
+**Label: "Real 802.11 radios (isolated lab BSS)".** Two real radios in one laptop, talking over the air
+on a BSS that only the lab uses. It is not a real network: there is no ISP, no router and no home AP
+in the path. The air is shared with whatever else is on the channel, which the lab neither controls
+nor records beyond a count. These data are never pooled with, or certified like, the veth lab data or
+the `wifi-sim` data, and are skipped by every lab total.
+
+## Question
+
+Does the Happy Eyeballs race change when the shared dual-stack link is a real radio link instead of a
+simulated one (`wifi-sim`) or a veth pair (core)? Same cells as `wifi-sim`: C0 and S1–S6 × curl and
+Chromium × 20 repetitions, plain HTTP. For each cell: winning family, inter-family attempt delay, TCP
+setup time, DNS time, and the link's own contribution to each.
+
+`wifi-sim` showed that the Linux 802.11 stack and a shared link changed nothing beyond 1 ms. What it
+could not show, by construction, is the effect of a real medium: airtime, rate control, link-layer
+retries, contention, USB and PCIe driver paths, and their jitter. This testbed adds exactly those, and
+nothing else that the lab can avoid.
+
+## What differs from `wifi-sim`
+
+| | `wifi-sim` | `wifi-real` |
+|---|---|---|
+| Radios | two mac80211_hwsim radios, created by name | AP: TP-Link Archer T2U Plus (`rtw88_8821au`, USB); STA: the laptop's RTL8852BE (`rtw89_8852bte`, PCIe) |
+| Medium | in-kernel frame delivery, no airtime, no loss | the air; 5 GHz channel 36 (5180 MHz), 20 MHz, or the 2.4 GHz fallback below |
+| PHY | 802.11n configured, 1.0 Mbit/s reported | 802.11n, 20 MHz (both radios support more; 20 MHz 802.11n is common to both) |
+| Retries, rate control | none | the drivers' own; recorded, not controlled |
+| Other traffic on the channel | none | unknown; counted once per session (BSS count and strongest signal only) |
+| Regulatory domain | world (`00`), never changed | set to `IN` at runtime for the session, restored to `00` |
+| Host coupling | none (radios never in the host) | the host's own Wi-Fi card is moved out of the host for the session |
+| Kernel | 7.0.0-43-generic | **7.0.0-43-generic**, the same, booted from GRUB; setup refuses any other |
+
+Everything else is `wifi-sim`'s: one dual-stack BSS, the lab addresses on the shared link, static
+`nud permanent` neighbours, per-family netem on the server side only (`src/lab/family_netem.sh` on the
+AP interface and its ifb), the client interface left with its default qdisc and never shaped, DNS over
+the ctl veth, nginx and the lab DNS server in hl-server, the scenario netem values, the capture point
+in hl-client, the isolation and classification checks, the settle step, the per-run link checks and
+the metric definitions.
+
+## Set-up (chosen design)
+
+Scripts (added with this document; **none has been run**): `src/lab/wifi_real_setup.sh`,
+`wifi_real_teardown.sh`, `wifi_real_restore.sh`, `wifi_real_verify.sh` (up / down) and the sourced
+`wifi_real.sh`; configuration in `src/lab/lab.env` (`WIFIR_*`). Their text parsers are tested in
+`src/tests/test_wifi_real_lab.py`.
+
+### Order of a campaign day
+
+1. Boot 7.0.0-43-generic from GRUB.
+2. **Machine check** on the veth lab, radios untouched (see [below](#machine-check-before-the-radios-move)).
+   It must pass before step 3.
+3. Move the host's internet to Ethernet or USB tethering.
+4. `sudo src/lab/wifi_real_setup.sh` (radios moved, regulatory domain, channel, BSS, verify).
+5. Characterisation, then the verify-only pilot, then one `make demo` run per client.
+6. The `wifi-real` campaign (C0, S1–S6 × 2 × 20), then the `wifi-real-crossover` extension.
+7. `sudo src/lab/wifi_real_teardown.sh` (restore first, then the namespaces, then both verify steps).
+
+Steps 5 and 6 need orchestrator support (`--link wifi-real`), which is a later step.
+
+### Hardware and identity
+
+- **AP radio:** TP-Link Archer T2U Plus, driver `rtw88_8821au` (USB). Moved into **hl-server**.
+- **STA radio:** the laptop's RTL8852BE, driver `rtw89_8852bte` (PCIe; the sysfs driver name, read on
+  11 Dec 2026), host interface `wlp1s0`. Moved into **hl-client**.
+- Both report `AP` among their interface modes and `set_wiphy_netns` among their commands (checked by
+  Sam; for the RTL8852BE also seen read-only on 11 Dec 2026).
+- **Each radio is identified by its driver, never by phy index or interface name** (`phyN` changes when
+  the dongle is re-plugged). The two drivers differ; setup refuses unless exactly one phy has each.
+- **No hardware address is kept in the repository.** Each radio's permanent MAC is read from its
+  phy's own sysfs when needed (to restore it, and to derive the dongle's host interface name, which
+  systemd builds from the MAC as `wlx<MAC>`). On air, in records and in captures the radios carry the
+  lab's locally administered MACs.
+- Physical placement, fixed for the whole campaign and recorded in the manifest: the dongle on a USB
+  extension cable, about 1 m from the laptop, same position every session. A dongle plugged straight
+  into the laptop sits centimetres from the internal antennas, where the receivers may saturate.
+
+### Isolation from the host (the exception to the host Wi-Fi rule, and how it is bounded)
+
+The lab safety rules say the host's Wi-Fi interface is never touched. This testbed needs the host's own
+Wi-Fi card, so it is the one deliberate exception, made at Sam's request (Step 3, 11 Dec 2026; also
+recorded in `CLAUDE.md`). It is bounded as follows:
+
+- **Internet first.** Setup refuses to start while any host default route (IPv4 or IPv6) uses either
+  radio's interface. No script adds or deletes a host route; it only refuses. (On 11 Dec 2026
+  `ip -br link` showed no Ethernet interface, so USB tethering is the likely path.)
+- **NetworkManager lets go first.** `nmcli device set <if> managed no` for both radio interfaces,
+  runtime only: it does not survive a reboot or an NM restart and is never written to NM's
+  configuration. The previous managed state is saved in the run directory for the restore.
+- **Then the move.** Each phy moves with `iw phy <phy> set netns name <ns>`; its interface moves with
+  it. Inside the namespace the phy is renamed (`hl-phyrap`, `hl-phyrsta`), the interface renamed
+  (`hl-rap`, `hl-rsta`) and given the lab MAC. These names differ from `wifi-sim`'s (`hl-phyap`,
+  `hl-wap`, ...), so neither variant's checks can mistake one for the other; `teardown.sh` and
+  `verify.sh up` refuse while the testbed is up and point to the `wifi_real_*` scripts.
+- **rfkill is global**, as in `wifi-sim`: no Wi-Fi, airplane-mode or rfkill toggling on the host while
+  the testbed is up; verify checks both radios are unblocked (read in each phy's namespace).
+- **Restore.** `src/lab/wifi_real_restore.sh` puts both radios back, wherever they are and whatever
+  state they are in: it stops the lab daemons; finds each radio by driver in hl-client, hl-server or
+  the host; sets its interface down; restores the permanent MAC, the interface name and the phy name
+  (`phy<index>`, the kernel's own default); moves the phy to the host namespace
+  (`iw phy <phy> set netns 1`); hands it back to NetworkManager; and sets the regulatory domain back to
+  `00`. A radio already restored is left alone, so it is safe to run at any time. Setup runs it on any
+  failure (an EXIT trap), and teardown runs it first. It ends with its own check: both radios in the
+  host namespace under their original names, with their permanent MACs, NetworkManager's managed state
+  as before setup, and the domain `00`.
+- **Never rely on namespace deletion.** In the kernel source (`net/wireless/core.c`, the pernet exit
+  hook), cfg80211 moves a real wiphy back to the initial namespace when its namespace is deleted (hwsim
+  instead deletes the radio). This is read from the source, not tested here. Teardown restores both
+  radios *before* any namespace goes, and stops if the restore fails. Were a namespace deleted first
+  anyway, the radio would come back under its lab names; the restore finds it by driver in the host and
+  renames it.
+- **Last resort:** a reboot. Namespaces, `/run` and NM's runtime `managed no` do not survive it, and
+  the regulatory domain is set at runtime only.
+
+### Regulatory domain and channel
+
+Seen read-only on 11 Dec 2026: the global domain was `00` (world), which lists 5170–5250 MHz as
+PASSIVE-SCAN, while `iw phy phy0 channels` listed 5180 MHz without a no-IR flag. Why the two differ is
+not established here (the driver's own regulatory data and cfg80211 beacon hints are both possible,
+Interpretation). The AP dongle's flags could not be read (not plugged in).
+
+- **`iw reg set IN`, at runtime only**, after both radios are in their namespaces. Never a hostapd
+  `country_code`, never 802.11d or 802.11h, never persisted. The domain before and after is printed,
+  saved in the run directory and recorded in the manifest. The restore sets `00` and checks it at once.
+  (After the restore, NetworkManager may reconnect the host's Wi-Fi to the home network, whose country
+  hints can change the domain again; `verify down` therefore records the domain and does not judge it.)
+- **Then the channel flags of both radios** are read, each in its namespace. Channel 36 is used only if
+  5180 MHz carries none of no-IR, radar detection, passive scan or disabled on **either** radio.
+- **Otherwise the 2.4 GHz fallback**: whichever of channels 1, 6 and 11 the survey shows with the fewest
+  BSSes (ties: the lowest channel number), chosen by setup before any run. The chosen channel must
+  itself be usable on both radios, or setup stops. The choice, its reason and the survey are recorded.
+- **The survey**: one scan from the station on 5180, 2412, 2437 and 2462 MHz, before the lab BSS
+  exists (a busy scan is retried up to three times). Per frequency, only the number of BSSes heard and
+  the strongest signal are kept. No SSID or BSSID is stored (they belong to neighbours). A frequency the
+  station cannot scan (disabled or absent in its channel list) is recorded as not scanned and is never
+  picked.
+
+### The BSS
+
+- hostapd in hl-server, wpa_supplicant (no `-u`, no D-Bus, own control directory) in hl-client, both
+  under `env -i`, configs in `/run/hl-wifi-real/`.
+- `hw_mode=a` on channel 36 (`g` on the fallback), `ieee80211n=1`, no `ht_capab` (so 20 MHz),
+  `wmm_enabled=1`, WPA2-PSK/CCMP, no rekeying, no inactivity polling. SSID `hl-lab-real`, the lab's
+  not-a-secret PSK.
+- wpa_supplicant: `scan_freq` and `freq_list` set to the chosen frequency only, no bgscan,
+  `p2p_disabled=1`.
+- Station power save off (`iw dev hl-rsta set power_save off`), checked by verify.
+- The client interface keeps the driver's default qdisc; verify accepts `noqueue`, `mq`, `fq_codel` or
+  `pfifo_fast`, as in `wifi-sim`.
+- Settle step (10 s quiet in every band, at most 60 s), then `wifi_real_verify.sh up`. Its RTT lines
+  check reachability only; the point targets come with the characterisation (below).
+
+### What each session records about the air (never used to adjust a result)
+
+- **Per session:** regulatory domain before and after, channel flags of both radios, channel and the
+  reason it was chosen, the survey, negotiated rates and flags (as `wifi-sim`), station signal, driver
+  and firmware versions of both radios.
+- **Per run** (orchestrator step, later): the AP's counters for the lab station before and after the
+  capture (`tx retries`, `tx failed`, `rx drop misc`, beacon loss). Deltas go in the run's link block.
+  A counter the driver does not report is `NA`, never 0.
+
+### Capture point and what it means here
+
+As in `wifi-sim`, tcpdump in hl-client taps `hl-rsta` at the hand-off to mac80211, before its queues,
+the driver, the PCIe bus and the air. A SYN's timestamp is when it was handed to the 802.11 stack, not
+when it went on air, and a SYN-ACK's is when the stack passed it up. All air time, retries and driver
+time of a handshake therefore sit inside the measured handshake and inside the ping RTT, not before
+the first SYN. This is why the inter-family attempt delay should not see the link (prediction D1).
+
+## Machine check (before the radios move)
+
+On 7.0.0-43-generic, with the veth lab and the radios untouched: C0 and S1 × curl and Chromium × 20,
+plain HTTP, as dataset `machine-check-43` with its own manifest. It is compared with `veth-control-43`
+(the same cells on the same kernel, 5–6 Dec 2026) by `src/analysis/machine_check.py`, using the
+`wifi_vs_veth.EXPECT` rule unchanged (winning family: identical counts; inter-family attempt delay and
+TCP setup time: a mismatch only if |median difference| > 1 ms **and** the 95 % bootstrap CIs do not
+overlap).
+
+**Pre-registered: 0 mismatches, and every record of both datasets on 7.0.0-43-generic.** Any mismatch
+stops the wifi-real campaign; the check's numbers are reported and nothing is adjusted. The check shows
+that the machine, the kernel and the veth lab still give the 5–6 Dec results, so a wifi-real − wifi-sim
+difference is not a change of the machine since then.
+
+## Scenarios
+
+**`wifi-real`:** the lab's, unchanged: C0, S1–S6 (netem values and verify targets as in
+`src/config/scenarios.yaml`, the S6 AAAA delay on the lab DNS server), 2 clients × 20 repetitions,
+plain HTTP, `wifi-sim`'s run order. Nothing is compensated for the radio's own delay.
+
+**`wifi-real-crossover` (extension, own manifest):** curl `Gv6d200` (IPv6 RTT 220 ms) and Chromium
+`Gv6d300` (320 ms), **100 runs each**, over the same link and in the same session as `wifi-real`. On the
+veth lab both cells sit about 1 ms on the IPv6 side of the client's measured T, and both went 5/5 to
+IPv6 in the latency sweep. These are the only cells where the real link's own jitter can change the
+outcome, so they are the real test of the jitter model here.
+
+*Why 100 runs (basis recorded before any data):* at an IPv6 win fraction near 0.5 the Wilson 95 %
+interval is about 0.40–0.60 with 100 runs (0.37–0.63 with 50, 0.30–0.70 with 20). A model 15 points
+off is then caught about 87 % of the time with 100 runs, about 62 % with 50 and about 25 % with 20.
+Those figures are exact binomial probabilities that a true fraction of 0.65 (or 0.35) gives a Wilson
+interval excluding a predicted 0.50 (87.5 %, 62.2 %, 24.6 %). The other way round, a true 0.50 against a
+predicted 0.65, they are 86.4 %, 55.6 % and 25.2 %. The figures are pinned in
+`src/tests/test_wifi_real_lab.py`.
+
+**Characterisation rule (pre-registered, replaces `wifi-sim`'s ≤ 0.5 ms rule for this link).** With
+both families' netem at 0 ms: 500 pings per family every 0.02 s over the radio link, the same over the
+ctl veth at the same time, then 10 pings each after 10 s idle. Per family:
+
+- **Proceed unchanged** if the median excess over the ctl veth is ≤ 5 ms, ping loss ≤ 1 % and the
+  95th percentile excess ≤ 20 ms. The netem values stay those of the veth lab.
+- **Verify targets** then become nominal + E, where E is that family's median excess from this
+  session's characterisation (each session characterises at its start). The ±2 ms tolerance on the
+  10-ping median is unchanged. This changes what verify expects, never what netem applies; both E
+  values go in every record.
+- **Anything worse:** no campaign; the numbers go to review.
+
+**Isolation check:** unchanged (50 pings, 1 ms, same-session C0 reference measured inside a C0
+verify). Whether 1 ms is too tight for a real link is a prediction (I1), not a reason to widen it now.
+If the pilot shows it is, it is revised after the pilot in its own commit, with the pilot numbers, as
+`wifi-sim` did.
+
+**Pilot before the campaign:** the `wifi-sim` sequence (setup, characterisation, three verifies per
+scenario, restore verify), then one `make demo` run per client. No client runs before the
+characterisation has passed.
+
+## Comparison
+
+`src/analysis/wifi_vs_veth.py` generalised to the real link, cell by cell, with its pre-registered
+`EXPECT` rule unchanged:
+
+1. **wifi-real − wifi-sim: the main comparison, and same-kernel.** Same topology, same checks, same
+   code path, same kernel (7.0.0-43-generic). What remains is the real medium, the two drivers and the
+   time between campaigns; the machine check covers the last.
+2. **wifi-real − core (veth): for continuity only.** It still crosses a kernel change (7.0.0-38 →
+   7.0.0-43), exactly as `wifi-sim`'s comparison with the core did, with the same known plain-HTTP
+   cross-kernel shift (curl S1, −0.618 ms). `veth-control-43` is shown beside it for C0 and S1, as in
+   `wifi-sim`.
+3. **Derived (pcap − lab RTT)** for both: the setup-time difference minus the difference in the
+   winning family's measured ping RTT. This separates "the link is slower" from "the race changed".
+
+New metrics, with new names (no existing metric is redefined): `link_excess_ms` (characterised median
+excess per family), `air_retries` and `air_failed` (per-run deltas of the AP's station counters).
+
+## Prediction (committed before any run)
+
+Each item is scored held / failed in the results section, against the numbers as measured. None is
+edited after data exist. Ranges are wide where the hardware is unknown to us; that is stated, not
+hidden.
+
+**Machine check (Packet-level (pcap)).**
+- **M1.** `machine-check-43` against `veth-control-43`: 0 mismatches in the 4 cells, all records on
+  7.0.0-43-generic.
+
+**Link (characterisation; ping RTTs, ICMP; Derived (pcap − lab RTT) where an excess is taken).**
+- **L1.** Median excess over the ctl veth: 0.5–5 ms per family. (The AP is a USB device; its driver
+  path adds latency that hwsim's did not have.)
+- **L2.** IPv4 and IPv6 median excess within 0.5 ms of each other (same frames, same link).
+- **L3.** Right-skewed RTT: the 99th percentile excess at least 3 times the median excess, in both
+  families.
+- **L4.** The idle-gap pings (after 10 s of silence) have a higher median than the steady pings, by
+  0–5 ms.
+- **L5.** Ping loss ≤ 0.5 % per family. The characterisation passes (proceed unchanged).
+- **L6.** Channel 36 is usable on both radios after `iw reg set IN` (no 2.4 GHz fallback).
+
+**Race outcomes (Packet-level (pcap)).**
+- **W1.** Winning family: identical counts to `wifi-sim` in at least 12 of 14 cells, and no cell
+  differs by more than 1 run. IPv6 wins C0, S3, S4, S5, S6; IPv4 wins S1, S2. A differing run, if any,
+  has a lost or late SYN on air (`air_failed` > 0 or a SYN retransmission in the pcap).
+- **W2.** S3 stays all-IPv6 for both clients: its IPv6 RTT (about 170 ms + E) is about 50 ms below
+  curl's T and 150 ms below Chromium's, far more than the link's jitter.
+- **D1.** Inter-family attempt delay (S1, S2 × both clients): 0 mismatches against `wifi-sim`. In the
+  veth data this delay did not depend on the IPv6 RTT once no IPv6 handshake had completed, and the
+  radio's time falls after the capture tap (above).
+- **T1.** TCP setup time: wifi-real − wifi-sim positive in all 14 cells, between +0.5 and +6 ms. Under
+  the 1 ms rule this gives mismatches in at least 10 of 14 cells. These are expected and are the link,
+  not the race.
+- **T2.** Derived (pcap − lab RTT): after subtracting the shift in the winning family's verify-ping
+  median, |residual| ≤ 2 ms in at least 12 of 14 cells, and the residual is ≥ 0 in at least 10 of 14
+  (a handshake is the first packet after seconds of idle; the verify pings are a steady stream, see
+  L4).
+- **T3.** Setup-time spread: each cell's IQR at least twice the `wifi-sim` cell's IQR.
+- **N1.** DNS time (ctl veth, never on air): within 1 ms of `wifi-sim` in every cell; S6 medians
+  300–303 ms. The AAAA delay shows in `dns_time_ms`, not in setup time, as before.
+
+**Checks.**
+- **I1.** Isolation: at least 95 % of the 200 isolation checks pass with the 1 ms tolerance. Any that
+  fail sit in sessions with a large reference SD or a tail event in the 50 pings.
+- **K1.** Per-run link checks: no reassociation, power save off and radios unblocked in every run.
+  `default_band_quiet` passes in every run, as in `wifi-sim`.
+- **K2.** `air_retries` is non-zero in at least some runs, and not associated with which family won
+  (no outcome change in runs with retries, apart from any W1 exception).
+
+**Interpretation, if all of the above hold:** a real, clean, close-range radio link adds a few
+milliseconds and some spread to every handshake, and nothing to which family wins or when the second
+family is tried, in any of the lab scenarios. That would be the expected result; the cells where a
+real link could matter are the near-crossover ones, which only the extension tests.
+
+### How the jitter model is scored on this path
+
+The model is used exactly as committed in `src/analysis/jitter_model.py`:
+**P(IPv6 wins) = Φ((T − μ) / σ)**, with the same definitions. Only where T comes from changes, because
+this path has no no-jitter delay twins:
+
+- **T is estimated from S2 only, and S2 is never scored.** Per client: the time from the run's first SYN
+  to the first IPv4 SYN-ACK, median over this dataset's S2 runs where it appears. S2 always makes an
+  IPv4 attempt, and its IPv4 link is the baseline (10 ms each way), as in every scored cell. Because S2
+  supplies T, scoring the model on S2 would test T against itself.
+- **μ, σ** (verify pings, ICMP; derived): per scored cell, from the pre-run verify pings of IPv6, mean of
+  the per-run medians and mean of the per-run SDs, as now.
+- **Cells scored: C0, S3, S5, S6, and the two extension cells** (curl `Gv6d200`, Chromium `Gv6d300`).
+  S1 and S4 are not scored: a family is blackholed, so there is no race to model.
+- **Verdict:** per cell, held if the predicted P lies inside the observed 95 % Wilson interval of the
+  IPv6 win fraction; failed otherwise. Runs won by a later IPv6 attempt are counted and listed, as now.
+
+**Predictions for the scoring:**
+- **J1.** T from S2 on the real path: curl 222–229 ms, Chromium 322–329 ms (the veth values, 221.96 and
+  322.47 ms, plus the IPv4 handshake's excess).
+- **J2.** In C0, S3, S5 and S6 the model predicts 1.000 to three decimals, for both clients, and every
+  one is held. This is a weak test: with T − μ ≥ 30 ms and σ of a few ms the model can only say "IPv6
+  always", and so can anyone. It is reported as a consistency check, not as evidence for the model.
+- **J3 (extension, 100 runs per cell).** Near the crossover the real link's jitter alone gives mixed
+  outcomes: curl `Gv6d200` and Chromium `Gv6d300` each have an observed IPv6 win fraction strictly
+  between 0.20 and 0.95 (on veth both went 5/5 to IPv6). In both cells the model's prediction lies
+  inside the observed Wilson 95 % interval, which is at most about ±0.10 wide with 100 runs, so a
+  prediction 15 points off would very probably show (see the basis above).
+- **Known weaknesses, stated before the data:** the model treats T as fixed, but on this path the
+  IPv4 handshake has jitter too; the ping RTT distribution is right-skewed (L3), not normal; and the
+  verify pings are a steady stream while the SYN follows an idle period (L4). Two variants are reported
+  **next to** the verdict, never instead of it, under their own names: `jitter model, two-family σ`
+  (σ = √(σ4² + σ6²), σ4 from the IPv4 verify pings) and `jitter model, empirical CDF` (the share of IPv6
+  verify-ping RTTs below T in place of Φ). Neither is the model, and neither can turn a failed verdict
+  into a held one.
+
+## What this step adds (and what it does not)
+
+Added: this document; the testbed scripts (setup, teardown, restore, verify up/down) and their
+configuration; guards in `lib.sh`, `teardown.sh` and `verify.sh` so the veth and wifi-hwsim scripts
+refuse to act on the real radios; `src/analysis/machine_check.py`; and parser and guard tests. **None of
+the scripts has been run, and no radio has been moved.**
+
+Not yet, each its own reviewed step: the orchestrator's `--link wifi-real` (schema bump, link block,
+per-run air counters, characterisation and point targets); the loader's handling (a wifi-real manifest
+is never certified like lab data and is skipped by every total, as realnet is); the machine check run;
+the pilot; the campaigns.
+
+## Limitations (known before any data)
+
+- One AP, one station, one position, one channel, one session per campaign: not a survey of Wi-Fi.
+- The channel is shared with unknown neighbours; the lab counts them but cannot keep them out.
+- 20 MHz 802.11n only; the radios support wider channels and newer standards.
+- DNS crosses the ctl veth, not the air.
+- Power save is off; real clients usually have it on.
+- The drivers' rate control and retry behaviour are recorded, not controlled or explained.
+- The regulatory domain is `IN` for the session, not the world domain the other lab datasets ran under
+  (it only affects which channels and powers the radios may use).
+- The comparison with the core crosses a kernel change (see Comparison).
+- Both radios are in one laptop: one CPU, one clock, one kernel on both ends of the air.
