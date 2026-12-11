@@ -383,6 +383,52 @@ for line in open("runs.jsonl", encoding="utf-8"):
 The project's own tests use a small validator (`src/probe/schema_lite.py`) that covers only the
 keywords this schema uses, so they need no extra package. It is not a general validator.
 
+### Replay in a container (optional)
+
+[`docker/replay/Dockerfile`](../docker/replay/Dockerfile) builds an image that does one thing:
+`happylab replay`, for the same records as above. It needs no lab, no sudo and no network at run
+time. Build it from the repository root:
+
+```bash
+docker build -f docker/replay/Dockerfile -t happylab-replay .
+```
+
+Replay the three committed examples, which are inside the image:
+
+```bash
+docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+    happylab-replay examples/
+```
+
+To replay records of the five datasets on the lab machine, mount them read-only where the
+repository keeps them. The paths in the output are then the same as without the container:
+
+```bash
+docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+    -v "$PWD/data/generated/runs:/opt/happylab/data/generated/runs:ro" \
+    -v "$PWD/captures:/opt/happylab/captures:ro" \
+    happylab-replay data/generated/runs/<run_id>.json
+```
+
+What is in the image, and what is not:
+
+- **Base and packages:** `python:3.12-slim`, pinned by digest (Python 3.12.16). The five Python
+  packages replay imports are pinned in [`docker/replay/requirements.txt`](../docker/replay/requirements.txt),
+  installed with `--no-deps`, so that list is the complete set. It runs as an unprivileged user (uid 10001).
+- **Files:** only what replay reads: `src/analysis/`, `src/probe/`, `src/runner/child_env.py`,
+  `src/config/`, the schema, the five manifests (with the other manifests in `docs/datasets/`, which
+  name a later dataset in a refusal) and `examples/`. The build context is an allowlist
+  (`docker/replay/Dockerfile.dockerignore`), so `data/`, `captures/` and `.venv` never enter it.
+- **Same output:** on 11 Dec 2026 the image replayed the three examples byte for byte identical to
+  `scripts/happylab replay examples/` on the host (Python 3.12.3), with `--network none` and a
+  read-only filesystem. `src/tests/test_probe_docker.py` checks the Dockerfile statically: the digest
+  pin, the package pins against `requirements.txt`, the replay-only entry point, the allowlist,
+  and that every module replay imports is copied in.
+- **No live mode.** `happylab run` and the lab need the host kernel's netem, ifb and network
+  namespaces, and sudo. A container would need `--privileged`, or at least NET_ADMIN and SYS_ADMIN,
+  and would still use the host's kernel. This image is not built for that and does not try. The
+  container complements [`scripts/install.sh`](../scripts/install.sh); it does not replace it.
+
 ## Evidence tags
 
 The report, dashboard and summaries label every statement with one of four evidence tags, the

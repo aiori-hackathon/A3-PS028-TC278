@@ -1,0 +1,15 @@
+# Build context for docker/replay/Dockerfile: an allowlist. Everything is excluded except what replay
+# needs, so data/, captures/, .venv and any lab or personal file can never enter the image.
+*
+!docker/replay/requirements.txt
+!src/analysis/
+!src/probe/
+!src/runner/__init__.py
+!src/runner/child_env.py
+!src/config/
+!schemas/
+!docs/dataset.md
+!docs/datasets/
+!examples/
+**/__pycache__
+**/*.pyc
