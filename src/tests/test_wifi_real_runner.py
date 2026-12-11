@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 
 from analysis import check_batch as cb
+from analysis import summarise as sm
 from analysis.parse_pcap import parse
 from analysis.validate_record import LINK_REAL_SCHEMA_VERSION, link_problems, record_link, validate
 from probe import replay as rp
@@ -429,3 +430,73 @@ def test_replay_refuses_wifi_real_records():
     with pytest.raises(rp.ProbeError, match="wifi-real records"):
         rp.check_scope(only_version, "x.json")
     assert "not supported in happylab-probe/1" in rp.WIFI_REAL_REFUSAL
+
+
+# --- dataset loader ---------------------------------------------------------------------------------------
+
+MANIFEST = ("---\nclients: [curl]\nscenarios: [S1]\nreps: 1\n{extra}---\n# t\n\n## Sessions in the dataset\n\n"
+            "| # | Client | Scenario | Session | Note |\n|---|---|---|---|---|\n| 1 | curl | S1 | `20261214T100000Z` | |\n")
+
+
+def _runs_dir(tmp_path, rec, session="20261214T100000Z"):
+    runs = tmp_path / "runs"
+    runs.mkdir()
+    rec = copy.deepcopy(rec)
+    rec["environment"] = {"session_id": session, "git_commit": "abc1234", "kernel": "7.0.0-43-generic"}
+    (runs / f"{rec['run_id']}.json").write_text(json.dumps(rec))
+    return runs
+
+
+def test_loader_accepts_wifi_real_records_like_wifi_sim(tmp_path):
+    runs = _runs_dir(tmp_path, _record())
+    got = sm.load_runs([("curl", "S1", "20261214T100000Z")], runs, expected=1, repo=None, link="wifi-real")
+    assert len(got) == 1
+    with pytest.raises(sm.DatasetError, match="is over wifi-real, the dataset is wifi-hwsim"):
+        sm.load_runs([("curl", "S1", "20261214T100000Z")], runs, expected=1, repo=None, link="wifi-hwsim")
+    with pytest.raises(sm.DatasetError, match="is over wifi-real, the dataset is veth"):
+        sm.load_runs([("curl", "S1", "20261214T100000Z")], runs, expected=1, repo=None)
+
+
+def test_loader_refuses_a_wifi_real_run_with_a_failed_link_check(tmp_path):
+    runs = _runs_dir(tmp_path, _record(SNAP_POST.replace("drops=0 requeues", "drops=2 requeues")))
+    with pytest.raises(sm.DatasetError, match="client_qdisc_clean"):
+        sm.load_runs([("curl", "S1", "20261214T100000Z")], runs, expected=1, repo=None, link="wifi-real")
+
+
+@pytest.mark.parametrize("name,link,ok", [("wifi-real", "wifi-real", True), ("wifi-real-crossover", "wifi-real", True),
+                                          ("wifi-real", "wifi-hwsim", False), ("other", "wifi-real", False)])
+def test_only_the_real_radio_datasets_declare_link_wifi_real(tmp_path, monkeypatch, name, link, ok):
+    monkeypatch.setattr(sm, "DATASETS_DIR", tmp_path)
+    (tmp_path / f"{name}.md").write_text(MANIFEST.format(extra=f"link: {link}\n"))
+    if ok:
+        assert sm.load_dataset(name).shape.link == "wifi-real"
+    else:
+        with pytest.raises(sm.DatasetError, match="real-radio datasets"):
+            sm.load_dataset(name)
+
+
+def test_wifi_real_summary_is_labelled_uncertified_and_out_of_totals(tmp_path):
+    runs = _runs_dir(tmp_path, _record())
+    doc = tmp_path / "wifi-real.md"
+    doc.write_text(MANIFEST.format(extra="link: wifi-real\n"))
+    _, got, summary = sm.build(manifest=sm.load_manifest(doc, require_header=True), runs_dir=runs, repo=None)
+    d = summary["dataset"]
+    assert len(got) == 1 and d["label"] == "Real 802.11 radios (isolated lab BSS)"
+    assert d["certified"] is False and d["counted_in_totals"] is False and d["link"] == "wifi-real"
+    assert sm.REAL_RADIO_DATASETS == ("wifi-real", "wifi-real-crossover")
+
+
+def test_other_summaries_carry_no_real_radio_keys():
+    from tests.test_wifi_records import _wifi_record
+    import tempfile
+    with tempfile.TemporaryDirectory() as t:
+        tmp = Path(t)
+        runs = tmp / "runs"
+        runs.mkdir()
+        rec = copy.deepcopy(_wifi_record())
+        rec["environment"] = {"session_id": "20261214T100000Z", "git_commit": "abc1234"}
+        (runs / f"{rec['run_id']}.json").write_text(json.dumps(rec))
+        doc = tmp / "m.md"
+        doc.write_text(MANIFEST.format(extra="link: wifi-hwsim\n"))
+        _, _, summary = sm.build(manifest=sm.load_manifest(doc, require_header=True), runs_dir=runs, repo=None)
+    assert not {"certified", "counted_in_totals", "label", "link"} & summary["dataset"].keys()

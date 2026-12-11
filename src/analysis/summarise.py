@@ -130,7 +130,14 @@ _ROW_LIKE_RE = re.compile(r"^\|\s*\d+\s*\|")   # any numbered table row, to catc
 _HEADER_KEYS = {"clients", "scenarios", "reps"}
 _OPTIONAL_KEYS = {"title", "description", "absent_cells", "scheme", "link"}
 SCHEMES = ("http", "https")
-LINKS = ("veth", "wifi-hwsim")
+LINKS = ("veth", "wifi-hwsim", "wifi-real")
+# Real-radio datasets (docs/findings/wifi_real.md, Step 3): loaded with every check a wifi-hwsim dataset gets,
+# under their own label, but real-Wi-Fi data is never certified like lab data and never counted in any total
+# (CLAUDE.md). happylab replay refuses their records. Only these names may declare link wifi-real, and they
+# must declare it.
+REAL_RADIO_LINK = "wifi-real"
+REAL_RADIO_LABEL = "Real 802.11 radios (isolated lab BSS)"
+REAL_RADIO_DATASETS = ("wifi-real", "wifi-real-crossover")
 
 
 def _front_matter(doc: Path, text: str) -> tuple[dict | None, str]:
@@ -286,7 +293,12 @@ def dataset_path(name: str = CORE_DATASET) -> Path:
 
 
 def load_dataset(name: str = CORE_DATASET) -> Manifest:
-    return load_manifest(dataset_path(name), require_header=name != CORE_DATASET)
+    m = load_manifest(dataset_path(name), require_header=name != CORE_DATASET)
+    if (m.shape.link == REAL_RADIO_LINK) != (name in REAL_RADIO_DATASETS):
+        raise DatasetError(f"{m.path}: link {REAL_RADIO_LINK} is for the real-radio datasets "
+                           f"({', '.join(REAL_RADIO_DATASETS)}) only, and they must declare it; "
+                           f"{name} declares link {m.shape.link}")
+    return m
 
 
 def out_dir_for(name: str = CORE_DATASET) -> Path:
@@ -955,6 +967,9 @@ def build(doc: Path = DATASET_DOC, runs_dir: Path = RUNS_DIR, manifest: Manifest
                                           "code_versions": sorted(x for x in p["code"] if x)}
                                       for c, p in prov.items()},
                           "implementations": group_by_implementation(shape.clients)}
+    if shape.link == REAL_RADIO_LINK:   # only real-radio summaries carry these keys; every other one is unchanged
+        summary["dataset"].update(link=REAL_RADIO_LINK, label=REAL_RADIO_LABEL, certified=False,
+                                  counted_in_totals=False)
     if doc != DATASET_DOC:  # a named dataset records the shape it declared (core output stays as it was)
         summary["dataset"]["shape"] = {"clients": list(shape.clients), "scenarios": list(shape.scenarios),
                                        "reps": shape.reps}

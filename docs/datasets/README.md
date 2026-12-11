@@ -23,7 +23,7 @@ reps: 20                               # required, repetitions per session (at l
 # reps: {min: 10, max: 20, ci_width_ms: 0.5}
 # absent_cells: [chromium:X1]          # optional: client x scenario cells deliberately not run
 # scheme: https                         # optional: http (default) or https; every run must be that scheme
-# link: wifi-hwsim                      # optional: veth (default) or wifi-hwsim; every run must be over that link
+# link: wifi-hwsim                      # optional: veth (default), wifi-hwsim or wifi-real; every run must be over that link
 ---
 # Example extra scenario
 
@@ -54,6 +54,12 @@ The manifest is checked against its own declared shape, and its runs against the
   never enters a wifi-hwsim dataset, and the other way round. A wifi-hwsim dataset is plain HTTP only.
   Its data is simulated 802.11, always labelled "Simulated 802.11 (mac80211_hwsim)", never presented as
   data from a real radio or network.
+  `wifi-real` is for the real-radio datasets `wifi-real` and `wifi-real-crossover` only (and they must
+  declare it): runs over two real radios (`wifi_real_setup.sh`, `run_matrix.py --link wifi-real`, schema
+  0.9; `docs/findings/wifi_real.md`). Their records get every wifi-hwsim check, and their summaries carry
+  the label "Real 802.11 radios (isolated lab BSS)", `certified: false` and `counted_in_totals: false`.
+  Real-Wi-Fi data is never certified like lab data, never counted in any total, and refused by
+  `happylab replay`.
 - Every client must be one the analysis knows: `curl`, `chromium`, or a curl variant `curl@he<N>`
   (`analysis.names.parse_client`). A variant is listed as its own client column in the table, but
   summaries and the dashboard group it under curl; its scenario penalty uses its own C0.

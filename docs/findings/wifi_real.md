@@ -335,6 +335,30 @@ this path has no no-jitter delay twins:
   verify-ping RTTs below T in place of Φ). Neither is the model, and neither can turn a failed verdict
   into a held one.
 
+## Corrections before any data (12 Dec 2026)
+
+Recorded after the prediction was frozen (commit `5560ca4`) and before any wifi-real run, pilot or machine
+check. Nothing above this note is edited, and no prediction item changes.
+
+1. **Pilot client runs.** The pilot's "one `make demo` run per client" (Scenarios, *Pilot before the
+   campaign*) is replaced by one single-run pilot session per client:
+   `orchestrate.py --link wifi-real --pilot --client CLIENT --scenario C0 --reps 1`. `make demo`
+   (`scripts/demo.sh`) drives only the veth and wifi-hwsim labs: it calls `setup.sh` and `verify.sh`, which
+   refuse while the wifi-real testbed is up, and it gives the run 90 s, while every wifi-real session first
+   runs the characterisation (about 4 minutes). `orchestrate.py` refuses `--demo` with `--link wifi-real`.
+   Pilot records are marked as pilot runs and are never part of a dataset.
+2. **Verify tolerance.** Where this document says the verify keeps a "±2 ms" tolerance on the 10-ping
+   median (Scenarios, *Characterisation rule*), the rule actually applied is the unchanged lab point
+   check (`hl_rtt_check` in `src/lab/lib.sh`): the larger of 2 ms and 10 % of the target. Around the
+   baseline (20 + E ms) that is ±2.2 ms or so; on S2 and S5 (620 + E ms) it is about ±62 ms. Only the
+   target changes on this link (nominal + E); the tolerance rule is the lab's.
+3. **Orchestrator support now exists** (commit `8ee2f25`): `orchestrate.py`, `run_matrix.py`,
+   `check_batch.py` and `wifi_pilot.py` take `--link wifi-real` (characterisation at the start of each
+   session, targets nominal + E, isolation reference, per-run air counters, schema 0.9 records). The
+   dataset loader accepts the `wifi-real` and `wifi-real-crossover` manifests under their own label; they
+   stay uncertified, out of every total, and refused by `happylab replay`. The "Not yet" list under
+   *What this step adds* below is therefore out of date on these points.
+
 ## What this step adds (and what it does not)
 
 Added: this document; the testbed scripts (setup, teardown, restore, verify up/down) and their
