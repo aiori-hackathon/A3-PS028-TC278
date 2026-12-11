@@ -18,7 +18,8 @@ from runner.child_env import child_env
 
 REPO = Path(__file__).resolve().parents[2]
 LAB = REPO / "src" / "lab"
-SCRIPTS = ["wifi_real_setup.sh", "wifi_real_teardown.sh", "wifi_real_restore.sh", "wifi_real_verify.sh"]
+SCRIPTS = ["wifi_real_setup.sh", "wifi_real_teardown.sh", "wifi_real_restore.sh", "wifi_real_verify.sh",
+           "wifi_real_char.sh", "wifi_real_isoref.sh", "wifi_real_state.sh"]
 
 
 def call(fn: str, *args: str, stdin: str = "") -> subprocess.CompletedProcess:

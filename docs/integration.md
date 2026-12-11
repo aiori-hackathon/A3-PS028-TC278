@@ -10,7 +10,7 @@ evidence tag means. The full field reference is
 
 | Artefact | Where | One per | Notes |
 |---|---|---|---|
-| Run record (JSON) | `data/generated/runs/<run_id>.json` | run | The unit of exchange. Schema versions 0.1–0.8 exist (0.8 is the QUIC records); the core dataset's records are 0.2. |
+| Run record (JSON) | `data/generated/runs/<run_id>.json` | run | The unit of exchange. Schema versions 0.1–0.9 exist (0.8 is the QUIC records, 0.9 the wifi-real records); the core dataset's records are 0.2. |
 | Packet capture | `captures/<run_id>.pcap` | run | The packet-level evidence itself. The record holds its path and SHA-256. |
 | Client log | `data/generated/logs/<run_id>.log` | run | What the runner saw and ran. Chromium runs also keep a NetLog. |
 | Dataset manifest | `docs/dataset.md`, `docs/datasets/<name>.md` | dataset | Which sessions make up a dataset. |
@@ -193,6 +193,8 @@ datasets**, the five the deck counts:
 - **HTTPS** records (schema 0.6, scheme https), which includes the `https-core` dataset;
 - **QUIC** records (schema 0.8, scheme quic), which includes the `quic` and `quic-hev3` datasets;
 - **wifi-sim** records (schema 0.7, link wifi-hwsim), which includes the `wifi-sim` dataset;
+- **wifi-real** records (schema 0.9, link wifi-real: two real radios), which will include the planned
+  `wifi-real` and `wifi-real-crossover` datasets;
 - **realnet** records, and any other dataset added after the original five, including
   `veth-control-43`, which is plain HTTP over veth but a later dataset;
 - pilots, aborted and test sessions, demo runs (except through `happylab run`, below), and a capture
@@ -202,7 +204,8 @@ Replay decides this only from fields the record already has, never from where th
 
 1. `quic` block, `environment.scheme`, `schema_version` 0.8: QUIC;
 2. `tls` block, `environment.scheme`, `schema_version` 0.6: HTTPS;
-3. `link` block (any type but `veth`), `schema_version` 0.7: wifi-sim;
+3. `link` block of type `wifi-real`, `schema_version` 0.9: wifi-real;
+   then a `link` block of any other type but `veth`, `schema_version` 0.7: wifi-sim;
 4. `environment.session_id`, the client label (`client.name`, plus `@` and `client.variant` if
    there is one) and `scenario.id` must be a row of one of the five manifests. This is the same
    lookup `summarise.load_runs` makes. No session ID is listed in two manifests, and every session

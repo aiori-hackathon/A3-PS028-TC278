@@ -46,7 +46,7 @@ def test_evidence_tags_in_the_schema_are_the_dashboard_wording():
 def test_schema_scope_is_the_code_scope():
     """Plain HTTP over veth (record versions 0.1-0.5) from the five original datasets, or a demo run."""
     assert SCHEMA["properties"]["source"]["properties"]["record_schema_version"]["enum"] == \
-        list(rp.REPLAYABLE_VERSIONS) == sorted(SUPPORTED_VERSIONS - {"0.6", "0.7", "0.8"})
+        list(rp.REPLAYABLE_VERSIONS) == sorted(SUPPORTED_VERSIONS - {"0.6", "0.7", "0.8", "0.9"})
     assert SCHEMA["properties"]["scheme"] == {
         "const": "http", "description": SCHEMA["properties"]["scheme"]["description"]}
     record_branch = SCHEMA["properties"]["provenance"]["oneOf"][0]["properties"]
@@ -190,9 +190,9 @@ def test_integration_doc_lists_each_example_with_its_replay_command_and_values()
 
 def test_integration_doc_lists_record_versions_up_to_quic():
     text = (REPO / "docs" / "integration.md").read_text(encoding="utf-8")
-    assert "Schema versions 0.1–0.8 exist (0.8 is the QUIC records)" in text
-    assert max(SUPPORTED_VERSIONS) == "0.8"
-    for refusal in (rp.QUIC_REFUSAL, rp.HTTPS_REFUSAL, rp.WIFI_REFUSAL):
+    assert "Schema versions 0.1–0.9 exist (0.8 is the QUIC records, 0.9 the wifi-real records)" in text
+    assert max(SUPPORTED_VERSIONS) == "0.9"
+    for refusal in (rp.QUIC_REFUSAL, rp.HTTPS_REFUSAL, rp.WIFI_REFUSAL, rp.WIFI_REAL_REFUSAL):
         assert "not supported in happylab-probe/1" in refusal
 
 

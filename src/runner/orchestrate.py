@@ -48,6 +48,16 @@ src/lab/wifi_state.sh is read (per-band netem counters, client qdisc counters, a
 records are schema 0.7 with a link block, and a failed link check stops the session. The default, veth,
 is exactly the session as before (no link block).
 
+--link wifi-real: the same plain-HTTP session over the wifi-real testbed (two real radios, sudo
+src/lab/wifi_real_setup.sh; docs/findings/wifi_real.md), on kernel 7.0.0-43-generic only. Each session
+starts with src/lab/wifi_real_char.sh (both families at 0 ms netem; it stops the session unless the
+pre-registered rule passes) and takes each family's characterised excess E from it; every point verify
+target is then nominal + E (src/lab/wifi_real_verify.sh, which also runs the isolation and classification
+checks; the reference comes from src/lab/wifi_real_isoref.sh). netem is never compensated. Around each
+capture src/lab/wifi_real_state.sh is read; records are schema 0.9 with a link block that also holds
+link_excess_ms and the AP's per-run station counter deltas (air_retries, air_failed). A failed link check
+stops the session. Not with --demo (scripts/demo.sh drives the veth and wifi-hwsim labs only).
+
 --demo (used by `make demo`, scripts/demo.sh): exactly one scenario and one repetition, step-by-step
 progress on stdout, and everything written under data/demo/ instead of data/generated/ and captures/.
 The session ID is "demo-<UTC time>", which no dataset manifest can list (a manifest row takes a bare
@@ -86,9 +96,10 @@ from analysis.metrics import FAILED_EXCLUDED, FAILED_RANKED, FAILURE_RATE_CAVEAT
 from analysis.names import InvalidName, file_token, parse_client  # noqa: E402
 from analysis.scenario_config import AUTO, SCENARIOS_FILE, load_config  # noqa: E402
 from analysis.parse_pcap import parse  # noqa: E402
-from analysis.validate_record import (HTTPS_SCHEMA_VERSION, LINK_SCHEMA_VERSION, QUIC_SCHEMA_VERSION,  # noqa: E402
-                                      SCHEMA_VERSION, TLS_METRIC, link_problems, validate)
-from runner import client_chromium, quic_lab, tls_lab, wifi_lab  # noqa: E402
+from analysis.validate_record import (HTTPS_SCHEMA_VERSION, LINK_REAL_SCHEMA_VERSION,  # noqa: E402
+                                      LINK_SCHEMA_VERSION, QUIC_SCHEMA_VERSION, SCHEMA_VERSION, TLS_METRIC,
+                                      link_problems, validate)
+from runner import client_chromium, quic_lab, tls_lab, wifi_lab, wifi_real_lab  # noqa: E402
 from runner.child_env import STRIPPED_VARS, child_env_with_removed, describe  # noqa: E402
 from runner.clients import (CLIENTS, CURL_FORMAT, CURL_URL, QUIC_SCHEME, SCHEMES, curl_argv,  # noqa: E402,F401
                             get_client, parse_curl_report)
@@ -310,6 +321,28 @@ def verify_targets(sc: dict) -> tuple:
     return t["v4"], t["v6"]
 
 
+def link_targets(link: str, nominal: tuple, excess: dict | None) -> tuple:
+    """The targets a run's verify checks: the nominal ones, except on wifi-real, where a point target is
+    nominal + the session's characterised excess E (wifi_real_lab.effective_targets; netem is unchanged)."""
+    if link == wifi_lab.WIFI_REAL:
+        if not excess:
+            raise OrchestratorError("wifi-real: no characterised excess for this session")
+        return wifi_real_lab.effective_targets(nominal, excess)
+    return nominal
+
+
+def link_verify_cmd(link: str, targets: tuple, nominal: tuple, quic: bool = False) -> list[str]:
+    """verify.sh up, or on wifi-real wifi_real_verify.sh up with the targets and the nominal targets."""
+    if link == wifi_lab.WIFI_REAL:
+        return wifi_real_lab.cmd_verify(targets, nominal, verify_arg)
+    return cmd_verify(*targets, quic)
+
+
+def link_state_cmd(link: str) -> list[str] | None:
+    """The per-run link state read around each capture (None on veth)."""
+    return {wifi_lab.WIFI: wifi_lab.cmd_state(), wifi_lab.WIFI_REAL: wifi_real_lab.cmd_state()}.get(link)
+
+
 # --- parsing tool output (pure, tested) ------------------------------------------------------
 
 _RTT_RE = re.compile(r"^(PASS|FAIL) RTT (v4|v6|ctl) (.*)$")
@@ -442,9 +475,13 @@ def build_record(*, run_id: str, scenario_id: str, sc: dict, repetition: int, ru
                  pcap_rel: str, pcap_sha256: str, log_rel: str, timeline, capture_stats: dict,
                  client: str = "curl", client_info: dict | None = None, scheme: str = "http",
                  tls_context: dict | None = None, link: dict | None = None, quic_context: dict | None = None,
-                 pre_quic: dict | None = None, seen_dcids: set[str] | None = None) -> dict:
+                 pre_quic: dict | None = None, seen_dcids: set[str] | None = None,
+                 targets: tuple | None = None) -> dict:
     """tls_context (https only): {"trust": tls_lab.trust_block(...), "server_config": {...}}.
-    link (wifi-hwsim only): wifi_lab.link_block(...); the record is then schema 0.7. A veth run has none.
+    link (wifi-hwsim): wifi_lab.link_block(...); the record is then schema 0.7. link (wifi-real):
+    wifi_real_lab.link_block(...); schema 0.9. A veth run has none.
+    targets: the (v4, v6) targets the pre-run verify checked; default the scenario's nominal ones (on
+    wifi-real they are nominal + E, link_targets).
     quic_context (quic only): {"server": quic_lab.server_block(...), "server_addrs": (v4, v6)}; pre_quic is
     the pre-run verify's QUICVN lines and seen_dcids the session's earlier original DCIDs. Schema 0.8."""
     spec = get_client(client, scheme)
@@ -484,9 +521,10 @@ def build_record(*, run_id: str, scenario_id: str, sc: dict, repetition: int, ru
                                 "note": f"capture incomplete: {problem}"})
         cc["status"] = "conflict"
 
-    v4_t, v6_t = verify_targets(sc)
+    v4_t, v6_t = targets or verify_targets(sc)
     record = {
         "schema_version": (QUIC_SCHEMA_VERSION if quic else HTTPS_SCHEMA_VERSION if https
+                           else LINK_REAL_SCHEMA_VERSION if link and link.get("type") == wifi_lab.WIFI_REAL
                            else LINK_SCHEMA_VERSION if link else SCHEMA_VERSION),
         "run_id": run_id,
         "scenario": {
@@ -578,7 +616,8 @@ class Ctx:
     scheme: str = "http"
     tls_context: dict | None = None   # https: the record's tls.trust and tls.server_config
     link: str = "veth"                # the lab link the session runs over (wifi_lab.LINK_CHOICES values)
-    link_static: dict | None = None   # wifi-hwsim: wifi_state.sh static, read once per session
+    link_static: dict | None = None   # wifi-hwsim / wifi-real: the state script's static, read once per session
+    link_excess: dict | None = None   # wifi-real: the session's characterised excess E per family (ms)
     quic_context: dict | None = None  # quic: quic_lab.server_block and the lab server addresses
     quic_config: Path | None = None   # quic: the rendered Caddy config
     qlog_dir: Path | None = None      # quic pilot with --qlog: where the server writes qlog files
@@ -998,7 +1037,10 @@ def run_one(ctx: Ctx, client: str, sid: str, sc: dict, rep: int, base: dict, cli
     log = RunLog(log_path)
     ctx.created += [log_path, pcap] + ([netlog] if netlog else [])
     log.write(f"run_id: {run_id}\nscenario: {sid} {json.dumps(sc)}\nsession: {ctx.session_id}")
-    v4_t, v6_t = verify_targets(sc)
+    nominal = verify_targets(sc)
+    v4_t, v6_t = link_targets(ctx.link, nominal, ctx.link_excess)
+    base_nominal = (base["rtt_ms"], base["rtt_ms"])
+    state_cmd = link_state_cmd(ctx.link)
     capture = None
     applied = False
     try:
@@ -1009,7 +1051,7 @@ def run_one(ctx: Ctx, client: str, sid: str, sc: dict, rep: int, base: dict, cli
         sh(ctx, netem_for("v6", sc["v6"]), log)
         ctx.say(f"verifying {sid} with real pings (targets: IPv4 {v4_t}, IPv6 {v6_t})")
         quic = ctx.scheme == QUIC_SCHEME
-        pre = sh(ctx, cmd_verify(v4_t, v6_t, quic), log, check=False)
+        pre = sh(ctx, link_verify_cmd(ctx.link, (v4_t, v6_t), nominal, quic), log, check=False)
         pre_ok, pre_rtt = pre.returncode == 0, parse_verify_rtt(pre.stdout)
         pre_quic = parse_verify_quic(pre.stdout) if quic else None
         if quic and (problem := quic_probe_problem(pre_quic)):
@@ -1021,7 +1063,7 @@ def run_one(ctx: Ctx, client: str, sid: str, sc: dict, rep: int, base: dict, cli
 
         # 3. capture (record the interface map: -i any pcaps store interface numbers only)
         ifmap = parse_ifindex_map(sh(ctx, ["ip", "-n", ctx.lab["NS_CLIENT"], "-o", "link", "show"], log).stdout)
-        wifi_pre = sh(ctx, wifi_lab.cmd_state(), log).stdout if ctx.link == wifi_lab.WIFI else None
+        wifi_pre = sh(ctx, state_cmd, log).stdout if state_cmd else None
         capture = start_capture(ctx, pcap, log)
         capture_start_ns = time.time_ns()
         ctx.say(f"tcpdump capturing in hl-client: {pcap.relative_to(REPO)}")
@@ -1048,13 +1090,14 @@ def run_one(ctx: Ctx, client: str, sid: str, sc: dict, rep: int, base: dict, cli
         capture_end_ns = time.time_ns()
         cs = parse_tcpdump_stats(tcpdump_err)
         ctx.say(f"capture stopped: {cs.get('captured', '?')} packets captured, {cs.get('dropped', '?')} dropped by kernel")
-        wifi_post = sh(ctx, wifi_lab.cmd_state(), log).stdout if ctx.link == wifi_lab.WIFI else None
+        wifi_post = sh(ctx, state_cmd, log).stdout if state_cmd else None
 
         # 6-7. restore baseline, verify baseline
         ctx.say(f"restoring the baseline ({base['rtt_ms']} ms RTT on both links) and verifying it")
         restore_baseline(ctx, base["delay_ms_each_way"], log)
         applied = False
-        post = sh(ctx, cmd_verify(base["rtt_ms"], base["rtt_ms"], quic), log, check=False)
+        post = sh(ctx, link_verify_cmd(ctx.link, link_targets(ctx.link, base_nominal, ctx.link_excess), base_nominal,
+                                       quic), log, check=False)
         post_ok = post.returncode == 0
         if quic and (problem := quic_probe_problem(parse_verify_quic(post.stdout))):
             log.write(f"    {problem}")
@@ -1092,8 +1135,10 @@ def run_one(ctx: Ctx, client: str, sid: str, sc: dict, rep: int, base: dict, cli
         pcap_rel=str(pcap.relative_to(REPO)), pcap_sha256=sha, log_rel=str(log_path.relative_to(REPO)),
         timeline=timeline, capture_stats=parse_tcpdump_stats(tcpdump_err),
         scheme=ctx.scheme, tls_context=ctx.tls_context,
-        link=(wifi_lab.link_block(ctx.link_static or {}, wifi_pre, wifi_post)
-              if ctx.link == wifi_lab.WIFI else None),
+        link=(wifi_lab.link_block(ctx.link_static or {}, wifi_pre, wifi_post) if ctx.link == wifi_lab.WIFI
+              else wifi_real_lab.link_block(ctx.link_static or {}, ctx.link_excess or {}, wifi_pre, wifi_post)
+              if ctx.link == wifi_lab.WIFI_REAL else None),
+        targets=(v4_t, v6_t),
         quic_context=ctx.quic_context, pre_quic=pre_quic, seen_dcids=ctx.seen_dcids if quic else None)
     if quic:
         record["quic"]["capture_stop"] = capture_stop
@@ -1189,13 +1234,32 @@ def dry_run(scenarios: dict, reps: int, user: str, lab: dict, client: str = "cur
               f"on the median TCP setup time is no wider than {w} ms"
               + (f" and the 95% Wilson CI on the IPv6 win fraction is no wider than {f:g}." if f else "."))
         reps = hi
-    if link != "veth":
+    real = link == wifi_lab.WIFI_REAL
+    if link == wifi_lab.WIFI:
         print(f"Lab link: {link} ({wifi_lab.LINK_LABEL}); records are schema {LINK_SCHEMA_VERSION} with a link block.")
         print(f"session start: {shlex.join(wifi_lab.cmd_link_probe(lab['NS_SERVER'], lab['WIFI_IF_S']))}  "
               "(the wifi lab must be up)")
         print(f"session start: {shlex.join(wifi_lab.cmd_state(static=True))}")
         print(f"session start: {shlex.join(wifi_lab.cmd_isoref('<session_id>'))}  "
               "(C0 reference for the isolation check)")
+    if real:
+        print(f"Lab link: {link} ({wifi_real_lab.LINK_LABEL}); records are schema {LINK_REAL_SCHEMA_VERSION} with a "
+              "link block. Not lab data: never certified like it.")
+        print(f"session start: {shlex.join(wifi_real_lab.cmd_link_probe(lab['NS_SERVER'], lab['WIFIR_IF_S']))}  "
+              "(the wifi-real testbed must be up)")
+        print(f"session start: kernel must be {wifi_real_lab.KERNEL} (running: {platform.release()})")
+        print(f"session start: {shlex.join(wifi_real_lab.cmd_state(static=True))}")
+        print(f"session start: {shlex.join(wifi_real_lab.cmd_char('<session_id>'))}  "
+              "(characterisation: the session stops unless the rule passes; E per family)")
+        print(f"session start: {shlex.join(wifi_real_lab.cmd_isoref('<session_id>'))}  "
+              "(C0 reference for the isolation check, targets 20 + E)")
+        print("verify targets below are nominal + E, shown as <nominal>+E; netem is never compensated")
+    state = link_state_cmd(link)
+    def vcmd(targets: tuple) -> list[str]:
+        if real:
+            return wifi_real_lab.cmd_verify(tuple(t if t == "blackhole" else f"{t}+E" for t in targets), targets,
+                                            lambda t: str(t))
+        return cmd_verify(*targets, quic)
     print(f"session start: {shlex.join(in_ns_as_user(lab['NS_CLIENT'], user, spec.version_argv()))}")
     print(f"session start: {shlex.join(cmd_dns(lab, user, {}))}")
     if quic:
@@ -1215,18 +1279,18 @@ def dry_run(scenarios: dict, reps: int, user: str, lab: dict, client: str = "cur
             ("dns", cmd_dns(lab, user, sc["dns"]["delay_ms"])),
             ("apply", netem_for("v4", sc["v4"])),
             ("apply", netem_for("v6", sc["v6"])),
-            ("verify", cmd_verify(*verify_targets(sc), quic)),
+            ("verify", vcmd(verify_targets(sc))),
             ("ifmap", ["ip", "-n", lab["NS_CLIENT"], "-o", "link", "show"]),
-            *([("linkstat", wifi_lab.cmd_state())] if link != "veth" else []),
+            *([("linkstat", state)] if state else []),
             ("capture", cmd_tcpdump(lab["NS_CLIENT"], pcap, user)),
             ("client", in_ns_as_user(lab["NS_CLIENT"], user,
                                      spec.argv(spec.netlog_path(dirs["logs"], rid)))),
             *([("tail", ["<wait>", QUIC_TAIL_RULE])] if quic else []),
             ("stop", ["kill", "-INT", "<tcpdump pid>"]),
-            *([("linkstat", wifi_lab.cmd_state())] if link != "veth" else []),
+            *([("linkstat", state)] if state else []),
             ("restore", cmd_netem("v4", base["delay_ms_each_way"], 0)),
             ("restore", cmd_netem("v6", base["delay_ms_each_way"], 0)),
-            ("verify", cmd_verify(base["rtt_ms"], base["rtt_ms"], quic)),
+            ("verify", vcmd((base["rtt_ms"], base["rtt_ms"]))),
         ]
         for label, argv in steps:
             print(f"  {label:8} {shlex.join(argv)}")
@@ -1258,8 +1322,9 @@ def main(argv: list[str] | None = None) -> int:
                    help="mark the records as pilot runs (environment.purpose); no dataset uses them")
     p.add_argument("--qlog", action="store_true", help="with --scheme quic --pilot: the server also writes qlog files")
     p.add_argument("--link", choices=tuple(wifi_lab.LINK_CHOICES), default="veth",
-                   help="veth (default, the lab as always) or wifi (the wifi-hwsim variant: sudo src/lab/setup.sh "
-                        "--link wifi first; plain HTTP only)")
+                   help="veth (default, the lab as always), wifi (the wifi-hwsim variant: sudo src/lab/setup.sh "
+                        "--link wifi first) or wifi-real (two real radios: sudo src/lab/wifi_real_setup.sh first; "
+                        f"kernel {wifi_real_lab.KERNEL} only). wifi and wifi-real are plain HTTP only")
     p.add_argument("--demo", action="store_true",
                    help="live demo: one scenario, one repetition, progress on stdout, written under data/demo/ "
                         "with a demo- session ID that no dataset can list")
@@ -1296,13 +1361,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.scheme == "https" and parse_client(args.client).variant is not None:
         p.error("--scheme https is for curl and chromium; curl variants are measured over plain HTTP only")
     if args.scheme == "https" and args.link != "veth":
-        p.error("--link wifi is measured over plain HTTP only")
+        p.error(f"--link {args.link} is measured over plain HTTP only")
     cn = parse_client(args.client)
     if args.scheme == QUIC_SCHEME:
         if cn.implementation != "chromium":
             p.error("--scheme quic is Chromium only (chromium or chromium@hev3): Ubuntu's curl 8.5.0 has no HTTP/3")
         if args.link != "veth":
-            p.error("--scheme quic runs on the veth lab only (--link wifi is refused)")
+            p.error(f"--scheme quic runs on the veth lab only (--link {args.link} is refused)")
         if adaptive:
             p.error("--reps-adaptive is not defined for QUIC runs (its rule reads the TCP setup time)")
         out_of_scope = [s for s in args.scenario if s not in QUIC_SCENARIOS]
@@ -1315,6 +1380,9 @@ def main(argv: list[str] | None = None) -> int:
         p.error("--qlog is for QUIC pilot runs only (--scheme quic --pilot)")
     if args.pilot and args.demo:
         p.error("--pilot and --demo are different purposes; use one")
+    if args.demo and args.link == "wifi-real":
+        p.error("--demo is not for --link wifi-real (scripts/demo.sh drives the veth and wifi-hwsim labs only); "
+                "use --pilot --reps 1 for a single run")
     link = wifi_lab.LINK_CHOICES[args.link]
 
     try:
@@ -1358,26 +1426,44 @@ def _demo_say(msg: str) -> None:
         pass
 
 
-def lab_link_mismatch(requested: str, wifi_up: bool) -> str | None:
-    """Why the session must not start: the lab that is up is not the link that was asked for."""
-    actual = wifi_lab.WIFI if wifi_up else "veth"
+SETUP_OF_LINK = {"veth": "sudo src/lab/setup.sh", wifi_lab.WIFI: "sudo src/lab/setup.sh --link wifi",
+                 wifi_lab.WIFI_REAL: "sudo src/lab/wifi_real_setup.sh"}
+TEARDOWN_OF_LINK = {"veth": "sudo src/lab/teardown.sh", wifi_lab.WIFI: "sudo src/lab/teardown.sh",
+                    wifi_lab.WIFI_REAL: "sudo src/lab/wifi_real_teardown.sh"}
+
+
+def lab_link_mismatch(requested: str, wifi_up) -> str | None:
+    """Why the session must not start: the lab that is up is not the link that was asked for.
+    wifi_up: the link that is up ('veth', 'wifi-hwsim', 'wifi-real'), or a bool for the wifi-hwsim probe alone."""
+    actual = wifi_up if isinstance(wifi_up, str) else (wifi_lab.WIFI if wifi_up else "veth")
     if actual == requested:
         return None
     flag = next(k for k, v in wifi_lab.LINK_CHOICES.items() if v == requested)
-    return (f"the {actual} lab is up but --link {flag} was asked for: run sudo src/lab/teardown.sh, then "
-            f"sudo src/lab/setup.sh" + (" --link wifi" if requested == wifi_lab.WIFI else ""))
+    return (f"the {actual} lab is up but --link {flag} was asked for: run {TEARDOWN_OF_LINK[actual]}, then "
+            f"{SETUP_OF_LINK[requested]}")
+
+
+def lab_link_up(lab: dict, env: dict) -> str:
+    """Which lab link is up, by the interfaces in hl-server (as lib.sh hl_link_type decides)."""
+    def has(dev: str) -> bool:
+        return subprocess.run(["ip", "-n", lab["NS_SERVER"], "link", "show", "dev", dev], capture_output=True,
+                              env=env).returncode == 0
+    if has(lab["WIFI_IF_S"]):
+        return wifi_lab.WIFI
+    if has(lab["WIFIR_IF_S"]):
+        return wifi_lab.WIFI_REAL
+    return "veth"
 
 
 def run_session(ids, reps, scenarios, lab, user, uid, gid, client: str = "curl", first_rep: int = 1,
                 adaptive: tuple | None = None, demo: bool = False, scheme: str = "http", link: str = "veth",
                 pilot: bool = False, qlog: bool = False) -> int:
     if not Path(f"/run/netns/{lab['NS_CLIENT']}").exists():
-        raise OrchestratorError("lab is not up: run sudo src/lab/setup.sh"
-                                + (" --link wifi" if link == wifi_lab.WIFI else "") + " first")
-    wifi_up = subprocess.run(wifi_lab.cmd_link_probe(lab["NS_SERVER"], lab["WIFI_IF_S"]), capture_output=True,
-                             env=child_env_with_removed()[0]).returncode == 0
-    problem = lab_link_mismatch(link, wifi_up)
+        raise OrchestratorError(f"lab is not up: run {SETUP_OF_LINK[link]} first")
+    problem = lab_link_mismatch(link, lab_link_up(lab, child_env_with_removed()[0]))
     if problem:
+        raise OrchestratorError(problem)
+    if link == wifi_lab.WIFI_REAL and (problem := wifi_real_lab.kernel_problem(platform.release())):
         raise OrchestratorError(problem)
     if scheme in ("https", QUIC_SCHEME) and tls_lab.missing():
         raise OrchestratorError(f"TLS material missing ({', '.join(tls_lab.missing())}): "
@@ -1464,6 +1550,36 @@ def run_session(ids, reps, scenarios, lab, user, uid, gid, client: str = "curl",
             environment["network"] = ("HappyLab namespaces hl-client/hl-server over one dual-stack 802.11 link "
                                       f"({wifi_lab.LINK_LABEL}); impairment server-side only (per-family netem "
                                       "bands on the AP interface + ifb); DNS on the ctl veth")
+        if link == wifi_lab.WIFI_REAL:
+            ctx.link_static = wifi_lab.parse_static(
+                sh(ctx, wifi_real_lab.cmd_state(static=True), session_log).stdout)
+            problem = wifi_real_lab.driver_problem(ctx.link_static)
+            if problem:
+                raise OrchestratorError(problem)
+            # the session's characterisation (the lab is at the baseline here): E per family, or stop
+            ctx.say("characterising the radio link (both families at 0 ms netem, about 4 minutes)")
+            out = sh(ctx, wifi_real_lab.cmd_char(session_id), session_log, check=False,
+                     timeout=wifi_real_lab.CHAR_TIMEOUT_S)
+            try:
+                char = wifi_real_lab.parse_char(out.stdout)
+            except ValueError as exc:
+                raise OrchestratorError(f"{exc} (exit {out.returncode})") from exc
+            problem = wifi_real_lab.char_problem(char) or (
+                f"wifi_real_char.sh exited {out.returncode}" if out.returncode != 0 else None)
+            if problem:
+                raise OrchestratorError(problem)
+            ctx.link_excess = wifi_real_lab.excess_ms(char)
+            ctx.link_static.update(wifi_real_lab.char_static(char))
+            try:
+                ctx.link_static.update(wifi_lab.parse_isoref(
+                    sh(ctx, wifi_real_lab.cmd_isoref(session_id), session_log,
+                       timeout=wifi_real_lab.ISOREF_TIMEOUT_S).stdout))
+            except ValueError as exc:
+                raise OrchestratorError(str(exc)) from exc
+            environment["network"] = ("HappyLab namespaces hl-client/hl-server over one dual-stack 802.11 link "
+                                      f"({wifi_real_lab.LINK_LABEL}); impairment server-side only (per-family "
+                                      "netem bands on the AP interface + ifb); DNS on the ctl veth; verify "
+                                      "targets nominal + the session's characterised excess E")
         if scheme == "https":
             environment["server"] = (f"{nginx_version}, src/config/nginx_https.conf rendered per session "
                                      "(HTTP/1.1 over TLS 1.3 on port 443, keep-alive off, no session resumption)")

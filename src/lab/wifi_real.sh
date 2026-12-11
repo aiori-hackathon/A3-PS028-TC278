@@ -27,9 +27,14 @@ HLR_WPA_CONF=$WIFIR_RUN_DIR/wpa_supplicant.conf
 HLR_WPA_PID=$WIFIR_RUN_DIR/wpa_supplicant.pid
 HLR_WPA_LOG=$WIFIR_RUN_DIR/wpa_supplicant.log
 HLR_WPA_CTRL=$WIFIR_RUN_DIR/wpa_supplicant
-# Every file setup writes under WIFIR_RUN_DIR (teardown removes exactly these, then the directories).
+# Written per session (orchestrator or pilot), not by setup: the characterised excess E per family
+# (wifi_real_char.sh, only when the rule passes) and the isolation reference (wifi_real_isoref.sh).
+HLR_EXCESS_FILE=$WIFIR_RUN_DIR/link_excess
+HLR_ISOREF_FILE=$WIFIR_RUN_DIR/isolation_ref
+# Every file the testbed writes under WIFIR_RUN_DIR (teardown removes exactly these, then the directories).
 HLR_FILES=("$HLR_STATE" "$HLR_SURVEY" "$HLR_HOSTAPD_CONF" "$HLR_HOSTAPD_PID" "$HLR_HOSTAPD_LOG"
-           "$HLR_WPA_CONF" "$HLR_WPA_PID" "$HLR_WPA_LOG" "$HLR_HOSTAPD_CTRL/$WIFIR_IF_S" "$HLR_WPA_CTRL/$WIFIR_IF_C")
+           "$HLR_WPA_CONF" "$HLR_WPA_PID" "$HLR_WPA_LOG" "$HLR_HOSTAPD_CTRL/$WIFIR_IF_S" "$HLR_WPA_CTRL/$WIFIR_IF_C"
+           "$HLR_EXCESS_FILE" "$HLR_ISOREF_FILE")
 # Where the host namespace's NetworkManager CLI is (restore runs it as root, never in a lab namespace).
 HLR_NMCLI=${HLR_NMCLI:-nmcli}
 
@@ -158,6 +163,64 @@ hlr_state_get() {
     local f=${2:-$HLR_STATE}
     [[ -r $f ]] || return 0
     awk -v k="$1" 'index($0, k "=") == 1 { print substr($0, length(k) + 2); exit }' "$f"
+}
+
+# hlr_ping_summary: ping output on stdin (one run, or several runs one after another) -> one line
+#   n=N sent=S median_ms=X p95_ms=X p99_ms=X max_ms=X sd_ms=X loss_pct=X
+# n is the number of replies; percentiles are nearest-rank over the reply RTTs; NA when there is none.
+hlr_ping_summary() {
+    awk '
+        match($0, /time=[0-9.]+/) { t[++n] = substr($0, RSTART + 5, RLENGTH - 5) + 0 }
+        /packets transmitted/ { sent += $1; for (i = 2; i <= NF; i++) if ($i == "received," || $i == "received") recv += $(i - 1) }
+        function rank(p,   k) { k = int(p * n + 0.999999); if (k < 1) k = 1; if (k > n) k = n; return t[k] }
+        END {
+            loss = sent ? 100 * (sent - recv) / sent : 100
+            if (n == 0) { printf "n=0 sent=%d median_ms=NA p95_ms=NA p99_ms=NA max_ms=NA sd_ms=NA loss_pct=%g\n", sent, loss; exit }
+            for (i = 2; i <= n; i++) { v = t[i]; j = i - 1; while (j > 0 && t[j] > v) { t[j + 1] = t[j]; j-- } t[j + 1] = v }
+            med = (n % 2) ? t[(n + 1) / 2] : (t[n / 2] + t[n / 2 + 1]) / 2
+            for (i = 1; i <= n; i++) s += t[i]; mean = s / n
+            for (i = 1; i <= n; i++) ss += (t[i] - mean) ^ 2
+            printf "n=%d sent=%d median_ms=%.3f p95_ms=%.3f p99_ms=%.3f max_ms=%.3f sd_ms=%.3f loss_pct=%g\n",
+                   n, sent, med, rank(0.95), rank(0.99), t[n], sqrt(ss / n), loss
+        }'
+}
+
+# hlr_char_rule FAMILY RADIO CTL IDLE MAX_EXCESS_MS MAX_LOSS_PCT MAX_P95_EXCESS_MS: the pre-registered
+# characterisation rule (docs/findings/wifi_real.md) for one family; RADIO, CTL and IDLE are
+# hlr_ping_summary lines (steady pings over the radio link, the concurrent ctl veth pings, the idle-gap
+# pings). Prints one line and exits 0 on PASS, 1 on FAIL:
+#   CHAR FAM RULE PASS|FAIL excess_ms=.. p95_excess_ms=.. p99_excess_ms=.. loss_pct=.. idle_median_ms=..
+#        idle_minus_steady_ms=.. [reason]
+# excess = radio median - ctl median; pXX_excess = radio pXX - ctl median. The rule judges excess,
+# p95_excess and the radio loss only; the p99 and idle-gap figures are recorded for the prediction (L3, L4).
+hlr_char_rule() {
+    awk -v fam="$1" -v radio="$2" -v ctl="$3" -v idle="$4" -v mx="$5" -v ml="$6" -v mp="$7" '
+        function kv(line, arr,   n, i, p, a) { n = split(line, a, " "); for (i = 1; i <= n; i++) { split(a[i], p, "="); arr[p[1]] = p[2] } }
+        function f(x) { return x == "NA" ? "NA" : sprintf("%.3f", x) }
+        BEGIN {
+            kv(radio, r); kv(ctl, c); kv(idle, d)
+            if (r["median_ms"] == "NA" || c["median_ms"] == "NA" || r["median_ms"] == "" || c["median_ms"] == "") {
+                printf "CHAR %s RULE FAIL excess_ms=NA p95_excess_ms=NA p99_excess_ms=NA loss_pct=%s idle_median_ms=NA idle_minus_steady_ms=NA (no replies)\n", fam, (r["loss_pct"] == "" ? "NA" : r["loss_pct"])
+                exit 1
+            }
+            ex = r["median_ms"] - c["median_ms"]; p95 = r["p95_ms"] - c["median_ms"]; p99 = r["p99_ms"] - c["median_ms"]
+            loss = r["loss_pct"] + 0
+            im = (d["median_ms"] == "" ? "NA" : d["median_ms"]); id = (im == "NA") ? "NA" : im - r["median_ms"]
+            why = ""
+            if (ex > mx + 0) why = why sprintf("; median excess above %g ms", mx)
+            if (loss > ml + 0) why = why sprintf("; loss above %g%%", ml)
+            if (p95 > mp + 0) why = why sprintf("; p95 excess above %g ms", mp)
+            printf "CHAR %s RULE %s excess_ms=%.3f p95_excess_ms=%.3f p99_excess_ms=%.3f loss_pct=%g idle_median_ms=%s idle_minus_steady_ms=%s%s\n",
+                   fam, (why == "" ? "PASS" : "FAIL"), ex, p95, p99, loss, f(im), f(id), (why == "" ? "" : " (" substr(why, 3) ")")
+            exit (why == "" ? 0 : 1)
+        }'
+}
+
+# hlr_target_plus NOMINAL EXCESS_MS: a point verify target on this link, nominal + E to 0.1 ms
+# ("blackhole" passes through). orchestrate.py computes the same with wifi_real_lab.effective_target.
+hlr_target_plus() {
+    if [[ $1 == blackhole ]]; then echo blackhole; return 0; fi
+    awk -v n="$1" -v e="$2" 'BEGIN { printf "%.1f\n", n + e }'
 }
 
 hlr_hostapd_conf() {  # hlr_hostapd_conf CHANNEL

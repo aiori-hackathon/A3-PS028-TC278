@@ -1,4 +1,4 @@
-"""Validate HappyLab run records against schema versions 0.1-0.8.
+"""Validate HappyLab run records against schema versions 0.1-0.9.
 
 The schema is documented in docs/run_record_schema.md. Standard library only.
 
@@ -29,6 +29,8 @@ HTTPS_SCHEMA_VERSION = "0.6"
 LINK_SCHEMA_VERSION = "0.7"
 # Written for QUIC runs (orchestrate.py --scheme quic; Chromium only, veth only).
 QUIC_SCHEMA_VERSION = "0.8"
+# Written for runs over the wifi-real testbed (orchestrate.py --link wifi-real; plain HTTP only).
+LINK_REAL_SCHEMA_VERSION = "0.9"
 # 0.1 records (Milestone 1 harness runs) stay valid; 0.2 adds the required cross_checks block;
 # 0.3 adds two optional blocks: profile (measurement cost) and adaptive (stopping-rule state);
 # 0.4 adds the optional client.variant (curl@he<N>) and allows generated extension scenario IDs;
@@ -44,10 +46,15 @@ QUIC_SCHEMA_VERSION = "0.8"
 # inter_family_attempt_delay_ms are 'not_applicable' (no TCP), packet_observations.attempts holds QUIC
 # attempts, there is no tls block, and the URL is https://. The only client is chromium or chromium@hev3.
 # Every 0.5 rule not named here applies to 0.8. Records of every earlier version validate unchanged.
-SUPPORTED_VERSIONS = {"0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8"}
-SINCE_0_3 = {"0.3", "0.4", "0.5", "0.6", "0.7", "0.8"}
-SINCE_0_4 = {"0.4", "0.5", "0.6", "0.7", "0.8"}
-SINCE_0_5 = {"0.5", "0.6", "0.7", "0.8"}
+# 0.9 adds runs over the wifi-real testbed (two real radios): the link block of 0.7, required in 0.9 and
+# only there, with link.type 'wifi-real', the testbed's radio drivers, and two more keys: link_excess_ms
+# (the session's characterised excess E per family, by which the verify targets were raised) and air (the
+# per-run deltas of the AP's station counters: air_retries, air_failed, rx_drop_misc, beacon_loss; null
+# where the driver reports none). Every 0.5 rule applies to 0.9; a 0.9 run is plain HTTP (no tls block).
+SUPPORTED_VERSIONS = {"0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9"}
+SINCE_0_3 = {"0.3", "0.4", "0.5", "0.6", "0.7", "0.8", "0.9"}
+SINCE_0_4 = {"0.4", "0.5", "0.6", "0.7", "0.8", "0.9"}
+SINCE_0_5 = {"0.5", "0.6", "0.7", "0.8", "0.9"}
 QUIC_METRICS = ("quic_setup_time_ms", "quic_inter_family_attempt_delay_ms")
 QUIC_KEYS = {"port", "evidence", "hidden_by_protection", "version", "attempts_detail", "retry_packets",
              "version_negotiation_packets", "zero_rtt_packets", "resumption_checks", "datagram_anomalies", "notes",
@@ -60,8 +67,14 @@ CAPTURE_STOP_KEYS = {"rule", "min_s", "cap_s", "quiet_rtts", "rtt_family", "rtt_
                      "ended_by", "waited_s", "quiet_at_stop_s"}
 QUIC_FRAMING = "with QUIC forced by --origin-to-force-quic-on (a test flag)"
 HEV3_FLAG = "--hev3"
-LINK_TYPES = {"veth", "wifi-hwsim"}
+LINK_TYPES = {"veth", "wifi-hwsim", "wifi-real"}
 LINK_KEYS = {"type", "label", "limitation", "static", "pre_capture", "post_capture", "band_deltas", "checks"}
+LINK_REAL_KEYS = LINK_KEYS | {"link_excess_ms", "air"}
+LINK_AIR_KEYS = {"air_retries", "air_failed", "rx_drop_misc", "beacon_loss"}
+# The link type each link schema version carries, and the radio drivers its link.static must name.
+LINK_TYPE_OF_VERSION = {"0.7": "wifi-hwsim", "0.9": "wifi-real"}
+LINK_DRIVERS = {"wifi-hwsim": {"phy_ap_driver": "mac80211_hwsim", "phy_sta_driver": "mac80211_hwsim"},
+                "wifi-real": {"phy_ap_driver": "rtw88_8821au", "phy_sta_driver": "rtw89_8852bte"}}
 LINK_CHECKS = {"default_band_quiet", "client_qdisc_clean", "no_reassociation", "power_save_off", "rfkill_unblocked"}
 # link.static keys that must name the radio driver (read in each phy's own namespace; never blank)
 LINK_DRIVER_KEYS = ("phy_ap_driver", "phy_sta_driver")
@@ -482,15 +495,17 @@ def _check_tls(errors: list[str], tls: Any) -> None:
         errors.append("tls.server_config: must be an object")
 
 
-def _check_link(errors: list[str], link: Any) -> None:
-    """link (0.7): the lab link a run used, when it is not the veth pair."""
-    if not _require_keys(errors, "link", link, LINK_KEYS):
+def _check_link(errors: list[str], link: Any, version: str = LINK_SCHEMA_VERSION) -> None:
+    """link (0.7, 0.9): the lab link a run used, when it is not the veth pair."""
+    want_type = LINK_TYPE_OF_VERSION[version]
+    keys = LINK_REAL_KEYS if want_type == "wifi-real" else LINK_KEYS
+    if not _require_keys(errors, "link", link, keys):
         return
-    extra = link.keys() - LINK_KEYS
+    extra = link.keys() - keys
     if extra:
         errors.append(f"link: unexpected keys {sorted(extra)}")
-    if link.get("type") not in LINK_TYPES - {"veth"}:
-        errors.append(f"link.type: must be one of {sorted(LINK_TYPES - {'veth'})} (a veth run has no link block)")
+    if link.get("type") != want_type:
+        errors.append(f"link.type: must be {want_type!r} in schema {version} (a veth run has no link block)")
     for k in ("label", "limitation"):
         if not (isinstance(link.get(k), str) and link[k]):
             errors.append(f"link.{k}: must be a non-empty string")
@@ -498,12 +513,20 @@ def _check_link(errors: list[str], link: Any) -> None:
         if not isinstance(link.get(k), dict):
             errors.append(f"link.{k}: must be an object")
     if isinstance(link.get("static"), dict):
-        for k in LINK_DRIVER_KEYS:
-            if link["static"].get(k) != LINK_DRIVER:
-                errors.append(f"link.static.{k}: must be {LINK_DRIVER!r}, got {link['static'].get(k)!r}")
+        for k, want in LINK_DRIVERS[want_type].items():
+            if link["static"].get(k) != want:
+                errors.append(f"link.static.{k}: must be {want!r}, got {link['static'].get(k)!r}")
     ch = link.get("checks")
     if not (isinstance(ch, dict) and set(ch) == LINK_CHECKS and all(isinstance(v, bool) for v in ch.values())):
         errors.append(f"link.checks: must map exactly {sorted(LINK_CHECKS)} to booleans")
+    if want_type == "wifi-real":
+        ex = link.get("link_excess_ms")
+        if not (isinstance(ex, dict) and set(ex) == FAMILIES and all(_is_number(v) for v in ex.values())):
+            errors.append("link.link_excess_ms: must map v4 and v6 to numbers (ms)")
+        air = link.get("air")
+        if not (isinstance(air, dict) and set(air) == LINK_AIR_KEYS
+                and all(v is None or (_is_int(v) and v >= 0) for v in air.values())):
+            errors.append(f"link.air: must map exactly {sorted(LINK_AIR_KEYS)} to non-negative integers or null")
 
 
 def validate(record: Any) -> list[str]:
@@ -522,17 +545,17 @@ def validate(record: Any) -> list[str]:
     quic = version == QUIC_SCHEMA_VERSION
     allowed = top_keys | (OPTIONAL_KEYS_0_3 if version in SINCE_0_3 else set()) | (
         {"tls"} if version == HTTPS_SCHEMA_VERSION else set()) | (
-        {"link"} if version == LINK_SCHEMA_VERSION else set()) | ({"quic"} if quic else set())
+        {"link"} if version in LINK_TYPE_OF_VERSION else set()) | ({"quic"} if quic else set())
     extra = record.keys() - allowed
     if extra:
         errors.append(f"record: unexpected keys {sorted(extra)}")
     if "cross_checks" in top_keys and "cross_checks" in record:
         _check_cross_checks(errors, record["cross_checks"])
-    if version == LINK_SCHEMA_VERSION:
+    if version in LINK_TYPE_OF_VERSION:
         if "link" not in record:
-            errors.append(f"link: required in schema {LINK_SCHEMA_VERSION}")
+            errors.append(f"link: required in schema {version}")
         else:
-            _check_link(errors, record["link"])
+            _check_link(errors, record["link"], version)
     if quic:
         if "quic" not in record:
             errors.append(f"quic: required in schema {QUIC_SCHEMA_VERSION}")
@@ -733,13 +756,13 @@ def validate(record: Any) -> list[str]:
 
 
 def record_link(record: dict) -> str:
-    """The lab link of a run: link.type for a 0.7 record, else 'veth' (every record before 0.7)."""
+    """The lab link of a run: link.type for a 0.7 or 0.9 record, else 'veth' (every record without a link block)."""
     link = record.get("link") if isinstance(record, dict) else None
     return link["type"] if isinstance(link, dict) and isinstance(link.get("type"), str) else "veth"
 
 
 def link_problems(record: dict) -> list[str]:
-    """Per-run link checks that failed (wifi-hwsim records only; a veth record has none)."""
+    """Per-run link checks that failed (wifi-hwsim and wifi-real records; a veth record has none)."""
     link = record.get("link") if isinstance(record, dict) else None
     if not isinstance(link, dict):
         return []
@@ -753,6 +776,7 @@ def link_problems(record: dict) -> list[str]:
 
 
 RFKILL_PHYS = ("hl-phyap", "hl-physta")
+RFKILL_PHYS_OF_LINK = {"wifi-hwsim": RFKILL_PHYS, "wifi-real": ("hl-phyrap", "hl-phyrsta")}
 
 
 def _rfkill_detail(link: dict) -> str:
@@ -760,7 +784,7 @@ def _rfkill_detail(link: dict) -> str:
     unread, blocked = set(), set()
     for when in ("pre_capture", "post_capture"):
         states = (link.get(when) or {}).get("rfkill") or {}
-        for phy in RFKILL_PHYS:
+        for phy in RFKILL_PHYS_OF_LINK.get(link.get("type"), RFKILL_PHYS):
             st = states.get(phy) or {}
             vals = [st.get("soft"), st.get("hard")]
             if any(x not in ("blocked", "unblocked") for x in vals):

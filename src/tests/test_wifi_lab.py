@@ -701,7 +701,9 @@ def test_campaign_and_pilot_print_the_operating_rule(capsys):
     assert wifi_lab.OPERATOR_NOTE in capsys.readouterr().out
     assert run_matrix.main(["--dry-run"]) == 0
     assert "rfkill" not in capsys.readouterr().out          # the veth plan is unchanged
-    assert "print(wifi_lab.OPERATOR_NOTE" in (REPO / "src" / "runner" / "wifi_pilot.py").read_text()
+    pilot = (REPO / "src" / "runner" / "wifi_pilot.py").read_text()
+    # mod is wifi_lab for the wifi-hwsim pilot (wifi_real_lab with --link wifi-real)
+    assert "print(mod.OPERATOR_NOTE" in pilot and "mod = wifi_real_lab if real else wifi_lab" in pilot
 
 
 def test_namespace_check_judges_what_networkmanager_manages_not_what_it_logs():
@@ -778,8 +780,9 @@ def test_isoref_is_measured_inside_a_c0_verify_at_the_isolation_checks_place():
     assert '"$HL_LAB_DIR/verify.sh" up "$BASELINE_RTT_MS" "$BASELINE_RTT_MS" --isoref "$fam"' in code
     assert "hl_iso_ping" not in code      # never pinged on its own again
     assert wifi_lab.ISOREF_TIMEOUT_S >= 120
-    for rel in ("wifi_pilot.py", "orchestrate.py"):
-        assert "timeout=wifi_lab.ISOREF_TIMEOUT_S" in (REPO / "src" / "runner" / rel).read_text()
+    assert "timeout=wifi_lab.ISOREF_TIMEOUT_S" in (REPO / "src" / "runner" / "orchestrate.py").read_text()
+    pilot = (REPO / "src" / "runner" / "wifi_pilot.py").read_text()   # mod is wifi_lab for the wifi-hwsim pilot
+    assert "timeout=mod.ISOREF_TIMEOUT_S" in pilot and "mod = wifi_real_lab if real else wifi_lab" in pilot
 
 
 def test_isoref_extract_reads_only_that_familys_info_line():

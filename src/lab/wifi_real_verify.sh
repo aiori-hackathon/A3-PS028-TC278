@@ -2,12 +2,20 @@
 # Verify the wifi-real testbed. Read-only: it changes nothing.
 #
 #   sudo src/lab/wifi_real_verify.sh up     # testbed present: radios, BSS, link, bands, regulatory domain
+#   sudo src/lab/wifi_real_verify.sh up V4_TARGET V6_TARGET --nominal N4 N6 [--isoref v4|v6]
 #   sudo src/lab/wifi_real_verify.sh down   # both radios back with the host, nothing of the testbed left
 #
-# "up" checks the baseline link only. Its RTT lines check reachability and print the measured RTT
-# (packet-level: ICMP ping from inside hl-client); they have no point target yet. Point targets on this
-# link are nominal + E, E being the session's characterised excess (docs/findings/wifi_real.md), and come
-# with the characterisation step, not with this script.
+# "up" without targets (setup, teardown of a characterisation) checks the testbed; its RTT lines check
+# reachability only and print the measured RTT (packet-level: ICMP ping from inside hl-client).
+# "up" with targets is the per-run verify (orchestrate.py --link wifi-real, wifi_pilot.py --link wifi-real):
+# V4_TARGET and V6_TARGET are point targets already raised by the session's characterised excess E
+# (nominal + E to 0.1 ms, or "blackhole"; docs/findings/wifi_real.md), checked by hl_rtt_check with its
+# unchanged tolerance; N4 and N6 are the scenario's nominal targets, used only to decide which family is
+# at the baseline. The RTT lines then have verify.sh's form ("PASS RTT v4 median_ms=... target_ms=..."),
+# with sd_ms, and are followed by the wifi-hwsim variant's classification lines (each family's pings land
+# only in its own netem band) and, while exactly one family is impaired, the isolation line (the
+# unimpaired family's 50-ping median within WIFI_ISOLATION_TOL_MS of its same-session C0 reference,
+# wifi_real_isoref.sh). --isoref FAM measures that reference (wifi_real_isoref.sh calls it).
 # "down" complements src/lab/verify.sh down (namespaces, host routes, hwsim leftovers), which
 # wifi_real_teardown.sh runs first.
 # Every check prints PASS or FAIL; all checks run, then the script exits 1 if any failed.
@@ -24,6 +32,7 @@ need_root
 mode=${1:-}
 checks=0
 fails=0
+V4_T="" V6_T="" N4="" N6="" ISOREF_FAM=""
 pass() { checks=$((checks + 1)); printf 'PASS %s\n' "$*"; }
 fail() { checks=$((checks + 1)); fails=$((fails + 1)); printf 'FAIL %s\n' "$*"; }
 info() { printf 'INFO %s\n' "$*"; }
@@ -58,7 +67,7 @@ host_no_lab_names() {
 
 verify_up() {
     local role ns phy dev mac want where st sd ps kinds reg chan freq out stats line pair rest
-    echo "== HappyLab verify up (wifi-real): $(date -u +%Y-%m-%dT%H:%M:%SZ) =="
+    echo "== HappyLab verify up (wifi-real): $(date -u +%Y-%m-%dT%H:%M:%SZ)${V4_T:+ targets v4=$V4_T v6=$V6_T} =="
     info "link=wifi-real (label: Real 802.11 radios, isolated lab BSS)"
     relay < <(hlr_kernel_check "$(uname -r)" "$WIFIR_KERNEL" || true)
     for ns in "$NS_CLIENT" "$NS_SERVER"; do
@@ -140,16 +149,109 @@ verify_up() {
     if [[ $out == 0 ]]; then pass "$NS_SERVER: unprivileged ports start at 0"; else fail "$NS_SERVER: unprivileged ports start at 0 (got $out)"; fi
     expect "$NETNS_ETC/resolv.conf: lab DNS" "$(cat "$NETNS_ETC/resolv.conf" 2>&1 || true)" "nameserver $DNS_ADDR"
 
-    # RTT: reachability over the radio link (no point target here, see the header) and the ctl veth.
-    for pair in "4:$V4_ADDR_S" "6:$V6_ADDR_S"; do
-        stats=$(LC_ALL=C ip netns exec "$NS_CLIENT" ping "-${pair%%:*}" -n -c "$PING_COUNT" -i "$PING_INTERVAL_S" -W "$PING_WAIT_S" "${pair#*:}" 2>&1 | hl_rtt_stats sd || true)
-        if [[ $stats == *"loss_pct=0 "* && $stats != *"median_ms=NA"* ]]; then pass "RTT v${pair%%:*} over the radio link: replies, no loss ($stats)"
-        else fail "RTT v${pair%%:*} over the radio link: replies, no loss (${stats:-no ping summary})"; fi
-    done
-    stats=$(LC_ALL=C ip netns exec "$NS_CLIENT" ping -4 -n -c "$PING_COUNT" -i "$PING_INTERVAL_S" -W "$PING_WAIT_S" "$DNS_ADDR" 2>&1 | hl_rtt_stats || true)
-    line=$(hl_rtt_check "max:$CTL_MAX_RTT_MS" "$stats" || true)
-    if [[ $line == *PASS* ]]; then pass "RTT ctl ($stats) $line"; else fail "RTT ctl ($stats) $line"; fi
+    if [[ -n $V4_T ]]; then
+        rtt_points
+    else
+        # RTT: reachability over the radio link (no point target, see the header) and the ctl veth.
+        for pair in "4:$V4_ADDR_S" "6:$V6_ADDR_S"; do
+            stats=$(LC_ALL=C ip netns exec "$NS_CLIENT" ping "-${pair%%:*}" -n -c "$PING_COUNT" -i "$PING_INTERVAL_S" -W "$PING_WAIT_S" "${pair#*:}" 2>&1 | hl_rtt_stats sd || true)
+            if [[ $stats == *"loss_pct=0 "* && $stats != *"median_ms=NA"* ]]; then pass "reachability v${pair%%:*} over the radio link: replies, no loss ($stats)"
+            else fail "reachability v${pair%%:*} over the radio link: replies, no loss (${stats:-no ping summary})"; fi
+        done
+        stats=$(LC_ALL=C ip netns exec "$NS_CLIENT" ping -4 -n -c "$PING_COUNT" -i "$PING_INTERVAL_S" -W "$PING_WAIT_S" "$DNS_ADDR" 2>&1 | hl_rtt_stats || true)
+        line=$(hl_rtt_check "max:$CTL_MAX_RTT_MS" "$stats" || true)
+        if [[ $line == *PASS* ]]; then pass "RTT ctl $stats $line"; else fail "RTT ctl $stats $line"; fi
+    fi
     host_no_lab_names
+}
+
+# --- point mode (per-run verify) ------------------------------------------------------------------
+
+fam_counts() {  # fam_counts DEV: per-band intake counters of one server-side device
+    tc -s -n "$NS_SERVER" qdisc show dev "$1" 2>/dev/null | hl_fam_counts || true
+}
+stat_of() { awk -v k="$1" '{ for (i = 1; i <= NF; i++) { split($i, p, "="); if (p[1] == k) print p[2] } }' <<<"$2"; }
+
+# rtt LABEL FAMILY_NUMBER DST TARGET [sd]: verify.sh's point check, one "PASS|FAIL RTT LABEL ..." line
+RTT_LAST=""
+rtt() {
+    local label=$1 num=$2 dst=$3 target=$4 out stats verdict
+    out=$(LC_ALL=C ip netns exec "$NS_CLIENT" ping "-$num" -n -c "$PING_COUNT" -i "$PING_INTERVAL_S" -W "$PING_WAIT_S" "$dst" 2>&1 || true)
+    if ! stats=$(hl_rtt_stats "${5:-}" <<<"$out"); then
+        fail "RTT $label: could not read ping output"
+        RTT_LAST=""
+        return 0
+    fi
+    RTT_LAST=$stats
+    if verdict=$(hl_rtt_check "$target" "$stats"); then pass "RTT $label $stats $verdict"; else fail "RTT $label $stats $verdict"; fi
+}
+
+rtt_points() {
+    local w0 w1 w2 i0 i1 i2 s4 s6 stats line ref
+    info "targets v4=$V4_T v6=$V6_T (nominal v4=$N4 v6=$N6, raised by this session's characterised excess E)"
+    w0=$(fam_counts "$WIFIR_IF_S"); i0=$(fam_counts "$WIFIR_IFB")
+    rtt v4 4 "$V4_ADDR_S" "$V4_T" sd; s4=$RTT_LAST
+    w1=$(fam_counts "$WIFIR_IF_S"); i1=$(fam_counts "$WIFIR_IFB")
+    rtt v6 6 "$V6_ADDR_S" "$V6_T" sd; s6=$RTT_LAST
+    w2=$(fam_counts "$WIFIR_IF_S"); i2=$(fam_counts "$WIFIR_IFB")
+    rtt ctl 4 "$CTL_ADDR_S" "max:$CTL_MAX_RTT_MS"
+    # client->server (ifb): the family's band took at least every echo request; server->client (AP):
+    # replies only, so no minimum there (a blackhole sends none). Other bands: exactly zero.
+    local n4 n6 spec dev fam sent rest
+    n4=$(stat_of sent "$s4"); n6=$(stat_of sent "$s6")
+    for spec in "ifb v4 ${n4:-0} $i0|$i1" "ap v4 0 $w0|$w1" "ifb v6 ${n6:-0} $i1|$i2" "ap v6 0 $w1|$w2"; do
+        read -r dev fam sent rest <<<"$spec"
+        if line=$(hl_fam_class_check "$dev" "$fam" "$sent" "${rest%%|*}" "${rest#*|}"); then pass "${line#PASS }"; else fail "${line#FAIL }"; fi
+    done
+    for fam in v4 v6; do
+        if [[ $fam == v4 && $N4 == "$BASELINE_RTT_MS" && $N6 != "$BASELINE_RTT_MS" ]] \
+           || [[ $fam == v6 && $N6 == "$BASELINE_RTT_MS" && $N4 != "$BASELINE_RTT_MS" ]]; then
+            stats=$(hl_iso_ping "${fam#v}" "$([[ $fam == v4 ]] && echo "$V4_ADDR_S" || echo "$V6_ADDR_S")" || true)
+            ref=$(hl_isoref_get "$fam" "$HLR_ISOREF_FILE")
+            if line=$(hl_iso_check "$fam" "$([[ $fam == v4 ]] && echo "$V6_T" || echo "$V4_T")" "$stats" "$ref" \
+                          "$(hl_isoref_get measured_utc "$HLR_ISOREF_FILE")" "$WIFI_ISOLATION_TOL_MS"); then
+                pass "${line#PASS }"
+            else
+                fail "${line#FAIL } (reference: src/lab/wifi_real_isoref.sh)"
+            fi
+        fi
+    done
+    if [[ -n $ISOREF_FAM ]]; then
+        local num dst target
+        if [[ $ISOREF_FAM == v4 ]]; then num=4 dst=$V4_ADDR_S target=$V4_T; else num=6 dst=$V6_ADDR_S target=$V6_T; fi
+        if [[ $N4 != "$BASELINE_RTT_MS" || $N6 != "$BASELINE_RTT_MS" ]]; then
+            fail "ISOREF $ISOREF_FAM: both families must be at C0 (nominal v4=$N4 v6=$N6)"
+        elif ! stats=$(hl_iso_ping "$num" "$dst"); then
+            fail "ISOREF $ISOREF_FAM: could not read ping output"
+        else
+            info "isoref_stats $ISOREF_FAM $stats"
+            if line=$(hl_rtt_check "$target" "$stats"); then pass "ISOREF $ISOREF_FAM $stats $line"
+            else fail "ISOREF $ISOREF_FAM $stats $line"; fi
+        fi
+    fi
+}
+
+valid_target() {
+    local n='[0-9]+(\.[0-9]+)?'
+    [[ $1 == blackhole || $1 =~ ^$n$ ]]
+}
+
+parse_up_args() {  # parse_up_args ARGS...: targets, --nominal, --isoref
+    (($# == 0)) && return 0
+    (($# >= 2)) || { echo "error: give both targets: up V4_TARGET V6_TARGET --nominal N4 N6" >&2; exit 2; }
+    V4_T=$1 V6_T=$2
+    shift 2
+    while (($#)); do
+        case $1 in
+            --nominal) (($# >= 3)) || { echo "error: --nominal needs N4 N6" >&2; exit 2; }; N4=$2 N6=$3; shift 3 ;;
+            --isoref) [[ ${2:-} == v4 || ${2:-} == v6 ]] || { echo "error: --isoref needs v4 or v6" >&2; exit 2; }; ISOREF_FAM=$2; shift 2 ;;
+            *) echo "error: unknown argument '$1'" >&2; exit 2 ;;
+        esac
+    done
+    [[ -n $N4 ]] || { echo "error: point targets need --nominal N4 N6 (the scenario's nominal targets)" >&2; exit 2; }
+    for t in "$V4_T" "$V6_T" "$N4" "$N6"; do
+        valid_target "$t" || { echo "error: bad target '$t' (a number in ms or 'blackhole'; band targets are not used on this link)" >&2; exit 2; }
+    done
 }
 
 verify_down() {
@@ -169,7 +271,7 @@ verify_down() {
 }
 
 case $mode in
-    up) verify_up ;;
+    up) shift; parse_up_args "$@"; verify_up ;;
     down) verify_down ;;
     *) echo "usage: $0 up | down" >&2; exit 2 ;;
 esac

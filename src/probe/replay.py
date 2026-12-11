@@ -10,9 +10,10 @@ the deck counts (REPLAYABLE_DATASETS). A record is replayed only if its own fiel
   - not QUIC (no quic block, environment.scheme not quic, schema_version not 0.8),
   - not HTTPS (no tls block, environment.scheme not https, schema_version not 0.6),
   - not wifi-sim (no link block other than veth, schema_version not 0.7),
+  - not wifi-real (link wifi-real, schema_version 0.9: the real-radio testbed, refused exactly as wifi-sim is),
   - its environment.session_id, client label and scenario.id form a row of one of the five manifests
     (the lookup summarise.load_runs makes). Every other session is refused: later datasets (https-core,
-    wifi-sim, veth-control-43, quic, quic-hev3, and any added later, realnet included), pilots, aborted
+    wifi-sim, veth-control-43, quic, quic-hev3, and any added later, realnet and wifi-real included), pilots, aborted
     and test sessions. Demo runs are refused here; `happylab run` accepts its own demo record only.
 A capture without its record is refused: nothing in a capture places it in a dataset.
 
@@ -53,7 +54,7 @@ DERIVED = TAG_LABEL["derived"]
 # The five original certified datasets, the ones the deck counts (pinned in src/tests/test_deck.py by PR #36).
 # All five are plain HTTP over veth. Any dataset added later is not replayable in happylab-probe/1.
 REPLAYABLE_DATASETS = ("core", "variant-control", "jitter-loss", "latency-sweep", "he-sweep")
-# Record schema versions a replayable record can have: 0.6 is HTTPS, 0.7 wifi-hwsim, 0.8 QUIC.
+# Record schema versions a replayable record can have: 0.6 is HTTPS, 0.7 wifi-hwsim, 0.8 QUIC, 0.9 wifi-real.
 REPLAYABLE_VERSIONS = ("0.1", "0.2", "0.3", "0.4", "0.5")
 
 UNSUPPORTED = "not supported in happylab-probe/1"
@@ -63,6 +64,8 @@ HTTPS_REFUSAL = (f"HTTPS records (schema 0.6, scheme https) are {UNSUPPORTED}; "
                  "use the record itself (docs/run_record_schema.md)")
 WIFI_REFUSAL = (f"wifi-sim records (schema 0.7, link wifi-hwsim) are {UNSUPPORTED}; "
                 "use the record itself (docs/run_record_schema.md)")
+WIFI_REAL_REFUSAL = (f"wifi-real records (schema 0.9, link wifi-real: two real radios) are {UNSUPPORTED}; "
+                     "use the record itself (docs/run_record_schema.md)")
 LONE_PCAP_REFUSAL = (f"a capture without its run record ({{stem}}.json beside it) is {UNSUPPORTED}: "
                      "nothing in a capture places it in a replayable dataset")
 REPLAYABLE_TEXT = ", ".join(REPLAYABLE_DATASETS)
@@ -122,6 +125,10 @@ def is_https(record: dict) -> bool:
             or _env(record).get("scheme") == "https")
 
 
+def is_wifi_real(record: dict) -> bool:
+    return record_link(record) == "wifi-real" or record.get("schema_version") == "0.9"
+
+
 def is_wifi(record: dict) -> bool:
     return record_link(record) != "veth" or record.get("schema_version") == "0.7"
 
@@ -166,6 +173,8 @@ def check_scope(record: dict, where: str, allow_demo: bool = False) -> str | Non
         raise ProbeError(f"{where}: {QUIC_REFUSAL}")
     if is_https(record):
         raise ProbeError(f"{where}: {HTTPS_REFUSAL}")
+    if is_wifi_real(record):
+        raise ProbeError(f"{where}: {WIFI_REAL_REFUSAL}")
     if is_wifi(record):
         raise ProbeError(f"{where}: {WIFI_REFUSAL}")
     version = record.get("schema_version")

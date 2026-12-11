@@ -1,5 +1,10 @@
-# Run-record schema (version 0.8)
+# Run-record schema (version 0.9)
 
+Version 0.9 adds runs over the wifi-real testbed (`orchestrate.py --link wifi-real`: two real radios,
+`docs/findings/wifi_real.md`): the `link` block of 0.7, required in 0.9 and only there, with type
+`wifi-real` and two more keys, `link_excess_ms` and `air` (see [Runs over the wifi-real link](#runs-over-the-wifi-real-link-09)).
+A 0.9 run is plain HTTP; every 0.5 rule applies to it. No metric is redefined; `air_retries` and
+`air_failed` are new names. Records of every earlier version are written and validated exactly as before.
 Version 0.8 adds QUIC runs (`orchestrate.py --scheme quic`, Chromium only, veth lab only): the top-level
 `quic` block, required in 0.8 and only there, and two new metrics, `quic_setup_time_ms` and
 `quic_inter_family_attempt_delay_ms` (see [QUIC runs](#quic-runs-08)). In a 0.8 record the TCP metrics
@@ -71,7 +76,7 @@ So a null always says *why* it is null, and "not observed" is never confused wit
 
 | Key | Type | Notes |
 |---|---|---|
-| `schema_version` | string | `"0.5"` for plain-HTTP runs, `"0.6"` for HTTPS runs, `"0.7"` for runs over the wifi-hwsim link, `"0.8"` for QUIC runs (`"0.4"`, `"0.3"`, `"0.2"` and `"0.1"` accepted for old records) |
+| `schema_version` | string | `"0.5"` for plain-HTTP runs, `"0.6"` for HTTPS runs, `"0.7"` for runs over the wifi-hwsim link, `"0.8"` for QUIC runs, `"0.9"` for runs over the wifi-real link (`"0.4"`, `"0.3"`, `"0.2"` and `"0.1"` accepted for old records) |
 | `run_id` | string | `<UTC yyyymmddThhmmssZ>_<scenario>_<client>_r<NN>`, e.g. `20261026T101500Z_C0_curl_r01`. `<client>` is the client label in its file-name form (`@` written as `-`), e.g. `20261121T101500Z_S1_curl-he200_r01` |
 | `scenario` | object | see below |
 | `client` | object | see below |
@@ -85,7 +90,7 @@ So a null always says *why* it is null, and "not observed" is never confused wit
 | `profile` | object | 0.3 and later, optional: measurement cost of this run, see below |
 | `adaptive` | object | 0.3 and later, optional: present only in adaptive sessions, see below |
 | `tls` | object | 0.6 only, required for an `https://` run and absent otherwise, see [HTTPS runs](#https-runs-06) |
-| `link` | object | 0.7 only, required there: the lab link when it is not the veth pair, see [Runs over the wifi-hwsim link](#runs-over-the-wifi-hwsim-link-07) |
+| `link` | object | 0.7 and 0.9 only, required there: the lab link when it is not the veth pair, see [Runs over the wifi-hwsim link](#runs-over-the-wifi-hwsim-link-07) and [Runs over the wifi-real link](#runs-over-the-wifi-real-link-09) |
 | `quic` | object | 0.8 only, required there: QUIC packet-level facts and the run's QUIC settings, see [QUIC runs](#quic-runs-08) |
 
 ### `scenario`
@@ -423,6 +428,37 @@ impaired, the unimpaired family's 50-ping median within 1 ms of its own C0 refer
 session) and four
 classification lines (during each family's pings, only that family's band grew). See
 `src/lab/verify.sh`.
+
+## Runs over the wifi-real link (0.9)
+
+`sudo src/lab/wifi_real_setup.sh` builds the wifi-sim topology over two real radios: the USB dongle
+(`rtw88_8821au`) as the AP `hl-rap` in hl-server and the laptop's own card (`rtw89_8852bte`) as the
+station `hl-rsta` in hl-client, on 5 GHz channel 36 at 20 MHz or the 2.4 GHz fallback, with the
+per-family netem bands on `hl-rap` and its ifb `hl-ifbr`. Kernel 7.0.0-43-generic only. Design, rules
+and the prediction: `docs/findings/wifi_real.md`. Label: "Real 802.11 radios (isolated lab BSS)". These
+records are real-Wi-Fi data: they carry their own label and are never certified like lab data.
+
+Every session starts with `src/lab/wifi_real_char.sh` (both families at 0 ms netem; the session stops
+unless the pre-registered characterisation rule passes). Each family's characterised median excess over
+the ctl veth, E, raises that family's point verify targets: a run's targets are nominal + E (to 0.1 ms;
+`blackhole` unchanged), checked by `src/lab/wifi_real_verify.sh` with the unchanged point tolerance.
+netem is never compensated. `scenario.verify_observed.*.target` is the raised target.
+
+### `link` block
+
+As in 0.7, with these differences:
+
+| Key | Type | Notes |
+|---|---|---|
+| `type` | string | `"wifi-real"` |
+| `static` | object | read once per session by `src/lab/wifi_real_state.sh static`: phys and their drivers (`phy_ap_driver` must be `rtw88_8821au`, `phy_sta_driver` `rtw89_8852bte`, read in each phy's own namespace), driver, version and firmware from ethtool, kernel, the regulatory domain before and after setup and now, both radios' channel flags, the channel and why it was chosen, the survey (BSS count and strongest signal per frequency; no SSID or BSSID), the association and bitrates. Also the characterisation (`char_*`: the radio, ctl and idle-gap ping summaries and the rule's fields per family) and the isolation reference (`isolation_ref_*`, from `src/lab/wifi_real_isoref.sh`). No hardware address: the radios carry the lab's MACs |
+| `link_excess_ms` | object | `v4`, `v6`: the session's E in ms (`link_excess_ms`, a new name), by which the verify targets were raised |
+| `pre_capture`, `post_capture` | object | as in 0.7 (counters on `hl-rap` and `hl-ifbr`), plus `air`: the AP's counters for the lab station (`tx_retries`, `tx_failed`, `rx_drop_misc`, `beacon_loss` as integers, `signal_dbm`; null where the driver reports none, never 0) |
+| `air` | object | per run, post minus pre over the capture window: `air_retries` (tx retries) and `air_failed` (tx failed), new names, plus `rx_drop_misc` and `beacon_loss`; null if either side is null or the counter went down. Recorded, never used to adjust a result |
+| `checks` | object | the same five booleans as in 0.7, for the wifi-real phys `hl-phyrap` and `hl-phyrsta` |
+
+A failed link check stops the session (the record is kept), and `check_batch.py --link wifi-real`
+refuses the run. `happylab replay` refuses 0.9 records (happylab-probe/1 covers plain HTTP over veth only).
 
 ## QUIC runs (0.8)
 
