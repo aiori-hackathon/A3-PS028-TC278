@@ -483,8 +483,10 @@ Team **NetDefenders**, AIORI-3 problem statement **PS-028** (team code A3-PS028-
 - P. Sattler, M. Kirstein, L. Wüstrich, J. Zirngibl and G. Carle, "Lazy Eye Inspection: Capturing
   the State of Happy Eyeballs Implementations", ACM IMC 2025,
   doi:[10.1145/3730567.3732925](https://doi.org/10.1145/3730567.3732925); preprint
-  [arXiv:2412.00263](https://arxiv.org/abs/2412.00263). Our curl and Chromium delays reproduce their
-  published values; see [Related work](docs/report.md#4-related-work) in the report.
+  [arXiv:2412.00263](https://arxiv.org/abs/2412.00263). They report a Connection Attempt Delay of 200 ms
+  for curl and 300 ms for Chromium-based browsers (their section 5.1). Our core S1 medians are 200.956 ms
+  (curl) and 301.067 ms (Chromium) (`summarise.py` on the frozen core dataset, [`docs/dataset.md`](docs/dataset.md));
+  see [Related work](docs/report.md#4-related-work) in the report.
 - Happy Eyeballs Webtester, [happy-eyeballs.net](https://happy-eyeballs.net), source at
   [github.com/happy-eyeballs/he-webtester](https://github.com/happy-eyeballs/he-webtester).
 - V. Bajpai and J. Schönwälder, "Measuring the Effects of Happy Eyeballs", ACM/IRTF/ISOC ANRW 2016,

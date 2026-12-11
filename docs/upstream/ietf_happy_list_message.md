@@ -115,7 +115,7 @@ the authors' own.
 
 - **Sattler et al., "Lazy Eye Inspection: Capturing the State of Happy Eyeballs Implementations"**
   (ACM IMC 2025). They published the Connection Attempt Delays of several clients, including
-  300 ms for Chrome and Chromium.
+  300 ms for Chrome and Chromium and 200 ms for curl.
 - **Bajpai and Schönwälder, "Measuring the Effects of Happy Eyeballs"** (ANRW 2016). They measured the
   effect of the timer value. They report that with a 300 ms timer, slower IPv6 was preferred in
   about 90 % of cases.

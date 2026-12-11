@@ -474,14 +474,14 @@ notes(s, "40s", "11:20-12:00", [
 
 // 13. Prior work
 s = content();
-title(s, "Prior work: we reproduce published delays");
+title(s, "Prior work: published delays beside ours");
 const prow = [
   [hdr("Client"), hdr("Published CAD [3]"), hdr("Our inter-family delay, S1"), hdr("Our T (jitter-loss)")],
   ["curl", "200 ms", `${n("curl_ifd_S1")} ms`, `${n("curl_T_jl")} ms`],
   ["Chromium", "300 ms", `${n("chr_ifd_S1")} ms`, `${n("chr_T_jl")} ms`],
 ];
 table(s, prow, { colW: [2.2, 2.9, 4.2, 2.85] });
-text(s, "They published these first: a reproduction, not a discovery.", { x: 0.6, y: 3.3, w: 12.15, h: 0.4, bold: true });
+text(s, "Our crossovers reproduce their published values; they published them first.", { x: 0.6, y: 3.3, w: 12.15, h: 0.4, bold: true });
 card(s, 0.6, 3.95, 12.15, 2.4);
 panelTitle(s, "What we add", 0.9, 4.1, 11.5);
 text(s, [
@@ -493,9 +493,9 @@ text(s, [
 text(s, "[3] P. Sattler et al., “Lazy Eye Inspection: Capturing the State of Happy Eyeballs Implementations”, ACM IMC 2025 (arXiv 2412.00263).",
      { x: 0.6, y: 6.5, w: 12.15, h: 0.3, fontSize: PT.caption, color: MUTED });
 notes(s, "40s", "12:00-12:40", [
-  ["20s", "Sattler and colleagues at TUM published curl's Connection Attempt Delay as 200 ms and Chromium-based browsers' as 300 ms. Our core data shows curl's IPv4 SYN 200.956 ms and Chromium's 301.067 ms after the first IPv6 SYN; T, which adds the IPv4 handshake, is 221.96 and 322.47 ms in jitter-loss. We reproduce their values independently; we did not discover them."],
+  ["20s", "Sattler and colleagues at TUM report a Connection Attempt Delay of 200 ms for curl and 300 ms for Chromium-based browsers, in section 5.1 of their paper. In our frozen core dataset, as summarise.py computes it, curl's IPv4 SYN came a median 200.956 ms and Chromium's 301.067 ms after the first IPv6 SYN in S1; T, which adds the IPv4 handshake, is 221.96 and 322.47 ms in jitter-loss. They published these values first."],
   ["20s", "What we add is on the slide. If asked about internals: their paper says neither client implements the Resolution Delay - that is their claim, not ours; we only report packets. One refinement: they report one IPv6 and one IPv4 address tried; we see Chromium send a second IPv6 SYN to the same address from a new port, median 250.625 ms in S1, in 40 of 40 runs - one address, two attempts. Open question we cannot answer: whether the HEv3 behaviour they describe behind a Chromium flag is now on by default."],
-], "reproduction, not discovery: 200 ms and 300 ms are theirs; 200.956 and 301.067 ms are ours.");
+], "200 ms and 300 ms are theirs (section 5.1); 200.956 and 301.067 ms are ours (core S1 medians, summarise.py).");
 
 // 14. Limitations and what next
 s = content();
@@ -544,8 +544,8 @@ refs.forEach((r, i) => {
   ry += h + 0.22;
 });
 notes(s, "10s", "13:20-13:30", [
-  ["10s", "Everything we cite is here; our curl and Chromium delays reproduce Sattler et al."],
-], "[3] Sattler et al., IMC 2025: the 200 ms and 300 ms we reproduce.");
+  ["10s", "Everything we cite is here; Sattler et al. are reference 3, the source of the 200 ms and 300 ms delays."],
+], "[3] Sattler et al., IMC 2025: the 200 ms (curl) and 300 ms (Chromium-based browsers) they report.");
 
 // 16. Thank you (the proposal's closing page: the title page's layout, with the race illustration)
 s = pres.addSlide({ masterName: "TITLE", sectionTitle: S });
