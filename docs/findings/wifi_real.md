@@ -359,6 +359,57 @@ check. Nothing above this note is edited, and no prediction item changes.
    stay uncertified, out of every total, and refused by `happylab replay`. The "Not yet" list under
    *What this step adds* below is therefore out of date on these points.
 
+## Diagnostic pilot plan (12 Dec 2026)
+
+Recorded after the first pilot (code `237e439`) and before any diagnostic data. The prediction is not
+edited. No campaign runs until this is settled.
+
+**Why.** The pilot's characterisations passed, but the isolation reference did not: with netem at 10 ms
+each way, the medians of its 50 pings were above the verify target (nominal + E) by 1.9–3.3 ms for IPv4 and
+0.8–2.3 ms for IPv6. The check failed for IPv4 in all three attempts (in the two sessions because the C0
+verify's own 10-ping median was out of tolerance, not the 50-ping one) and for IPv6 in one of three.
+Client log (ping RTTs, ms):
+
+| Characterisation (12 Dec, UTC) | E, IPv4 | E, IPv6 | Isolation reference, IPv4: median (target) | IPv6: median (target) |
+|---|---|---|---|---|
+| 15:27, pilot | 1.17 | 2.43 | 24.45 (21.17) | 23.25 (22.43) |
+| 15:31, curl session | 2.38 | 2.38 | 24.35 (22.38) | 24.65 (22.38) |
+| 15:35, Chromium session | 2.38 | 2.50 | 24.25 (22.38) | 24.70 (22.50) |
+
+**E varied between sessions** under the same procedure: IPv4 1.17, 2.38 and 2.38 ms. This will be
+reported, whatever the diagnostic shows.
+
+The characterisation and the verify differ in ping interval (0.02 s against 0.2 s in the verify and 0.1 s
+in the isolation reference) and in netem (0 against 10 ms each way) at the same time, so the pilot cannot
+say which one matters.
+
+**Tests** (`src/lab/diag/wifi_real_diag.sh`; pilot only, no clients, no run records, never part of a
+dataset):
+
+| Test (3 rounds) | What it separates |
+|---|---|
+| Netem 0 and 10 ms each way, each at 0.02, 0.1 and 0.2 s (IPv4; IPv6 at 0.1 s only) | Ping procedure from netem |
+| Netem 10 ms on the ifb only, then on the AP's egress only (IPv4, 0.1 s) | Which side adds the delay |
+| Netem 0, with a UDP server holding replies 0 or 20 ms (IPv4, 0.1 s) | Netem itself from the gap it creates |
+| No qdisc on `hl-rap` (IPv4; once, at the end) | Any cost of the qdisc tree |
+| Captures on `hl-rsta`, `hl-rap` and `hl-ifbr` throughout | Uplink, netem and downlink time per packet |
+
+**Decision rule (fixed before the data):**
+
+- **(a)** The extra delay follows the ping interval even at netem 0: match the ping procedure between the
+  characterisation and the verify.
+- **(b)** The 20 ms UDP hold adds the same ~2 ms without netem: it is a radio-path effect. Measure E under
+  the C0 baseline (E_C0, bounded 0–5 ms) and use it for the verify targets, and record the radio-path
+  effect as a finding.
+- **(c)** The hold adds little and the captures show netem releasing packets late: move netem off the radio
+  interface onto a veth hop.
+- **(d)** None of these is clear: stop, and report the pilot as the result.
+
+**Known limits.** Each direction uses both radios, so the captures can place a delay on the uplink or the
+downlink but cannot by themselves separate the USB dongle from the built-in card. The UDP hold includes
+the server process's own timer and scheduling cost, so it is compared with the 0 ms hold. The
+characterisation's parallel ctl pings are not repeated here.
+
 ## What this step adds (and what it does not)
 
 Added: this document; the testbed scripts (setup, teardown, restore, verify up/down) and their

@@ -7,7 +7,10 @@ Canned iw output follows the format of iw 6.7 on this host (channel list and sta
 
 import math
 import re
+import socket
 import subprocess
+import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -136,6 +139,35 @@ def test_a_blocked_or_missing_radio_in_the_host_namespace_still_stops_setup(tmp_
 def test_no_script_runs_a_command_in_a_namespace_called_host():
     for name in SCRIPTS + ["wifi_real.sh"]:
         assert not re.search(r"\b(ns_run|ip netns exec|ip -n) \"?host\b", (LAB / name).read_text()), name
+
+
+def test_diagnostic_touches_only_the_server_side_qdiscs_and_never_clients_or_records():
+    path = LAB / "diag" / "wifi_real_diag.sh"
+    text = path.read_text()
+    assert subprocess.run(["bash", "-n", str(path)]).returncode == 0
+    assert "set -euo pipefail" in text and "need_root" in text and path.stat().st_mode & 0o111
+    code = "\n".join(ln for ln in text.splitlines() if not ln.lstrip().startswith("#"))
+    changes = re.findall(r'tc -n (\S+) qdisc (?:replace|add|change|del) dev (\S+)', code)
+    assert len(changes) == 4 and set(changes) == {('"$NS_SERVER"', '"$AP"'), ('"$NS_SERVER"', '"$IFB"')}
+    assert not re.search(r"\b(iw|nmcli|rfkill|modprobe|curl|playwright|orchestrate)\b|ip (link|route|addr)|/home/", code)
+    assert "/captures/diag/" in code and "PILOT" in code and "data/" not in code
+
+
+def test_diagnostic_udp_hold_delays_the_reply_by_the_hold():
+    hold = str(LAB / "diag" / "hold.py")
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.bind(("127.0.0.1", 0))
+        port = str(s.getsockname()[1])
+    server = subprocess.Popen([sys.executable, "-I", hold, "server", "127.0.0.1", port], env=child_env())
+    try:
+        time.sleep(0.5)
+        out = subprocess.run([sys.executable, "-I", hold, "client", "127.0.0.1", port, "5", "0.05", "20"],
+                             capture_output=True, text=True, env=child_env(), timeout=20).stdout
+    finally:
+        server.terminate()
+        server.wait()
+    got = dict(kv.split("=") for kv in out.split()[1:])
+    assert got["sent"] == got["received"] == "5" and float(got["min"]) >= 20
 
 
 def test_teardown_restores_before_any_namespace_goes():
