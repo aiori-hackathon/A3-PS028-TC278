@@ -89,6 +89,55 @@ def test_setup_refuses_before_it_changes_anything():
     assert "trap - EXIT" in text
 
 
+# The host's sysfs as read on 12 Dec 2026 with the dongle plugged in: each phy is a symlink into its bus
+# device (USB for the dongle, PCI for the built-in card) with one rfkillN node beside the phy's own files.
+HOST_PHYS = {"phy3": ("pci0000:00/0000:00:08.1/0000:03:00.4/usb3/3-1/3-1:1.0", "rfkill6"),
+             "phy1": ("pci0000:00/0000:00:02.2/0000:01:00.0", "rfkill3")}
+
+
+def _host_sysfs(root: Path, soft: dict | None = None) -> Path:
+    cls = root / "class" / "ieee80211"
+    cls.mkdir(parents=True)
+    for phy, (bus, node) in HOST_PHYS.items():
+        dev = root / "devices" / bus / "ieee80211" / phy
+        (dev / node).mkdir(parents=True)
+        (dev / "power").mkdir()
+        (dev / "device").symlink_to("../..")
+        for f, v in (("name", phy), ("type", "wlan"), ("index", node[6:]), ("soft", (soft or {}).get(phy, "0")),
+                     ("hard", "0"), ("state", "1")):
+            (dev / node / f).write_text(v + "\n")
+        (cls / phy).symlink_to(dev)
+    return cls
+
+
+def _host_rfkill(cls: Path, phy: str) -> list[str]:
+    # `ip netns exec host` fails on a real host (no such namespace): the stub does too, and says it was called
+    out = bash(f'ip() {{ echo "ip $*" >&2; return 1; }}; HL_IEEE80211_CLASS_DIR="{cls}"; '
+               f's=$(hl_rfkill host {phy}); echo "$s"; hl_rfkill_verdict "$s"')
+    assert out.returncode == 0 and out.stderr == "", out.stderr
+    return out.stdout.splitlines()
+
+
+def test_rfkill_of_both_radios_is_read_in_the_host_namespace(tmp_path):
+    # First setup run, 12 Dec 2026: "error: phy3 rfkill: rfkill=NA name=NA soft=NA hard=NA" for an unblocked dongle,
+    # because the pre-flight read it through `ip netns exec host`.
+    cls = _host_sysfs(tmp_path)
+    assert _host_rfkill(cls, "phy3") == ["rfkill=rfkill6 name=phy3 soft=unblocked hard=unblocked", "PASS"]
+    assert _host_rfkill(cls, "phy1") == ["rfkill=rfkill3 name=phy1 soft=unblocked hard=unblocked", "PASS"]
+
+
+def test_a_blocked_or_missing_radio_in_the_host_namespace_still_stops_setup(tmp_path):
+    cls = _host_sysfs(tmp_path, soft={"phy3": "1"})
+    assert _host_rfkill(cls, "phy3") == ["rfkill=rfkill6 name=phy3 soft=blocked hard=unblocked", "BLOCKED"]
+    assert _host_rfkill(cls, "phy1")[1] == "PASS"     # one radio's block is not the other's
+    assert _host_rfkill(cls, "phy9") == ["rfkill=NA name=NA soft=NA hard=NA", "UNREAD"]
+
+
+def test_no_script_runs_a_command_in_a_namespace_called_host():
+    for name in SCRIPTS + ["wifi_real.sh"]:
+        assert not re.search(r"\b(ns_run|ip netns exec|ip -n) \"?host\b", (LAB / name).read_text()), name
+
+
 def test_teardown_restores_before_any_namespace_goes():
     text = (LAB / "wifi_real_teardown.sh").read_text()
     assert text.index('"$HL_LAB_DIR/wifi_real_restore.sh"') < text.index('"$HL_LAB_DIR/teardown.sh"')

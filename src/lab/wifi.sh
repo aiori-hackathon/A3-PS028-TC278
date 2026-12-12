@@ -40,6 +40,7 @@ HL_WIFI_FILES=("$HL_HOSTAPD_CONF" "$HL_HOSTAPD_PID" "$HL_HOSTAPD_LOG" "$HL_WPA_C
 # tagged by network namespace, so it shows radios in every namespace. debugfs (if mounted) names every
 # phy of every namespace under ieee80211/.
 HL_HWSIM_CLASS_DIR=${HL_HWSIM_CLASS_DIR:-/sys/class/mac80211_hwsim}
+HL_IEEE80211_CLASS_DIR=${HL_IEEE80211_CLASS_DIR:-/sys/class/ieee80211}
 HL_IEEE80211_DEBUGFS=${HL_IEEE80211_DEBUGFS:-/sys/kernel/debug/ieee80211}
 
 # ns_run NS CMD...: run a command inside a lab namespace with an empty environment.
@@ -220,9 +221,12 @@ hl_rfkill_fmt() {
 # namespace-tagged. So /sys/class/rfkill/rfkillN cannot be resolved in the host namespace (the rfkill CLI
 # lists no name for it there); /sys/class/ieee80211/PHY/rfkillN is read through `ip netns exec`, like the
 # driver. Exactly one rfkill node must be found, or everything is NA.
+# NS "host" is the host namespace (the wifi-real pre-flight, before a radio moves): it has no
+# /run/netns entry, so `ip netns exec host` fails and the state would read as NA (12 Dec 2026).
 hl_rfkill() {
-    local ns=$1 phy=$2 nodes f v
-    nodes=$(ns_run "$ns" ls "/sys/class/ieee80211/$phy" 2>/dev/null | grep -E '^rfkill[0-9]+$' || true)
+    local ns=$1 phy=$2 nodes f v reader
+    if [[ $ns == host ]]; then reader=(env -i PATH="$HL_WIFI_PATH"); else reader=(ns_run "$ns"); fi
+    nodes=$("${reader[@]}" ls "$HL_IEEE80211_CLASS_DIR/$phy" 2>/dev/null | grep -E '^rfkill[0-9]+$' || true)
     if [[ -z $nodes || $nodes == *$'\n'* ]]; then
         echo "rfkill=NA name=NA soft=NA hard=NA"
         return 0
@@ -230,7 +234,7 @@ hl_rfkill() {
     {
         echo "$nodes"
         for f in name soft hard; do
-            v=$(ns_run "$ns" cat "/sys/class/ieee80211/$phy/$nodes/$f" 2>/dev/null || true)
+            v=$("${reader[@]}" cat "$HL_IEEE80211_CLASS_DIR/$phy/$nodes/$f" 2>/dev/null || true)
             echo "${v%%$'\n'*}"
         done
     } | hl_rfkill_fmt
