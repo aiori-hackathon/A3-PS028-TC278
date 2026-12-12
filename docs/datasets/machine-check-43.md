@@ -24,6 +24,10 @@ Fixed in [`docs/findings/wifi_real.md`](../findings/wifi_real.md) (*Machine chec
 and every record of both datasets on 7.0.0-43-generic. Any mismatch stops the wifi-real campaign. This
 manifest was written from the session IDs and run metadata, before the comparison was run.
 
+**Result (12 Dec 2026):** `MACHINE CHECK: PASS`, exit 0, from `src/analysis/machine_check.py`, as reported
+by Sam, who ran it. Under the rule above, PASS means 0 mismatches and every record on 7.0.0-43-generic (M1
+holds), so the machine check does not stop the wifi-real campaign.
+
 ## Sessions in the dataset
 
 | # | Client | Scenario | Session | Note |

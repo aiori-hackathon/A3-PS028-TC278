@@ -405,6 +405,27 @@ dataset):
   interface onto a veth hop.
 - **(d)** None of these is clear: stop, and report the pilot as the result.
 
+**Thresholds (added 12 Dec 2026, after the rule above and before any diagnostic data).** All are medians:
+
+| Cause | Measure | Met | Not met |
+|---|---|---|---|
+| (a) | At netem 0: median added RTT at the 0.2 s interval minus that at 0.02 s | ≥ 1.5 ms | < 0.5 ms |
+| (b) | Median RTT with the 20 ms UDP hold, minus 20 ms, minus the median with the 0 ms hold | ≥ 1.5 ms | < 0.5 ms: the hold "adds little" |
+| (c) | The hold adds little **and** the captures show netem releasing packets later than configured | ≥ 1.0 ms late | hold does not add little, or < 1.0 ms late |
+
+- For (a) and (b), a measure from 0.5 ms up to 1.5 ms is **unclear** for that cause. (c) has its own single
+  limit for the lateness; if the hold measure is unclear, (c) is unclear too.
+- **Overlap:** if two causes each meet their threshold, both fixes are applied, (a) first, then (b) or (c).
+  (b) and (c) cannot both be met. If the fixes contradict each other, or no cause is met, the result is (d).
+
+How the measures are computed, also fixed now: (a) uses the IPv4 arms, the only ones run at all three
+intervals. (a) and (b) are taken in each round, and the median of the three rounds is used. For (c),
+lateness is each packet's time in netem minus the configured 10 ms, for the IPv4 pings at 0.1 s with netem
+10 ms each way, pooled over the rounds: client to server from `hl-rap` (in) to `hl-ifbr` (out), server to
+client from `hl-ifbr` (request out) to `hl-rap` (reply out), which includes the kernel's echo reply time.
+(c) is met if the median of either direction reaches the limit. The other arms are reported but decide
+nothing.
+
 **Known limits.** Each direction uses both radios, so the captures can place a delay on the uplink or the
 downlink but cannot by themselves separate the USB dongle from the built-in card. The UDP hold includes
 the server process's own timer and scheduling cost, so it is compared with the 0 ms hold. The
