@@ -28,6 +28,16 @@ manifest was written from the session IDs and run metadata, before the compariso
 by Sam, who ran it. Under the rule above, PASS means 0 mismatches and every record on 7.0.0-43-generic (M1
 holds), so the machine check does not stop the wifi-real campaign.
 
+Output (run by Sam, recorded 13 Dec 2026). Differences are this dataset minus `veth-control-43`, medians over
+20 runs per cell [Packet-level (pcap)]:
+
+| Client | Scenario | Winners, both datasets | TCP setup time | 95 % CIs overlap | Inter-family attempt delay |
+|---|---|---|---|---|---|
+| curl | C0 | IPv6 20/20 | +0.044 ms | yes | not observed |
+| curl | S1 | IPv4 20/20 | +0.274 ms | yes | +0.452 ms |
+| chromium | C0 | IPv6 20/20 | +0.003 ms | yes | not observed |
+| chromium | S1 | IPv4 20/20 | −0.670 ms | yes | −0.059 ms |
+
 ## Sessions in the dataset
 
 | # | Client | Scenario | Session | Note |
