@@ -9,6 +9,9 @@ afterwards.
 never counted. The table is in
 [`datasets/README.md`](datasets/README.md#certified-and-core-totals).
 
+**[Done 2026-12-13, Step 7a]** Every `docs/report.md` item below is fixed, and the report now covers the
+results it did not mention. The README, deck and web items are still open.
+
 ## Staleness report
 
 The core results table in the report matches a fresh recomputation. The figures and web `--check` runs and the deck, figure and web tests also pass, run in a scratch copy. I did not run the full test suite, or check the quoted Sattler values against the paper.

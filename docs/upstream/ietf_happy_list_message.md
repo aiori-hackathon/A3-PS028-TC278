@@ -106,8 +106,8 @@ These runs add IPv6 partial loss and jitter, with 20–50 runs per cell.
 
 - **Result:** with QUIC forced by a test flag, Chromium made one IPv6 attempt and gave up at about
   4 s. It made no IPv4 attempt, and 0/40 loads succeeded. [Packet-level (pcap)] [Client log]
-- **Next step:** we are raising this with Chromium as a question [Chromium issue link], since it
-  involves a test flag.
+- **Next step:** we have filed this with Chromium as a question, since it involves a test flag:
+  https://issues.chromium.org/issues/596546635
 
 **Related work**
 

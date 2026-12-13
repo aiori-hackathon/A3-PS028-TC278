@@ -637,3 +637,5 @@ address. Over TCP, Chromium raced IPv6 and IPv4 in S1 and S2, and those loads su
   > - AAAA delayed (S6): with HappyEyeballsV3 on, IPv4 in 20/20, 52.2 ms (51.3–52.6) after the A answer.
   >   *Packet-level (pcap)* Consistent with the 50 ms Resolution Delay of RFC 8305 §3. *Interpretation*
   > - Lab only: this says nothing about normal browsing, where TCP stays available. *Interpretation*
+
+**Added 14 Dec 2026, Chromium's TCP figure:** Chromium's published resolution delay for TCP is 15 ms, according to the IETF 126 HAPPY minutes ("TCP: incremental resolution fully implemented and near shipping; 15ms resolution delay when a AAAA response is outstanding", <https://datatracker.ietf.org/doc/minutes-126-happy/>) and the commit message of draft PR #148 ("Chromium uses 15ms", <https://github.com/ietf-wg-happy/draft-happy-eyeballs-v3/pull/148>); our 52.2 ms was measured with QUIC forced by a test flag and HappyEyeballsV3 on, and we have no TCP runs with HappyEyeballsV3 on, so the two are not directly comparable.
