@@ -553,10 +553,13 @@ What we can now say, from the QUIC campaign ([`quic.md`](findings/quic.md)):
   every NetLog has `HTTP_STREAM_POOL_*` events. None of the 908 Chromium NetLogs from before that
   campaign has one, the core dataset's included [Client log].
 - **Tested on and off, over QUIC only.** With QUIC forced by a test flag, turning the feature on changed S6:
-  IPv4 started a median 52.2 ms after the A answer and won 20 of 20 [Packet-level (pcap)] (section 5.3).
+  the first IPv4 Initial left a median 52.2 ms (51.3–52.6 ms) after the A answer, and IPv4 won 20 of 20
+  [Packet-level (pcap)]. That is consistent with the 50 ms resolution delay in this build's source
+  [Interpretation] (section 5.3).
 
 Still open:
-- We have no TCP runs with the feature on.
+- We have no TCP runs with the feature on, so we cannot compare with the 15 ms that Chromium's developers
+  give for TCP (section 5.3).
 - S6 delays the AAAA answer, not the A answer, so the wait that Sattler et al. describe was not tested.
 - We ran a single Chromium version.
 
@@ -579,7 +582,7 @@ Still open:
     (the Datatracker lists it as 26 November). It is in working group last call [R6]. It is still an
     Internet-Draft of the HAPPY working group, and is not an RFC.
   - **What changed for us.** -04 recommends a Resolution Delay of 50 ms, and -06 recommends 25 ms (both in
-    section 4.2).
+    section 4.2). Section 5.3 sets our measurement beside these values.
   - **History.** The document began as the individual draft `draft-pauly-v6ops-happy-eyeballs-v3`
     (last revision -02, 2024), named for v6ops. That was replaced by
     `draft-pauly-happy-happyeyeballs-v3`, and in April 2025 the HAPPY working group adopted it as
@@ -596,6 +599,9 @@ Still open:
 - **[R6]** HAPPY working group,
   ["WG Last Call: draft-ietf-happy-happyeyeballs-v3-06 (Ends 2026-12-23)"](https://mailarchive.ietf.org/arch/msg/happy/C_25VITo_4O0aHSIYJrMDc5crdo/),
   2026-12-04.
+- **[R7]** HAPPY working group,
+  [minutes of the IETF 126 meeting](https://datatracker.ietf.org/doc/minutes-126-happy/), item "Update on
+  Google/Chromium Implementation, Including Optimistic DNS". Read on 2026-12-14.
 
 ## 5. Finals additions (December 2026)
 
@@ -697,20 +703,31 @@ All values are [Packet-level (pcap)], 20 of 20 runs agreeing on the winner in ev
 - **S6, HappyEyeballsV3 off:** with QUIC forced by a test flag, the only Initial was IPv6,
   1.338–2.421 ms after the AAAA answer. DNS time was 301.692 ms and QUIC setup 29.523 ms
   [Packet-level (pcap)].
-- **S6, HappyEyeballsV3 on:** with QUIC forced by a test flag, IPv4 started a median **52.2 ms** after
-  the A answer (51.3–52.6 ms) and won 20 of 20 [Packet-level (pcap)]. The AAAA answer arrived only after
+- **S6, HappyEyeballsV3 on:** with QUIC forced by a test flag, the first IPv4 Initial left a median
+  **52.2 ms** (51.3–52.6 ms) after the A answer, and IPv4 won 20 of 20 [Packet-level (pcap)]. The AAAA answer arrived only after
   the browser had exited, so DNS time is not meaningful in this cell.
 
-| Reference for the Resolution Delay | Value |
-|---|---|
-| RFC 8305 section 3 [R2] and HEv3 draft -04 section 4.2 [R3] | 50 ms |
-| HEv3 draft -06, section 4.2 [R3] | 25 ms |
-| Draft PR #148, whose commit message cites "Chromium uses 15ms" [R5] | 15 ms |
-| Measured here, with QUIC forced by a test flag and HappyEyeballsV3 on | 52.2 ms |
+**Resolution Delay.** With QUIC forced by a test flag and HappyEyeballsV3 on, the first IPv4 Initial left a
+median 52.2 ms (51.3–52.6 ms) after the A answer [Packet-level (pcap)]. This build's source has a 50 ms
+resolution delay: `net/dns/dns_task_results_manager.cc:80-84`, where the constant `kResolutionDelay` is
+`base::Milliseconds(50)`. The file and lines are recorded in [`quic.md`](findings/quic.md), under "Hypothesis
+B: a reading of the Chromium source". The measurement is consistent with that value [Interpretation]. Packets
+alone do not show which timer fired.
 
-The 15 ms is the statement of that commit's author. We have not measured it. The measured gap is close
-to 50 ms and longer than both 25 and 15 ms [Interpretation]. **The difference is unexplained:** the
-packets show the gap, not its cause.
+Chromium's published figure of 15 ms is for TCP. The IETF 126 HAPPY minutes record, in the update on the
+Chromium implementation, "TCP: incremental resolution fully implemented and near shipping; 15ms resolution
+delay when a AAAA response is outstanding" [R7], and the commit message of draft PR #148 says "Chromium uses
+15ms" [R5]. Our runs are forced QUIC with HappyEyeballsV3 on, and we have no TCP runs with HappyEyeballsV3 on.
+So the two figures are not directly comparable: the path is different, and the build or configuration may be
+too.
+
+| Resolution Delay | Value | What it is |
+|---|---|---|
+| RFC 8305 section 3 [R2]; HEv3 draft -04, section 4.2 [R3] | 50 ms | Recommended value |
+| HEv3 draft -06, section 4.2 [R3] | 25 ms | Recommended value |
+| Source of the build we ran, `kResolutionDelay` | 50 ms | Source reading [Interpretation] |
+| IETF 126 HAPPY minutes [R7]; draft PR #148 commit message [R5] | 15 ms | Chromium's TCP figure, as stated there; not measured here |
+| Our measurement, QUIC forced by a test flag, HappyEyeballsV3 on | 52.2 ms | A answer to first IPv4 Initial [Packet-level (pcap)] |
 
 **Against the pre-registered hypotheses.** One set extrapolated from the TCP results; it missed in S1
 and S2 for both settings and in S6 with HappyEyeballsV3 on. The other came from reading the source. It
@@ -833,8 +850,8 @@ setup time 22.52 and 23.31 ms [Packet-level (pcap)].
 **Timing accuracy.** The timing of the client's own decisions (inter-family attempt delay, DNS and
 resolution-delay timings) is unaffected by radio jitter: those intervals are read in the client's own
 capture and cross no radio link. Anything that includes a radio round trip (TCP setup time, penalties,
-the winner near the crossover) carries the radio's time, about 1–4.5 ms per round trip in the v1 pilot's
-pings [Client log].
+the winner near the crossover) carries the radio's time: typically 1–4.5 ms per round trip (99th percentile
+≤ 4.40 ms; highest single ping 9.24 ms) in the v1 pilot's pings without added delay [Client log].
 
 ### 5.7 Integration: the `happylab` probe
 
