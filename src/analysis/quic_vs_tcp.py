@@ -786,8 +786,10 @@ def fig_slide(d: dict):
                                                          "line": {"color": colour[key], "width": 2}}))
         for x in (x for x in pts if x["series"] == key):
             SF._label(fig, x["st"]["median"] if x["st"] else 0, ys[x["cell"]] + off[key], x["label"], xanchor="left",
-                      xshift=10 if x["st"] else 0, font={"size": SF.LABEL - 3, "color": SF.MUTED})
-    fig.update_layout(**SF._layout(SLIDE_NAME, margin={"l": 40, "r": 12, "t": 30, "b": 72}))
+                      xshift=10 if x["st"] else 2, font={"size": SF.LABEL - 3, "color": SF.MUTED},
+                      bgcolor="#ffffff", borderpad=1)   # keeps the gridline from running through the text
+    fig.update_layout(**SF._layout(SLIDE_NAME, margin={"l": 40, "r": 12, "t": 30, "b": 72},
+                                   paper_bgcolor="#ffffff", plot_bgcolor="#ffffff"))   # opaque, or the label boxes show faint edges
     fig.update_yaxes(SF._ygrid(tickvals=[ys[s] for s in CELLS], ticktext=list(CELLS), range=[0.5, len(CELLS) + 0.5]))
     fig.update_xaxes(SF._axis("ms (pcap)", range=[0, 800]))
     SF._label(fig, 0.0, 1.0, f"{FIGURE_LABEL}", xref="paper", yref="paper", xanchor="left", yanchor="bottom",

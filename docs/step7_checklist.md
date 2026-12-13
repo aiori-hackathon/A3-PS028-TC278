@@ -9,8 +9,11 @@ afterwards.
 never counted. The table is in
 [`datasets/README.md`](datasets/README.md#certified-and-core-totals).
 
+**[Done 2026-12-14, Step 7b]** Every deck item below is fixed: the deck was rebuilt (20 talk slides, 11 backup
+slides), gives both totals and covers the results it did not mention. Deck line numbers below are the old ones.
+
 **[Done 2026-12-13, Step 7a]** Every `docs/report.md` item below is fixed, and the report now covers the
-results it did not mention. The README, deck and web items are still open.
+results it did not mention. The README and web items are still open.
 
 ## Staleness report
 
