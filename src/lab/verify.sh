@@ -340,6 +340,10 @@ verify_up() {
         valid_target "$t" || { echo "error: bad target '$t' (use a number in ms, 'blackhole', or a band:loss:/band:jitter: target)" >&2; exit 2; }
     done
     HL_LINK=$(hl_link_type)
+    if [[ $HL_LINK == wifi-real ]]; then
+        echo "error: the wifi-real testbed is up; verify it with sudo src/lab/wifi_real_verify.sh up" >&2
+        exit 2
+    fi
     if [[ -n $ISOREF_FAM && $HL_LINK != wifi-hwsim ]]; then
         echo "error: --isoref is for the wifi-hwsim lab only" >&2
         exit 2

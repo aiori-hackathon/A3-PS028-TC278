@@ -11,6 +11,7 @@ and neighbour state is shared, so orchestrator sessions must never overlap.
     sudo .venv/bin/python src/runner/run_matrix.py --only Gv6d125:curl --reps 5               # fixed 5 reps
     sudo .venv/bin/python src/runner/run_matrix.py --scheme https       # the 14 batches over HTTPS
     sudo .venv/bin/python src/runner/run_matrix.py --link wifi          # the 14 batches over the wifi-hwsim lab
+    sudo .venv/bin/python src/runner/run_matrix.py --link wifi-real     # the 14 batches over the wifi-real testbed
 
 With --reps-adaptive each batch stops by the orchestrator's rule (see orchestrate.py); the batch
 check then expects exactly the number of runs the session's <session>_adaptive.json reports.
@@ -44,10 +45,10 @@ from pathlib import Path
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from analysis.check_batch import check_batch, report  # noqa: E402
+from analysis.check_batch import LINK_OF_FLAG, check_batch, report  # noqa: E402
 from analysis.names import InvalidName, file_token, parse_client  # noqa: E402
 from analysis.scenario_config import scenario_ids  # noqa: E402
-from runner import wifi_lab  # noqa: E402
+from runner import wifi_lab, wifi_real_lab  # noqa: E402
 from runner.child_env import STRIPPED_VARS, child_env  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
@@ -60,6 +61,10 @@ PLAN = [(scenario, client) for scenario in SCENARIOS for client in CLIENTS]
 _SESSION_RE = re.compile(r"session log data/generated/lab/(\d{8}T\d{6}Z)_session\.log")
 EXIT_MEANING = {0: "completed", 1: "stopped (failed verify, incomplete capture or error)",
                 3: "completed with log/pcap conflicts"}
+
+
+def operator_note(link_flag: str) -> str:
+    return wifi_real_lab.OPERATOR_NOTE if link_flag == "wifi-real" else wifi_lab.OPERATOR_NOTE
 
 
 def orchestrator_cmd(scenario: str, client: str, reps: int = REPS,
@@ -210,13 +215,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--ci-width-ms", type=float)
     ap.add_argument("--win-ci-width", type=float,
                     help="with --reps-adaptive: also require the IPv6 win fraction's 95%% Wilson CI to be no wider")
-    ap.add_argument("--link", choices=("veth", "wifi"), default="veth",
-                    help="veth (default) or wifi: every batch over the wifi-hwsim lab (sudo src/lab/setup.sh --link wifi)")
+    ap.add_argument("--link", choices=tuple(LINK_OF_FLAG), default="veth",
+                    help="veth (default); wifi: every batch over the wifi-hwsim lab (sudo src/lab/setup.sh --link wifi); "
+                         "wifi-real: every batch over the wifi-real testbed (sudo src/lab/wifi_real_setup.sh)")
     ap.add_argument("--scheme", choices=("http", "https"), default="http",
                     help="http (default) or https: every batch over TLS 1.3 (needs src/lab/tls.sh setup)")
     a = ap.parse_args(argv)
     if a.link != "veth" and a.scheme != "http":
-        ap.error("--link wifi is measured over plain HTTP only")
+        ap.error(f"--link {a.link} is measured over plain HTTP only")
     adaptive = None
     if a.reps_adaptive:
         if a.ci_width_ms is None or a.ci_width_ms <= 0 or not 1 <= a.reps_adaptive[0] <= a.reps_adaptive[1]:
@@ -250,7 +256,7 @@ def main(argv: list[str] | None = None) -> int:
               + (f", over the {a.link} link" if a.link != "veth" else "")
               + ", one at a time; batch check after each; stop on any failure.")
         if a.link != "veth":
-            print(wifi_lab.OPERATOR_NOTE)
+            print(operator_note(a.link))
         for n, s, c in todo:
             print(f"  [{n:2d}] {' '.join(orchestrator_cmd(s, c, reps=a.reps, adaptive=adaptive, scheme=a.scheme, link=a.link))}")
         return 0
@@ -269,7 +275,7 @@ def main(argv: list[str] | None = None) -> int:
     log = Log(out_dir / "matrix.log")
     log(f"HappyLab matrix: {len(todo)} batch(es), output {out_dir.relative_to(REPO)}")
     if a.link != "veth":
-        log(wifi_lab.OPERATOR_NOTE)
+        log(operator_note(a.link))
     done: list[str] = []
     status = 0
     t_all = time.monotonic()
@@ -288,8 +294,7 @@ def main(argv: list[str] | None = None) -> int:
                         "an adaptive batch is never resumed: review it, then re-run the batch")
                     status = 1
                     break
-            res = check_batch(client, scenario, expect, [sid], scheme=a.scheme,
-                              link="wifi-hwsim" if a.link == "wifi" else "veth")
+            res = check_batch(client, scenario, expect, [sid], scheme=a.scheme, link=LINK_OF_FLAG[a.link])
             log(report(res))
             done.append(f"[{n:2d}] {client:8} {scenario}  session {sid}  exit {code}  "
                         f"check {'PASS' if res.ok else 'FAIL'}")

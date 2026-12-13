@@ -15,8 +15,8 @@ Checks, per run:
   - the scheme matches (--scheme, default http: a plain-HTTP batch never accepts an HTTPS record;
     quic accepts only schema 0.8 QUIC records)
   - the record is not a pilot run (environment.purpose, set by orchestrate.py --pilot)
-  - the lab link matches (--link, default veth: a veth batch never accepts a wifi-hwsim record, and the
-    other way round), and a wifi-hwsim record's per-run link checks all passed
+  - the lab link matches (--link, default veth: a veth batch never accepts a wifi-hwsim or wifi-real record,
+    and the other way round), and a wifi-hwsim or wifi-real record's per-run link checks all passed
 A repetition counts as good only if one of its records passes every check. Nothing is edited,
 deleted or re-labelled: flagged runs stay on disk as evidence, and missing or flagged
 repetitions are listed with the command to run them again under new run IDs.
@@ -39,6 +39,8 @@ from analysis.names import FILE_TOKEN_PATTERN, InvalidName, label_from_file_toke
 from analysis.validate_record import link_problems, record_link, record_scheme, validate  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
+# --link on the command line -> the link type in records (as orchestrate.py --link)
+LINK_OF_FLAG = {"veth": "veth", "wifi": "wifi-hwsim", "wifi-real": "wifi-real"}
 _RUN_RE = re.compile(rf"^(?P<ts>\d{{8}}T\d{{6}}Z)_(?P<scenario>[A-Za-z0-9-]+?)_(?P<client>{FILE_TOKEN_PATTERN})"
                      rf"_r(?P<rep>\d+)$")
 
@@ -186,7 +188,7 @@ def rerun_commands(res: BatchResult) -> list[str]:
         cmds.append(f"sudo .venv/bin/python src/runner/orchestrate.py --client {res.client} "
                     f"--scenario {res.scenario} --first-rep {missing[i]} --reps {j - i + 1}"
                     + (f" --scheme {res.scheme}" if res.scheme != "http" else "")
-                    + (" --link wifi" if res.link == "wifi-hwsim" else ""))
+                    + {"wifi-hwsim": " --link wifi", "wifi-real": " --link wifi-real"}.get(res.link, ""))
         i = j + 1
     return cmds
 
@@ -218,14 +220,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--expect", type=int, default=20)
     ap.add_argument("--session", action="append", required=True, help="session ID (repeatable)")
     ap.add_argument("--scheme", choices=("http", "https", "quic"), default="http")
-    ap.add_argument("--link", choices=("veth", "wifi"), default="veth")
+    ap.add_argument("--link", choices=tuple(LINK_OF_FLAG), default="veth")
     a = ap.parse_args(argv)
     try:
         parse_client(a.client)
     except InvalidName as exc:
         ap.error(str(exc))
-    res = check_batch(a.client, a.scenario, a.expect, a.session, scheme=a.scheme,
-                      link="wifi-hwsim" if a.link == "wifi" else "veth")
+    res = check_batch(a.client, a.scenario, a.expect, a.session, scheme=a.scheme, link=LINK_OF_FLAG[a.link])
     print(report(res))
     return 0 if res.ok else 1
 

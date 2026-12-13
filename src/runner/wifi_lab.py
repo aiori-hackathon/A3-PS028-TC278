@@ -16,9 +16,11 @@ WIFI_ISOREF = REPO / "src" / "lab" / "wifi_isoref.sh"
 # wifi_isoref.sh runs two full C0 verifies, each with 50 extra pings at 0.1 s
 ISOREF_TIMEOUT_S = 120
 
-# --link on the command line -> the link type in records, manifests and batch checks
-LINK_CHOICES = {"veth": "veth", "wifi": "wifi-hwsim"}
+# --link on the command line -> the link type in records, manifests and batch checks. wifi-real is the
+# real-radio testbed (src/lab/wifi_real_setup.sh; runner/wifi_real_lab.py), schema 0.9.
+LINK_CHOICES = {"veth": "veth", "wifi": "wifi-hwsim", "wifi-real": "wifi-real"}
 WIFI = "wifi-hwsim"
+WIFI_REAL = "wifi-real"
 LINK_LABEL = "Simulated 802.11 (mac80211_hwsim)"
 LIMITATION = ("mac80211_hwsim is an ideal medium: in-kernel frame delivery without wmediumd, so no "
               "interference, fading, contention, loss or airtime model. DNS goes over the ctl veth, not the "
@@ -135,7 +137,7 @@ def _connected(snap: dict) -> int | None:
     return v if isinstance(v, int) else None
 
 
-def checks(pre: dict, post: dict) -> dict:
+def checks(pre: dict, post: dict, phys: tuple = PHYS) -> dict:
     """The per-run link checks. Each is True when the run is clean on that point.
 
     default_band_quiet  no packet entered the unimpaired default band during the capture (everything
@@ -144,6 +146,7 @@ def checks(pre: dict, post: dict) -> dict:
     no_reassociation    one station before and after, its connected time grew
     power_save_off      station power save off before and after
     rfkill_unblocked    both lab radios' rfkill switches soft- and hard-unblocked before and after
+    phys: the lab phy names (wifi-hwsim's by default; wifi_real_lab passes the wifi-real ones).
     """
     d = band_deltas(pre, post)
     drops_pre = (pre.get("client_qdisc_stats") or {}).get("drops")
@@ -155,7 +158,7 @@ def checks(pre: dict, post: dict) -> dict:
         "no_reassociation": c0 is not None and c1 is not None and c1 >= c0,
         "power_save_off": pre.get("power_save") == "off" and post.get("power_save") == "off",
         "rfkill_unblocked": all(((snap.get("rfkill") or {}).get(phy) or {}).get(k) == "unblocked"
-                                for snap in (pre, post) for phy in PHYS for k in ("soft", "hard")),
+                                for snap in (pre, post) for phy in phys for k in ("soft", "hard")),
     }
 
 

@@ -61,10 +61,14 @@ def dataset_names(datasets_dir: Path = DATASETS_DIR) -> list[str]:
 
 def rebuilt_hashes(names: list[str] | None = None) -> dict[str, str]:
     from analysis.quic_vs_tcp import QUIC_DATASETS, dataset_summary
+    from analysis.summarise import REAL_RADIO_V2_DATASETS
+    from analysis.wifi_real_v2_results import summary as wifi_real_v2_summary
     out = {}
     for name in names or dataset_names():
         if name in QUIC_DATASETS.values():   # QUIC datasets are summarised by quic_vs_tcp.py, not summarise.py
             summary = dataset_summary(name)
+        elif name in REAL_RADIO_V2_DATASETS:
+            summary = wifi_real_v2_summary(name)
         else:
             _, _, summary = build(manifest=load_dataset(name))
         out[name] = _sha(json.dumps(summary, sort_keys=True, default=str).encode("utf-8"))

@@ -48,10 +48,13 @@ ns_exists() {
 }
 
 # hl_link_type: which lab variant is up. "wifi-hwsim" if hl-server holds the wifi AP interface
-# (setup.sh --link wifi), otherwise "veth" (the default lab, and also when no lab is up).
+# (setup.sh --link wifi), "wifi-real" if it holds the real-radio AP interface (wifi_real_setup.sh),
+# otherwise "veth" (the default lab, and also when no lab is up).
 hl_link_type() {
     if ns_exists "$NS_SERVER" && ip -n "$NS_SERVER" link show dev "$WIFI_IF_S" >/dev/null 2>&1; then
         echo wifi-hwsim
+    elif ns_exists "$NS_SERVER" && ip -n "$NS_SERVER" link show dev "$WIFIR_IF_S" >/dev/null 2>&1; then
+        echo wifi-real
     else
         echo veth
     fi
@@ -102,10 +105,10 @@ hl_set_link() {
     if ((loss > 0)); then netem+=(loss "${loss}%"); fi
     # wifi variant: both families share one link, so the netem goes into that family's band
     # (family_netem.sh). The netem arguments are the same as on veth.
-    if [[ $(hl_link_type) == wifi-hwsim ]]; then
-        hl_fam_set "$NS_SERVER" "$WIFI_IF_S" "$WIFI_IFB" "$family" "${netem[@]}"
-        return
-    fi
+    case $(hl_link_type) in
+        wifi-hwsim) hl_fam_set "$NS_SERVER" "$WIFI_IF_S" "$WIFI_IFB" "$family" "${netem[@]}"; return ;;
+        wifi-real)  hl_fam_set "$NS_SERVER" "$WIFIR_IF_S" "$WIFIR_IFB" "$family" "${netem[@]}"; return ;;
+    esac
     run tc -n "$NS_SERVER" qdisc replace dev "$dev" root "${netem[@]}"
     run tc -n "$NS_SERVER" qdisc replace dev "$ifb" root "${netem[@]}"
 }

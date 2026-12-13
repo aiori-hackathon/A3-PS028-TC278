@@ -223,7 +223,8 @@ def test_fingerprint_leaves_out_the_demo_tree_and_covers_every_dataset():
     names = fp.dataset_names()
     assert names[0] == "core" and "README" not in names
     assert set(names) == {"core", "variant-control", "jitter-loss", "latency-sweep", "he-sweep",
-                          "https-core", "veth-control-43", "wifi-sim", "quic", "quic-hev3"}
+                          "https-core", "veth-control-43", "wifi-sim", "quic", "quic-hev3", "machine-check-43",
+                          "wifi-real-v2", "wifi-real-v2-crossover"}
 
 
 # --- the scripts ---------------------------------------------------------------------------------------

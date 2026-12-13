@@ -10,6 +10,10 @@ from pathlib import Path
 
 import pytest
 
+from analysis.summarise import REAL_RADIO_DATASETS as REAL_RADIO_V1, REAL_RADIO_V2_DATASETS
+
+REAL_RADIO_DATASETS = REAL_RADIO_V1 + REAL_RADIO_V2_DATASETS
+
 REPO = Path(__file__).resolve().parents[2]
 DECK = REPO / "deck"
 BUILD = DECK / "build_deck.js"
@@ -66,8 +70,9 @@ def test_run_total_on_the_scale_slide_adds_up():
     assert total == 1328
     assert '"1,328"' in BUILD.read_text(encoding="utf-8")
     # The deck's five certified datasets, by name. Datasets added after the deck (https-core and
-    # veth-control-43, 2026-12-05; wifi-sim, 2026-12-06; quic and quic-hev3, 2026-12-07) are not in its 1,328
-    # total. Step 7 derives the total from all certified manifests and updates the deck, README and web totals once.
+    # veth-control-43, 2026-12-05; wifi-sim, 2026-12-06; quic and quic-hev3, 2026-12-07; machine-check-43,
+    # 2026-12-12) are not in its 1,328 total. Step 7 derives the total from all certified manifests and updates
+    # the deck, README and web totals once.
     deck_five = ["dataset.md", "datasets/variant-control.md", "datasets/jitter-loss.md",
                  "datasets/latency-sweep.md", "datasets/he-sweep.md"]
     assert all((REPO / "docs" / m).is_file() for m in deck_five), "the deck says five certified datasets"
@@ -75,7 +80,20 @@ def test_run_total_on_the_scale_slide_adds_up():
         m.split("/")[-1][:-3] for m in deck_five}
     # realnet (A2) is a real-network observation, "Real network, uncontrolled": never certified and never
     # counted in any total, Step 7 included.
-    assert later <= {"https-core", "veth-control-43", "wifi-sim", "quic", "quic-hev3", "realnet"}, f"a dataset the deck does not count: {sorted(later)}"
+    assert later <= {"https-core", "veth-control-43", "wifi-sim", "quic", "quic-hev3", "machine-check-43", "realnet",
+                     *REAL_RADIO_DATASETS}, \
+        f"a dataset the deck does not count: {sorted(later)}"
+
+
+# The real-radio datasets (docs/findings/wifi_real.md and wifi_real_v2.md, Step 3): under their own label, not in the
+# deck's 1,328 total
+# and refused by happylab replay. Unlike wifi-sim, real-Wi-Fi data is never certified like lab data (CLAUDE.md),
+# so Step 7's "all certified datasets" total must not count them either.
+
+
+def test_real_radio_datasets_are_never_in_the_deck_total():
+    text = BUILD.read_text(encoding="utf-8")
+    assert not any(name in text for name in REAL_RADIO_DATASETS)
 
 
 def _pptx_text() -> str:
