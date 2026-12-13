@@ -137,7 +137,7 @@
   "pb_setup":          {"text": "222.254 ms", "src": "docs/integration.md"},
   "pb_ifd":            {"text": "200.976 ms", "src": "docs/integration.md"},
   "up_src50":          {"text": "50 ms resolution delay", "src": "docs/findings/quic.md"},
-  "up_tcp15":          {"text": "Chromium uses 15ms", "src": "docs/report.md"},
+  "up_tcp15":          {"text": "Chromium uses 15ms", "src": "docs/findings/quic.md"},
   "up_spec50":         {"text": "draft-ietf-happy-happyeyeballs-v3-04 (Section 4.2): 50 ms", "src": "docs/upstream/ietf_happy_list_message.md"},
   "up_06":             {"text": "longer than the 25 ms that -06 recommends", "src": "docs/findings/quic.md"},
   "up_gap":            {"text": "52.2 ms (51.3–52.6 ms)", "src": "docs/upstream/ietf_happy_list_message.md"},

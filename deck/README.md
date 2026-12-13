@@ -40,7 +40,8 @@ its own backup.
 **Labels.** Slides 12, 13, 14 and 15 keep their labels ("Simulated 802.11", "Real 802.11 radios", "QUIC forced by a
 test flag", "Real network, uncontrolled"). Real-radio and real-network data are in neither run total.
 
-**Slide 18** says "drafted" for the Chromium issue and the HAPPY list post. Change it, and its notes, when they are posted.
+**Slide 18** links the filed Chromium issue (596546635) and says "drafted" for the HAPPY list post. Change the second,
+and the notes, when it is posted.
 
 ## Design
 

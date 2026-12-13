@@ -63,7 +63,7 @@ const FONT = "Calibri";
 const PT = { title: 32, sub: 18, body: 20, second: 16, caption: 13, chrome: 11 };
 const TALK = 20;           // talk slides; their footer reads "n / 20"
 const BACKUP = 11;         // backup slides after "Thank you"; their footer reads "Backup B1" and so on
-const DATE = "December 2026";
+const DATE = "17 December 2026";
 const Y0 = 1.5;            // top of the content area, below the title
 
 const pres = new pptxgen();
@@ -546,7 +546,7 @@ text(s, "QUIC setup and TCP+TLS end at different packets: compare the pattern, n
      { x: c3, y: 5.55, w: w3, h: 1.25, fontSize: PT.caption, color: MUTED });
 notes(s, "55s", "10:55-11:50", [
   ["15s", "QUIC. One caveat before the numbers: QUIC is forced by a test flag here. In normal browsing TCP stays available, and nothing on this slide describes that."],
-  ["25s", "Over TCP, with IPv6 blackholed, Chromium tried IPv4 after about 301 milliseconds and every page loaded. With QUIC forced, we saw one IPv6 attempt, no IPv4 attempt, and a close after about four seconds. None of 40 loads succeeded. We report what the packets show, and we have written it up as a question for Chromium."],
+  ["25s", "Over TCP, with IPv6 blackholed, Chromium tried IPv4 after about 301 milliseconds and every page loaded. With QUIC forced, we saw one IPv6 attempt, no IPv4 attempt, and a close after about four seconds. None of 40 loads succeeded. We report what the packets show, and we have filed it as a question with Chromium."],
   ["15s", "With IPv6 600 milliseconds slower, QUIC stayed on IPv6 and took about 630 milliseconds. On healthy paths it was about one round trip shorter than TCP plus TLS."],
 ], "0 of 40 loads with QUIC forced and IPv6 blackholed; 20 of 20 over TCP.",
 "B9 for the end points, HappyEyeballsV3 on and off, and our missed expectations. If asked why there was no IPv4 attempt: the packets do not show it, and we make no claim.");
@@ -636,9 +636,11 @@ s = content();
 title(s, "Upstream: what we want to give back");
 card(s, 0.6, Y0, 5.0, 2.45);
 card(s, 0.6, 4.2, 5.0, 2.6);
-panelTitle(s, "Chromium issue: drafted", 0.85, Y0 + 0.1, 4.5);
-text(s, "With QUIC forced by a test flag and IPv6 blackholed, no IPv4 attempt was made. We ask whether that is intended, with captures and steps to reproduce.",
-     { x: 0.85, y: Y0 + 0.55, w: 4.55, h: 1.8, fontSize: PT.second });
+panelTitle(s, "Chromium issue: filed", 0.85, Y0 + 0.1, 4.5);
+text(s, "With QUIC forced by a test flag and IPv6 blackholed, no IPv4 attempt was made. We ask whether that is intended, with steps to reproduce.",
+     { x: 0.85, y: Y0 + 0.55, w: 4.55, h: 1.3, fontSize: PT.second });
+text(s, [{ text: "issues.chromium.org/issues/596546635", options: { hyperlink: { url: "https://issues.chromium.org/issues/596546635" }, color: BLUE } }],
+     { x: 0.85, y: Y0 + 1.95, w: 4.55, h: 0.35, fontSize: PT.second });
 panelTitle(s, "IETF HAPPY list post: drafted", 0.85, 4.3, 4.5);
 text(s, "Our measurements for the working group: delayed AAAA answers, history-based delays, HTTPS, simulated 802.11, and QUIC forced by a test flag. Data and code offered.",
      { x: 0.85, y: 4.75, w: 4.55, h: 1.9, fontSize: PT.second });
@@ -655,10 +657,10 @@ tag(s, "Interpretation", 5.95, 5.15, 1.9);
 text(s, `Our ${pick("up_gap", /^[\d.]+ ms/)} is consistent with the 50 ms resolution delay in this build's source. Chromium's 15 ms is its TCP figure, so the two are not directly comparable.`,
      { x: 5.95, y: 5.7, w: 6.8, h: 1.1, fontSize: PT.second, bold: true });
 notes(s, "35s", "13:25-14:00", [
-  ["15s", "We have drafted two contributions: a question to Chromium about the forced-QUIC result, and a post to the IETF HAPPY working group with our measurements."],
+  ["15s", "Two contributions. We filed a question with Chromium about the forced-QUIC result, and we have drafted a post to the IETF HAPPY working group with our measurements."],
   ["20s", "One number matters there: how long to wait for a late AAAA answer. The draft now says 25 milliseconds. We measured 52.2, with QUIC forced and Happy Eyeballs version 3 on, consistent with the 50 in this build's source. Chromium's 15 is its TCP figure, so the two are not directly comparable."],
 ], "52.2 ms measured (QUIC forced, HappyEyeballsV3 on); 15 ms is Chromium's TCP figure.",
-"B9 for the measurement. SOURCES: 52.2 ms (51.3-52.6 ms, A answer to the IPv4 Initial, S6, 20 runs). The 50 ms in this build's source is recorded in docs/findings/quic.md as Interpretation (source reading). The 15 ms is in the IETF 126 HAPPY minutes ('TCP: ... 15ms resolution delay when a AAAA response is outstanding') and in the commit message of draft PR #148, merged 28 Oct 2026 ('Chromium uses 15ms'). We have no TCP runs with HappyEyeballsV3 on. Do not say the drafts were posted until the links are on the slide.");
+"B9 for the measurement. SOURCES: 52.2 ms (51.3-52.6 ms, A answer to the IPv4 Initial, S6, 20 runs). The 50 ms in this build's source is recorded in docs/findings/quic.md as Interpretation (source reading). The 15 ms is in the IETF 126 HAPPY minutes ('TCP: ... 15ms resolution delay when a AAAA response is outstanding') and in the commit message of draft PR #148, merged 28 Oct 2026 ('Chromium uses 15ms'). We have no TCP runs with HappyEyeballsV3 on. The Chromium issue was filed on 14 Dec 2026: https://issues.chromium.org/issues/596546635. The HAPPY post is a draft: do not say it was sent until its link is on the slide.");
 
 // 19. Limitations and what next
 s = content();
