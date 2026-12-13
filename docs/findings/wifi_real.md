@@ -431,6 +431,84 @@ downlink but cannot by themselves separate the USB dongle from the built-in card
 the server process's own timer and scheduling cost, so it is compared with the 0 ms hold. The
 characterisation's parallel ctl pings are not repeated here.
 
+## Diagnostic pilot result (13 Dec 2026)
+
+**Outcome: (d).** None of the three causes is met, so the pilot is reported as the result. No campaign was
+run. [Interpretation: the rule above, applied unchanged]
+
+One run of `src/lab/diag/wifi_real_diag.sh`, 12 Dec 2026 18:23–18:36 UTC (13 Dec in India), code `ea636ee`
+with a clean tree, kernel 7.0.0-43-generic, channel 36. It started after the thresholds were committed
+(18:20:50 UTC). It ran no client and wrote no run record. [Client log] No ping or UDP exchange was lost, and
+the AP driver reported 0 retries and 0 failed frames. [Client log] The captures dropped no packet.
+[Packet-level (pcap)]
+
+### Per-round numbers
+
+Median RTT in ms. [Client log: ping and `hold.py` output]
+
+| Test | Interval | Round 1 | Round 2 | Round 3 | Highest − lowest |
+|---|---|---|---|---|---|
+| Netem 0/0, IPv4 | 0.02 s | 1.320 | 2.375 | 1.100 | 1.28 |
+| Netem 0/0, IPv4 | 0.1 s | 2.060 | 2.555 | 1.205 | 1.35 |
+| Netem 0/0, IPv4 | 0.2 s | 2.485 | 1.610 | 1.370 | 1.12 |
+| Netem 0/0, IPv6 | 0.1 s | 2.650 | 2.445 | 1.490 | 1.16 |
+| Netem 10/10, IPv4 | 0.02 s | 22.70 | 21.70 | 22.30 | 1.00 |
+| Netem 10/10, IPv4 | 0.1 s | 23.90 | 21.80 | 23.35 | 2.10 |
+| Netem 10/10, IPv4 | 0.2 s | 23.20 | 21.50 | 23.50 | 2.00 |
+| Netem 10/10, IPv6 | 0.1 s | 23.35 | 21.50 | 23.40 | 1.90 |
+| Netem 10 on the ifb only, IPv4 | 0.1 s | 13.05 | 11.50 | 12.70 | 1.55 |
+| Netem 10 on the AP egress only, IPv4 | 0.1 s | 13.10 | 11.50 | 12.55 | 1.60 |
+| UDP hold 0 ms, IPv4 | 0.1 s | 2.77 | 1.56 | 1.85 | 1.21 |
+| UDP hold 20 ms, IPv4 | 0.1 s | 23.58 | 21.65 | 23.28 | 1.93 |
+
+With no qdisc on `hl-rap` (once, after round 3, IPv4): 1.425 ms at 0.02 s, 1.445 ms at 0.1 s, and 23.13 ms
+with the 20 ms UDP hold. [Client log]
+
+**IPv6 was tested at the 0.1 s interval only**, with netem 0/0 and 10/10. [Client log] The rule's measures
+therefore say nothing about IPv6 at other intervals, or about IPv6 with the UDP hold. [Interpretation]
+
+### The rule applied
+
+| Cause | Round 1 | Round 2 | Round 3 | Median | Verdict [Interpretation] |
+|---|---|---|---|---|---|
+| (a) 0.2 s minus 0.02 s at netem 0 [Client log] | +1.165 | −0.765 | +0.270 | **0.27 ms** | Not met (< 0.5 ms) |
+| (b) hold 20 minus hold 0, minus 20 ms [Client log] | +0.81 | +0.09 | +1.43 | **0.81 ms** | Unclear (0.5–1.5 ms) |
+
+- **(c) is unclear**, because the hold measure is unclear. [Interpretation] The lateness itself was below its
+  1.0 ms limit in both directions: median 0.11 ms client to server and 0.20 ms server to client (95th
+  percentiles 1.21 and 1.26 ms, 600 packets each). [Packet-level (pcap)] So (c) would not have been met
+  whatever the hold had shown. [Interpretation]
+- No cause is met, so the result is (d). [Interpretation]
+
+### What the pilot shows about the link
+
+- **The median is not stable.** The same test gave medians 1.0–2.1 ms apart between rounds, typically about
+  1.5 ms. With netem 0/0 the medians ranged from 1.10 to 2.65 ms, and with netem 10/10 from 21.5 to 23.9 ms.
+  [Client log] E from one characterisation is therefore not a fixed property of this link to within the
+  verify's tolerance of about 2 ms. [Interpretation]
+- **Single packets spread widely.** With netem 0/0, single RTTs ran from about 1 ms to about 4.5 ms: the
+  99th percentile of every ping test was 4.40 ms or less, and the highest single RTT was 9.24 ms.
+  [Client log]
+- **The spread is on both radio legs.** With netem 0/0, the median of each test was 0.45–1.63 ms from
+  `hl-rsta` to `hl-rap` and 0.57–0.84 ms back, with 95th percentiles of 1.23–1.99 ms and 0.69–2.25 ms. With
+  no qdisc on `hl-rap` the 95th percentiles were 1.94 and 2.17–2.19 ms for the pings. [Packet-level (pcap)]
+  Removing the qdisc tree does not remove the spread. [Interpretation] The legs include each driver's and
+  the USB path's time, so this does not say which radio causes it. [Interpretation]
+- **Compared with `wifi-sim`.** In the isolation reference, the same 50 pings per family with netem 10/10,
+  the median was 0.2–1.2 ms above 20 ms in the 14 `wifi-sim` sessions and 3.25–4.7 ms above it in the three
+  attempts here. The spread within one reference (highest minus lowest RTT) was 0.2–3.8 ms there (median
+  2.05 ms) and 3.7–4.2 ms here (median 3.8 ms). [Client log]
+
+### Limits of this result
+
+- One run of about 13 minutes, one position, one channel. [Interpretation]
+- In every round the 0 ms hold ran before the 20 ms hold, and the intervals ran in the same order, so a
+  drift during a round is mixed into (a) and (b). [Interpretation]
+- The isolation checks and verify targets fixed above assume a steadier link than this one, so no campaign
+  can run under them as they stand. Any change is a new, separately recorded design. [Interpretation]
+
+The captures stay in the gitignored `captures/diag/20261212T182318Z_PILOT_wifi_real_diag/`.
+
 ## What this step adds (and what it does not)
 
 Added: this document; the testbed scripts (setup, teardown, restore, verify up/down) and their
