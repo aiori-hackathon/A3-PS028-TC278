@@ -22,3 +22,8 @@ sudo src/lab/wifi_real_teardown.sh       # always
 
 `hold.py` is its helper: a UDP echo server that waits a given time before it replies, so the same 20 ms
 gap exists on the link without a netem delay.
+
+`diag_summary.py` recomputes every number of the recorded result ("Diagnostic pilot result (13 Dec 2026)" in
+`docs/findings/wifi_real.md`) from `diag.log`, the three captures and the session logs. It is read-only, needs
+no root and runs on the machine that holds the captures:
+`.venv/bin/python src/lab/diag/diag_summary.py`.
