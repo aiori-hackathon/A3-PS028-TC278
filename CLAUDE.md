@@ -65,6 +65,14 @@ TCP setup time excludes DNS, so S6's delay shows only in dns_time_ms; always rep
   NetworkManager `managed no` and `iw reg set IN` at runtime only, and refuses while a host default route uses
   either radio; `wifi_real_restore.sh` (run by teardown and on any setup failure) puts both back and restores
   domain `00`. Kernel 7.0.0-43-generic only. No other script or step may use this exception.
+- A2 exception (realnet only, approved by Sam on 2026-12-09): `src/runner/realnet_run.py` captures on
+  `wlp1s0` read-only (`tcpdump -p`, filtered to port 443 of the A2 targets' addresses) and runs clients
+  in the host namespace. Each client gets a private mount namespace with an empty run-local gai.conf
+  bind-mounted over `/etc/gai.conf`; the host file is never edited. It changes no route, address, qdisc,
+  firewall rule or interface setting. No other script or step may use this exception.
+- A2 data are labelled "Real network, uncontrolled". They stay in `data/realnet/` with session prefix
+  `realnet-`, are never certified, and are excluded from every lab summary and from every total,
+  Step 7 included. Raw pcaps are never committed and are deleted with `realnet_run.py purge` after parsing.
 
 ## Gotchas
 - The dev shell sources ROS (`/opt/ros/jazzy/setup.bash`), which sets `PYTHONPATH` and `LD_LIBRARY_PATH`. Never let them reach tests, clients or lab services.

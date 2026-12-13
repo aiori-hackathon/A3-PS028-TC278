@@ -69,5 +69,13 @@
   "sattler_curl":       {"text": "curl's Connection Attempt Delay is 200 ms", "src": "docs/report.md"},
   "sattler_chr":        {"text": "Chromium-based browsers use 300 ms", "src": "docs/report.md"},
 
+  "rn_runs":            {"text": "100 client runs, 100 reference probes", "src": "docs/datasets/realnet.md"},
+  "rn_v6_all":          {"text": "In all 100 client runs", "src": "docs/datasets/realnet.md"},
+  "rn_ifd_runs":        {"text": "(8 of 10)", "src": "docs/datasets/realnet.md"},
+  "rn_ifd_range":       {"text": "200.42–202.01 ms", "src": "docs/datasets/realnet.md"},
+  "rn_he_v4":           {"text": "median 251.13 ms", "src": "docs/datasets/realnet.md"},
+  "rn_diff":            {"text": "−13.80 to +2.10 ms", "src": "docs/datasets/realnet.md"},
+  "rn_minutes":         {"text": "16.6 min", "src": "docs/datasets/realnet.md"},
+
   "_scale": "1,328 runs = core 280 + variant-control 40 (2 sessions x 20) + jitter-loss 558 + latency-sweep 180 + he-sweep 270; recomputed by the test. 709 tests is the scripts/test.sh count on 2026-11-25 and is dated on the slide."
 }

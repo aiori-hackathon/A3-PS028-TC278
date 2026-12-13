@@ -1,0 +1,242 @@
+{
+  "analysis_code_version": "320ea18",
+  "capture": {
+    "client_address_outside_filter": false,
+    "complete": true,
+    "filter": "(tcp port 443 or udp port 443) and (host 142.251.150.119 or host 142.251.151.119 or host 142.251.152.119 or host 142.251.153.119 or host 142.251.154.119 or host 142.251.155.119 or host 142.251.156.119 or host 142.251.157.119 or host 2001:4860:4826:7700:: or host 2001:4860:4827:7700:: or host 2001:4860:4828:7700:: or host 2001:4860:4829:7700:: or host 2001:4860:482a:7700:: or host 2001:4860:482b:7700:: or host 2001:4860:482c:7700:: or host 2001:4860:482d:7700::)",
+    "filter_addresses": [
+      "142.251.150.119",
+      "142.251.151.119",
+      "142.251.152.119",
+      "142.251.153.119",
+      "142.251.154.119",
+      "142.251.155.119",
+      "142.251.156.119",
+      "142.251.157.119",
+      "2001:4860:4826:7700::",
+      "2001:4860:4827:7700::",
+      "2001:4860:4828:7700::",
+      "2001:4860:4829:7700::",
+      "2001:4860:482a:7700::",
+      "2001:4860:482b:7700::",
+      "2001:4860:482c:7700::",
+      "2001:4860:482d:7700::"
+    ],
+    "interface": "wlp1s0",
+    "pcap_bytes": 111045,
+    "pcap_deleted": true,
+    "pcap_deleted_utc": "2026-12-10T14:33:11.008+00:00",
+    "pcap_sha256": "4490a66ea0cbf6efd17abe527610f579122e00a87f9ba93c21bae6348c2d5017",
+    "problem": null,
+    "promiscuous": false,
+    "tcpdump": {
+      "captured": 110,
+      "dropped": 0,
+      "received": 110
+    }
+  },
+  "client": "curl",
+  "client_command": [
+    "curl",
+    "-q",
+    "-v",
+    "-sS",
+    "--noproxy",
+    "*",
+    "--max-time",
+    "10",
+    "-o",
+    "/dev/null",
+    "-w",
+    "%{http_code}|%{remote_ip}|%{time_namelookup}|%{time_connect}|%{time_total}|%{num_connects}|%{time_appconnect}|%{ssl_verify_result}",
+    "https://www.google.com/"
+  ],
+  "client_info": {
+    "chromium_expected": "156.0.8078.4",
+    "chromium_settings": "lab settings: --disable-quic; DnsOverHttps and HttpsUpgrades disabled; fresh browser and profile per run; no trust home (normal roots)",
+    "curl": "curl 8.5.0 (x86_64-pc-linux-gnu) libcurl/8.5.0 OpenSSL/3.0.13 zlib/1.3 brotli/1.1.0 zstd/1.5.5 libidn2/2.3.7 libpsl/0.21.2 (+libidn2/2.3.7) libssh/0.10.6/openssl/zlib nghttp2/1.59.0 librtmp/2.3 OpenLDAP/2.6.10",
+    "playwright": "1.64.1"
+  },
+  "client_log": {
+    "curl_verbose": {
+      "connected": "2001:4860:482a:7700::",
+      "ipv4": [
+        "142.251.157.119",
+        "142.251.153.119",
+        "142.251.150.119",
+        "142.251.155.119",
+        "142.251.151.119",
+        "142.251.152.119",
+        "142.251.156.119",
+        "142.251.154.119"
+      ],
+      "ipv6": [
+        "2001:4860:482a:7700::",
+        "2001:4860:482c:7700::",
+        "2001:4860:482d:7700::",
+        "2001:4860:4828:7700::",
+        "2001:4860:4826:7700::",
+        "2001:4860:4827:7700::",
+        "2001:4860:482b:7700::",
+        "2001:4860:4829:7700::"
+      ],
+      "tried": [
+        "2001:4860:482a:7700::"
+      ]
+    },
+    "curl_w": {
+      "num_connects": 1,
+      "ssl_verify_result": 0,
+      "time_appconnect_s": 0.073119,
+      "time_connect_s": 0.013176,
+      "time_namelookup_s": 0.001385,
+      "time_total_s": 0.330943
+    },
+    "error": null,
+    "exit_code": 0,
+    "http_status": 200,
+    "ok": true,
+    "remote_ip": "2001:4860:482a:7700::",
+    "system_resolver": {
+      "addresses": [
+        "2001:4860:482c:7700::",
+        "2001:4860:4828:7700::",
+        "2001:4860:482a:7700::",
+        "2001:4860:4829:7700::",
+        "2001:4860:482b:7700::",
+        "2001:4860:482d:7700::",
+        "2001:4860:4826:7700::",
+        "2001:4860:4827:7700::",
+        "142.251.157.119",
+        "142.251.152.119",
+        "142.251.151.119",
+        "142.251.150.119",
+        "142.251.153.119",
+        "142.251.156.119",
+        "142.251.155.119",
+        "142.251.154.119"
+      ],
+      "families": [
+        "v6",
+        "v6",
+        "v6",
+        "v6",
+        "v6",
+        "v6",
+        "v6",
+        "v6",
+        "v4",
+        "v4",
+        "v4",
+        "v4",
+        "v4",
+        "v4",
+        "v4",
+        "v4"
+      ],
+      "source": "runner: getent ahosts in the same private mount namespace with the run-local gai.conf, just before the run"
+    }
+  },
+  "client_wrapper": "unshare --mount --propagation private; mount --bind <run-local empty gai.conf> /etc/gai.conf; runuser -u <user>; env=child_env()",
+  "code_version": "15d2f59",
+  "cross_check": "agree",
+  "environment": {
+    "child_env": "inherited, with PYTHONPATH, LD_LIBRARY_PATH removed (none were set in parent)",
+    "gai_conf": {
+      "host_file_active_lines": [
+        "precedence ::ffff:0:0/96  100"
+      ],
+      "host_file_edited": false,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "used": "run-local empty file bind-mounted over /etc/gai.conf in a private mount namespace (unshare -m) for this client process only: glibc's RFC 6724 defaults apply to getaddrinfo"
+    },
+    "interface": "wlp1s0",
+    "kernel": "7.0.0-44-generic",
+    "namespace": "host root namespace (no hl-* namespaces, no netem, no lab DNS)",
+    "resolver": "system resolver (/etc/resolv.conf -> systemd-resolved stub)",
+    "system_resolver_note": "DNS goes through the host's systemd-resolved stub (127.0.0.53) with its cache; no DNS time is measured"
+  },
+  "evidence": {
+    "client_log": "Client log",
+    "comparison_with_lab": "Interpretation",
+    "packet": "Packet-level (pcap)"
+  },
+  "kind": "client",
+  "label": "Real network, uncontrolled",
+  "packet": {
+    "anomalies": [],
+    "attempts": [
+      {
+        "dst": "2001:4860:482a:7700::",
+        "family": "v6",
+        "first_syn_ms": 0.0,
+        "handshake_ack_ms": 11.727,
+        "result": "won",
+        "server_name": "www.google.com",
+        "syn_count": 1,
+        "syn_to_synack_ms": 11.702,
+        "synack_ms": 11.702
+      }
+    ],
+    "failed_or_abandoned": 0,
+    "families_tried": [
+      "v6"
+    ],
+    "first_family": "v6",
+    "inter_family_attempt_delay_ms": {
+      "note": "only one family attempted",
+      "status": "not_observed",
+      "value": null
+    },
+    "later_connections": 0,
+    "other_server_name_connections": 0,
+    "per_family": {
+      "v4": {
+        "first_syn_ms": {
+          "note": "no SYN of this family in the race",
+          "status": "not_observed",
+          "value": null
+        },
+        "syn_to_synack_ms": {
+          "note": "no SYN-ACK of this family in the race",
+          "status": "not_observed",
+          "value": null
+        }
+      },
+      "v6": {
+        "first_syn_ms": {
+          "status": "computed",
+          "value": 0.0
+        },
+        "syn_to_synack_ms": {
+          "status": "computed",
+          "value": 11.702
+        }
+      }
+    },
+    "success": true,
+    "tcp_setup_time_ms": {
+      "status": "computed",
+      "value": 11.727
+    },
+    "udp_443": {
+      "packets": 0,
+      "v4": 0,
+      "v6": 0
+    },
+    "winning_family": "v6"
+  },
+  "round": 3,
+  "run_id": "realnet-20261209T184026Z_r03_057_www-google-com_curl",
+  "schema": "realnet-0.1",
+  "seq": 57,
+  "session": "realnet-20261209T184026Z",
+  "target": "www.google.com",
+  "time": {
+    "end_local": "2026-12-10T00:14:49.938+05:30",
+    "end_utc": "2026-12-09T18:44:49.938+00:00",
+    "start_local": "2026-12-10T00:14:49.589+05:30",
+    "start_utc": "2026-12-09T18:44:49.589+00:00"
+  },
+  "url": "https://www.google.com/"
+}

@@ -218,7 +218,8 @@ def test_fingerprint_names_every_difference(tmp_path):
 
 def test_fingerprint_leaves_out_the_demo_tree_and_covers_every_dataset():
     assert not any(t.startswith("data/demo") for t in fp.TREES)
-    assert {"data/generated", "captures"} <= set(fp.TREES)
+    assert {"data/generated", "data/realnet", "captures"} <= set(fp.TREES)
+    assert "realnet" in fp.NOT_LAB_DATASETS            # A2: refused by summarise, never rebuilt
     names = fp.dataset_names()
     assert names[0] == "core" and "README" not in names
     assert set(names) == {"core", "variant-control", "jitter-loss", "latency-sweep", "he-sweep",

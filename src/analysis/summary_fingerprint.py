@@ -5,7 +5,8 @@
 
 A fingerprint holds:
   files     the SHA-256 of every file in the measurement tree and the committed outputs: data/generated/
-            (runs, logs, lab session logs, summaries, dashboards), captures/, docs/, examples/ and web/index.html
+            (runs, logs, lab session logs, summaries, dashboards), data/realnet/ (A2), captures/, docs/,
+            examples/ and web/index.html
   rebuilt   the SHA-256 of each dataset's summary rebuilt from its manifest now (the core dataset and every
             docs/datasets/ manifest; QUIC datasets through quic_vs_tcp.dataset_summary), so a record that a
             summary would pick up is caught even before anyone regenerates the files
@@ -27,7 +28,10 @@ if __package__ in (None, ""):
 
 from analysis.summarise import CORE_DATASET, DATASETS_DIR, REPO, build, load_dataset  # noqa: E402
 
-TREES = ("data/generated", "captures", "docs", "examples")
+TREES = ("data/generated", "data/realnet", "captures", "docs", "examples")
+# Manifests in docs/datasets/ that are not lab datasets: summarise refuses them by design, so they are
+# never rebuilt here (their files are still fingerprinted). realnet: A2, "Real network, uncontrolled".
+NOT_LAB_DATASETS = ("realnet",)
 FILES = ("web/index.html",)
 
 
@@ -51,7 +55,8 @@ def file_hashes(repo: Path = REPO, trees=TREES, files=FILES) -> dict[str, str]:
 
 
 def dataset_names(datasets_dir: Path = DATASETS_DIR) -> list[str]:
-    return [CORE_DATASET] + sorted(p.stem for p in datasets_dir.glob("*.md") if p.name != "README.md")
+    return [CORE_DATASET] + sorted(p.stem for p in datasets_dir.glob("*.md")
+                                   if p.name != "README.md" and p.stem not in NOT_LAB_DATASETS)
 
 
 def rebuilt_hashes(names: list[str] | None = None) -> dict[str, str]:

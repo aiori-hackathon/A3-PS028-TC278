@@ -46,3 +46,4 @@ deck/node_modules/
 /data/generated
 /.venv
 /captures
+/deck/node_modules
