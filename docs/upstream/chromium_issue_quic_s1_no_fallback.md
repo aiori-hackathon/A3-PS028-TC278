@@ -1,4 +1,4 @@
-<!-- DRAFT for the Chromium issue tracker. Sam posts it by hand; nothing here has been sent. -->
+<!-- Filed by Sam on the Chromium issue tracker, 14 Dec 2026: https://issues.chromium.org/issues/596546635 -->
 
 **Title:** With QUIC forced by `--origin-to-force-quic-on`, an unreachable IPv6 address fails the load after about 4 s; no IPv4 attempt is made although an A record is available
 

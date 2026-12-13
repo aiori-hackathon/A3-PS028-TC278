@@ -872,12 +872,13 @@ A probe object never certifies a run: `certified` is always `false`.
 
 ### 5.8 Upstream
 
-Two texts are drafted and **have not been sent**. They are to go out during the working group last call
-(WGLC) of HEv3 draft -06, which ends on 23 December 2026 [R6].
+The Chromium issue is **filed** (14 December 2026). The post to the HAPPY list is drafted and **has not been
+sent**. It is to go out during the working group last call (WGLC) of HEv3 draft -06, which ends on 23 December
+2026 [R6].
 
-| Draft | Subject | Link once posted |
+| Text | Subject | Link |
 |---|---|---|
-| [Chromium issue](upstream/chromium_issue_quic_s1_no_fallback.md) | With QUIC forced by a test flag, S1 makes no IPv4 attempt. It asks whether that is intended | [Chromium issue link] |
+| [Chromium issue](upstream/chromium_issue_quic_s1_no_fallback.md) | With QUIC forced by a test flag, S1 makes no IPv4 attempt. It asks whether that is intended | [Issue 596546635](https://issues.chromium.org/issues/596546635), filed 14 December 2026 |
 | [Post to the HAPPY list](upstream/ietf_happy_list_message.md) | The lab's measurements, with the Resolution Delay and Connection Attempt Delay results first | [HAPPY post link] |
 
 ## 6. Reproducing the figures
