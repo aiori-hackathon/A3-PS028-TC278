@@ -120,11 +120,17 @@ def tls_record(ctype: int, body: bytes, version: int = 0x0303) -> bytes:
     return bytes([ctype]) + version.to_bytes(2, "big") + len(body).to_bytes(2, "big") + body
 
 
-def client_hello(size: int = 512, groups: tuple[int, ...] = (0x001d,)) -> bytes:
-    """A ClientHello handshake message padded to about `size` bytes (TLS 1.3 offered)."""
+def client_hello(size: int = 512, groups: tuple[int, ...] = (0x001d,), sni: str | None = None) -> bytes:
+    """A ClientHello handshake message padded to about `size` bytes (TLS 1.3 offered).
+    sni: add a server_name extension naming this host (none by default)."""
     ks = b"".join(g.to_bytes(2, "big") + (32).to_bytes(2, "big") + bytes(32) for g in groups)
     ext = ((43).to_bytes(2, "big") + (3).to_bytes(2, "big") + b"\x02\x03\x04"
            + (51).to_bytes(2, "big") + (len(ks) + 2).to_bytes(2, "big") + len(ks).to_bytes(2, "big") + ks)
+    if sni is not None:
+        name = sni.encode("ascii")
+        entry = b"\x00" + len(name).to_bytes(2, "big") + name
+        ext += ((0).to_bytes(2, "big") + (len(entry) + 2).to_bytes(2, "big")
+                + len(entry).to_bytes(2, "big") + entry)
     body = b"\x03\x03" + bytes(32) + b"\x00" + b"\x00\x02\x13\x01" + b"\x01\x00"
     pad = max(0, size - 4 - len(body) - 2 - len(ext) - 4)
     ext += (21).to_bytes(2, "big") + pad.to_bytes(2, "big") + bytes(pad)
