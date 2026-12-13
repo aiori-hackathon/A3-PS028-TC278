@@ -126,7 +126,7 @@ def is_https(record: dict) -> bool:
 
 
 def is_wifi_real(record: dict) -> bool:
-    return record_link(record) == "wifi-real" or record.get("schema_version") == "0.9"
+    return record_link(record) in ("wifi-real", "wifi-real-v2") or record.get("schema_version") in ("0.9", "0.10")
 
 
 def is_wifi(record: dict) -> bool:

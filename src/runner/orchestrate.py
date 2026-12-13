@@ -97,7 +97,8 @@ from analysis.names import InvalidName, file_token, parse_client  # noqa: E402
 from analysis.scenario_config import AUTO, SCENARIOS_FILE, load_config  # noqa: E402
 from analysis.parse_pcap import parse  # noqa: E402
 from analysis.validate_record import (HTTPS_SCHEMA_VERSION, LINK_REAL_SCHEMA_VERSION,  # noqa: E402
-                                      LINK_SCHEMA_VERSION, QUIC_SCHEMA_VERSION, SCHEMA_VERSION, TLS_METRIC,
+                                      LINK_SCHEMA_VERSION, LINK_V2_SCHEMA_VERSION, QUIC_SCHEMA_VERSION,
+                                      SCHEMA_VERSION, TLS_METRIC,
                                       link_problems, validate)
 from runner import client_chromium, quic_lab, tls_lab, wifi_lab, wifi_real_lab  # noqa: E402
 from runner.child_env import STRIPPED_VARS, child_env_with_removed, describe  # noqa: E402
@@ -479,7 +480,8 @@ def build_record(*, run_id: str, scenario_id: str, sc: dict, repetition: int, ru
                  targets: tuple | None = None) -> dict:
     """tls_context (https only): {"trust": tls_lab.trust_block(...), "server_config": {...}}.
     link (wifi-hwsim): wifi_lab.link_block(...); the record is then schema 0.7. link (wifi-real):
-    wifi_real_lab.link_block(...); schema 0.9. A veth run has none.
+    wifi_real_lab.link_block(...); schema 0.9. link (wifi-real-v2): wifi_real_v2.link_block(...); schema 0.10.
+    A veth run has none.
     targets: the (v4, v6) targets the pre-run verify checked; default the scenario's nominal ones (on
     wifi-real they are nominal + E, link_targets).
     quic_context (quic only): {"server": quic_lab.server_block(...), "server_addrs": (v4, v6)}; pre_quic is
@@ -525,6 +527,7 @@ def build_record(*, run_id: str, scenario_id: str, sc: dict, repetition: int, ru
     record = {
         "schema_version": (QUIC_SCHEMA_VERSION if quic else HTTPS_SCHEMA_VERSION if https
                            else LINK_REAL_SCHEMA_VERSION if link and link.get("type") == wifi_lab.WIFI_REAL
+                           else LINK_V2_SCHEMA_VERSION if link and link.get("type") == "wifi-real-v2"
                            else LINK_SCHEMA_VERSION if link else SCHEMA_VERSION),
         "run_id": run_id,
         "scenario": {
@@ -910,8 +913,9 @@ def _wait_for(cond, timeout_s: float, message: str, proc: subprocess.Popen | Non
     raise OrchestratorError(message)
 
 
-def start_capture(ctx: Ctx, pcap: Path, log: RunLog) -> subprocess.Popen:
-    argv = cmd_tcpdump(ctx.lab["NS_CLIENT"], pcap, ctx.user)
+def start_capture(ctx: Ctx, pcap: Path, log: RunLog, argv: list[str] | None = None) -> subprocess.Popen:
+    """argv: the tcpdump command, by default the client-side capture of every run (cmd_tcpdump)."""
+    argv = argv or cmd_tcpdump(ctx.lab["NS_CLIENT"], pcap, ctx.user)
     log.write(f"+ {shlex.join(argv)}")
     proc = subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, env=ctx.env)
     deadline = time.monotonic() + 5

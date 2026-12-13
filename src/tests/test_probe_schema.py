@@ -46,7 +46,7 @@ def test_evidence_tags_in_the_schema_are_the_dashboard_wording():
 def test_schema_scope_is_the_code_scope():
     """Plain HTTP over veth (record versions 0.1-0.5) from the five original datasets, or a demo run."""
     assert SCHEMA["properties"]["source"]["properties"]["record_schema_version"]["enum"] == \
-        list(rp.REPLAYABLE_VERSIONS) == sorted(SUPPORTED_VERSIONS - {"0.6", "0.7", "0.8", "0.9"})
+        list(rp.REPLAYABLE_VERSIONS) == sorted(SUPPORTED_VERSIONS - {"0.6", "0.7", "0.8", "0.9", "0.10"})
     assert SCHEMA["properties"]["scheme"] == {
         "const": "http", "description": SCHEMA["properties"]["scheme"]["description"]}
     record_branch = SCHEMA["properties"]["provenance"]["oneOf"][0]["properties"]
