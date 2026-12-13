@@ -190,8 +190,8 @@ def test_integration_doc_lists_each_example_with_its_replay_command_and_values()
 
 def test_integration_doc_lists_record_versions_up_to_quic():
     text = (REPO / "docs" / "integration.md").read_text(encoding="utf-8")
-    assert "Schema versions 0.1–0.9 exist (0.8 is the QUIC records, 0.9 the wifi-real records)" in text
-    assert max(SUPPORTED_VERSIONS) == "0.9"
+    assert "Schema versions 0.1–0.10 exist (0.8 is the QUIC records, 0.9 and 0.10 the real-radio records)" in text
+    assert max(SUPPORTED_VERSIONS, key=lambda v: int(v.split(".")[1])) == "0.10"
     for refusal in (rp.QUIC_REFUSAL, rp.HTTPS_REFUSAL, rp.WIFI_REFUSAL, rp.WIFI_REAL_REFUSAL):
         assert "not supported in happylab-probe/1" in refusal
 

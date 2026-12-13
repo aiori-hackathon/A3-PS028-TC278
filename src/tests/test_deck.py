@@ -10,7 +10,9 @@ from pathlib import Path
 
 import pytest
 
-from analysis.summarise import REAL_RADIO_DATASETS
+from analysis.summarise import REAL_RADIO_DATASETS as REAL_RADIO_V1, REAL_RADIO_V2_DATASETS
+
+REAL_RADIO_DATASETS = REAL_RADIO_V1 + REAL_RADIO_V2_DATASETS
 
 REPO = Path(__file__).resolve().parents[2]
 DECK = REPO / "deck"
@@ -81,8 +83,8 @@ def test_run_total_on_the_scale_slide_adds_up():
         f"a dataset the deck does not count: {sorted(later)}"
 
 
-# REAL_RADIO_DATASETS (analysis.summarise), the planned wifi-real datasets (docs/findings/wifi_real.md, Step 3):
-# loaded like wifi-sim under their own label, not in the deck's 1,328 total
+# The real-radio datasets (docs/findings/wifi_real.md and wifi_real_v2.md, Step 3): under their own label, not in the
+# deck's 1,328 total
 # and refused by happylab replay. Unlike wifi-sim, real-Wi-Fi data is never certified like lab data (CLAUDE.md),
 # so Step 7's "all certified datasets" total must not count them either.
 

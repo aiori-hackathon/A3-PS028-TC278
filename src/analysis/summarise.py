@@ -130,7 +130,7 @@ _ROW_LIKE_RE = re.compile(r"^\|\s*\d+\s*\|")   # any numbered table row, to catc
 _HEADER_KEYS = {"clients", "scenarios", "reps"}
 _OPTIONAL_KEYS = {"title", "description", "absent_cells", "scheme", "link"}
 SCHEMES = ("http", "https")
-LINKS = ("veth", "wifi-hwsim", "wifi-real")
+LINKS = ("veth", "wifi-hwsim", "wifi-real", "wifi-real-v2")
 # Real-radio datasets (docs/findings/wifi_real.md, Step 3): loaded with every check a wifi-hwsim dataset gets,
 # under their own label, but real-Wi-Fi data is never certified like lab data and never counted in any total
 # (CLAUDE.md). happylab replay refuses their records. Only these names may declare link wifi-real, and they
@@ -138,6 +138,10 @@ LINKS = ("veth", "wifi-hwsim", "wifi-real")
 REAL_RADIO_LINK = "wifi-real"
 REAL_RADIO_LABEL = "Real 802.11 radios (isolated lab BSS)"
 REAL_RADIO_DATASETS = ("wifi-real", "wifi-real-crossover")
+# The second design (docs/findings/wifi_real_v2.md): all cells in one shuffled session, so these two manifests are
+# read and checked by src/analysis/wifi_real_v2_results.py, never by load_dataset or load_runs.
+REAL_RADIO_V2_LINK = "wifi-real-v2"
+REAL_RADIO_V2_DATASETS = ("wifi-real-v2", "wifi-real-v2-crossover")
 
 
 def _front_matter(doc: Path, text: str) -> tuple[dict | None, str]:
@@ -294,6 +298,9 @@ def dataset_path(name: str = CORE_DATASET) -> Path:
 
 def load_dataset(name: str = CORE_DATASET) -> Manifest:
     m = load_manifest(dataset_path(name), require_header=name != CORE_DATASET)
+    if m.shape.link == REAL_RADIO_V2_LINK:
+        raise DatasetError(f"{m.path}: a {REAL_RADIO_V2_LINK} dataset (schema 0.10, every cell in one shuffled session) "
+                           "is checked and analysed by src/analysis/wifi_real_v2_results.py, not by summarise.py")
     if (m.shape.link == REAL_RADIO_LINK) != (name in REAL_RADIO_DATASETS):
         raise DatasetError(f"{m.path}: link {REAL_RADIO_LINK} is for the real-radio datasets "
                            f"({', '.join(REAL_RADIO_DATASETS)}) only, and they must declare it; "

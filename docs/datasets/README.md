@@ -23,7 +23,7 @@ reps: 20                               # required, repetitions per session (at l
 # reps: {min: 10, max: 20, ci_width_ms: 0.5}
 # absent_cells: [chromium:X1]          # optional: client x scenario cells deliberately not run
 # scheme: https                         # optional: http (default) or https; every run must be that scheme
-# link: wifi-hwsim                      # optional: veth (default), wifi-hwsim or wifi-real; every run must be over that link
+# link: wifi-hwsim                      # optional: veth (default), wifi-hwsim, wifi-real or wifi-real-v2; every run must be over that link
 ---
 # Example extra scenario
 
@@ -60,6 +60,10 @@ The manifest is checked against its own declared shape, and its runs against the
   the label "Real 802.11 radios (isolated lab BSS)", `certified: false` and `counted_in_totals: false`.
   Real-Wi-Fi data is never certified like lab data, never counted in any total, and refused by
   `happylab replay`.
+  `wifi-real-v2` is for [`wifi-real-v2`](wifi-real-v2.md) and [`wifi-real-v2-crossover`](wifi-real-v2-crossover.md)
+  only (schema 0.10; `docs/findings/wifi_real_v2.md`), under the same label and the same exclusions. Their runs were
+  shuffled, so every row names the one session of the campaign. `summarise.py` refuses them;
+  `src/analysis/wifi_real_v2_results.py` checks their records and captures and writes `docs/figures/wifi_real_v2_data.json`.
 - Every client must be one the analysis knows: `curl`, `chromium`, or a curl variant `curl@he<N>`
   (`analysis.names.parse_client`). A variant is listed as its own client column in the table, but
   summaries and the dashboard group it under curl; its scenario penalty uses its own C0.

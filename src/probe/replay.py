@@ -64,7 +64,7 @@ HTTPS_REFUSAL = (f"HTTPS records (schema 0.6, scheme https) are {UNSUPPORTED}; "
                  "use the record itself (docs/run_record_schema.md)")
 WIFI_REFUSAL = (f"wifi-sim records (schema 0.7, link wifi-hwsim) are {UNSUPPORTED}; "
                 "use the record itself (docs/run_record_schema.md)")
-WIFI_REAL_REFUSAL = (f"wifi-real records (schema 0.9, link wifi-real: two real radios) are {UNSUPPORTED}; "
+WIFI_REAL_REFUSAL = (f"wifi-real records (schema 0.9 and 0.10, links wifi-real and wifi-real-v2: two real radios) are {UNSUPPORTED}; "
                      "use the record itself (docs/run_record_schema.md)")
 LONE_PCAP_REFUSAL = (f"a capture without its run record ({{stem}}.json beside it) is {UNSUPPORTED}: "
                      "nothing in a capture places it in a replayable dataset")

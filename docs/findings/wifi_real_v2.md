@@ -277,3 +277,178 @@ From `src/analysis/wifi_real_v2_predict.py --order`; seeded by the block or pair
 | 20 | S6 curl, S1 chromium, S6 chromium, S2 chromium, S4 chromium, S4 curl, S5 chromium, S5 curl, S1 curl, C0 curl, S3 chromium, S2 curl, C0 chromium, S3 curl |
 
 Crossover pairs run curl first, except these, which run Chromium first: 1 6 7 9 10 12 13 14 15 16 17 19 20 21 24 29 31 33 34 35 37 38 40 41 46 53 54 57 60 63 64 69 73 74 75 76 77 79 80 81 83 84 86 89 90 91 92 94 95 98.
+
+## Results (13 December 2026)
+
+Added after the campaign; nothing above this line was changed. Datasets: [`wifi-real-v2`](../datasets/wifi-real-v2.md)
+(280 runs) and [`wifi-real-v2-crossover`](../datasets/wifi-real-v2-crossover.md) (200 runs). Numbers:
+`docs/figures/wifi_real_v2_data.json`, recomputed from the records by `src/analysis/wifi_real_v2_results.py --check`.
+
+**Read these with two facts in mind.** v2, its checks and its predicted numbers were shaped by the v1 pilot, so this is
+not an independent test of v1's ideas. And v1's own prediction was **never tested, except M1** (the machine check).
+
+### What ran
+
+- 13:15–15:07 UTC, one session on code `9cfc378`: 20 of 20 blocks, then 100 of 100 pairs, in the fixed order.
+- 480 runs, none invalid, none repeated, no pause. The stopping rule ended it at its targets, before the deadline.
+- The v2 pilot (session `20261213T123456Z`, one block) passed all its criteria the same day. The scorer was run once on
+  the pilot's records before the campaign, to see that it could read them. No code changed between pilot and campaign.
+- The scoring code was committed before any v2 data (`9cfc378`) and was not changed after it.
+
+### Every prediction, scored
+
+**20 of 24 held, 4 failed.** Two values are curl / Chromium; the predicted range is in brackets. Medians over 20 blocks.
+
+| Item | Verdict | Measured | Evidence |
+|---|---|---|---|
+| W1 | held | 0 of 280 runs differ from the predicted winner | Packet-level (pcap) |
+| W2 | held | 40 of 40 S3 runs to IPv6 | Packet-level (pcap) |
+| D1 | held | 0 mismatches in 4 cells; curl S1 200.87, S2 200.97 ms; Chromium S1 301.01, S2 301.19 ms; no second family before the handshake completed elsewhere | Packet-level (pcap) |
+| T1 | held | curl / Chromium: C0 22.04 / 21.14; S4 21.53 / 21.14; S5 22.19 / 21.14; S6 22.52 / 23.31 ms (21.0–25.0) | Packet-level (pcap) |
+| T2 | held | S3 173.10 / 172.03 ms (171.0–175.0) | Packet-level (pcap) |
+| T3 | held | curl S1 224.87, S2 225.25 ms (222.0–226.5) | Packet-level (pcap) |
+| T4 | held | Chromium S1 324.03, S2 325.05 ms (322.0–326.5) | Packet-level (pcap) |
+| T5 | held | positive in 14 of 14 cells, 0.95 to 3.21 ms | Packet-level (pcap) |
+| T6 | **FAILED** | IQR of at least 1.0 ms in 10 of 14 cells; 12 were predicted | Packet-level (pcap) |
+| P1 | held | curl S1 202.83, S2 203.21 ms (199–204) | Packet-level (pcap) |
+| P2 | held | Chromium S1 302.89, S2 303.91 ms (299–304) | Packet-level (pcap) |
+| P3 | held | S3 151.07 / 150.89 ms (148–152.5) | Packet-level (pcap) |
+| P4 | held | S4 −0.50 / 0.00; S5 0.15 / 0.00; S6 0.49 / 2.17 ms (−2.5 to +2.5) | Packet-level (pcap) |
+| P5 | held | 0 of 12 penalties a mismatch under the 3 ms rule | Packet-level (pcap) |
+| N1 | held | all 14 cells within 1 ms of `wifi-sim`; S6 301.88 / 301.80 ms | Packet-level (pcap) |
+| L1 | held | 1730 of 1760 checks (98.3 %) between 0.9 and 3.5 ms | Packet-level (pcap) |
+| L2 | held | block medians 1.32 to 2.68 ms, 1.36 ms apart | Packet-level (pcap) |
+| L3 | held | 0 of 35 200 pings lost | Client log |
+| L4 | **FAILED** | 11 of 12 cells in 20.0–21.3 ms; curl S2 21.36 ms. S3 170.95 / 170.25 ms (170.0–171.3) | Packet-level (pcap) |
+| K1 | held | 960 of 960 netem checks passed the first time; no isolation fault | Packet-level (pcap) |
+| K2 | held | 0 retries and 0 failed frames in 480 of 480 runs | Client log |
+| X1 curl | **FAILED** | IPv6 won **100 of 100**, Wilson 95 % [0.96, 1.00]; predicted 0.76 | Packet-level (pcap) |
+| X1 Chromium | held | IPv6 won 75 of 100, Wilson 95 % [0.66, 0.82]; predicted 0.78 | Packet-level (pcap) |
+| X2 | **FAILED** | curl not mixed (100 to 0); Chromium mixed (75 to 25) | Packet-level (pcap) |
+
+Reported next to X1, without a verdict [Interpretation]: the three variants (0.80, 0.80, 0.71 for curl; 0.82, 0.81, 0.73
+for Chromium), and `X1, own pings`, the same formula on the crossover runs' own pings: 0.74 for curl and 0.77
+for Chromium. None of them predicted curl's result.
+
+### The four failures
+
+- **X1, curl.** The predicted IPv6 win rate was 0.76; IPv6 won every run. The prediction is wrong for curl.
+- **X2.** Mixed winners were predicted for both clients; only Chromium's were mixed.
+- **T6.** The spread is narrower than predicted in four cells: curl S4 0.93 ms, Chromium C0 0.034 ms, Chromium S4 0.034 ms, Chromium S5 0.034 ms. Checked below.
+- **L4.** curl S2's median server-side handshake was 21.36 ms, 0.06 ms above the limit.
+
+X1 held for Chromium, but that does not support the model behind it: the same model failed for curl, and the
+packet order below does not fit its assumption that the two families' delays are independent.
+
+### Setup time and penalty per cell [Packet-level (pcap)]
+
+ms; 95 % CIs from the bootstrap over blocks. `wifi-sim` ran on the same kernel, on another day.
+
+| Cell | IPv6 wins | Setup, median [CI] | IQR | `wifi-sim` | Penalty [CI] | `wifi-sim` |
+|---|---|---|---|---|---|---|
+| curl C0 | 20/20 | 22.04 [21.66, 22.71] | 1.21 | 20.26 | – | – |
+| curl S1 | 0/20 | 224.87 [224.16, 225.28] | 1.37 | 222.08 | 202.83 [201.83, 203.33] | 201.81 |
+| curl S2 | 0/20 | 225.25 [224.38, 226.03] | 1.92 | 222.05 | 203.21 [201.96, 204.09] | 201.79 |
+| curl S3 | 20/20 | 173.10 [172.49, 173.44] | 1.23 | 170.65 | 151.07 [149.94, 151.63] | 150.39 |
+| curl S4 | 20/20 | 21.53 [21.36, 22.10] | 0.93 | 20.24 | −0.50 [−1.25, 0.33] | −0.02 |
+| curl S5 | 20/20 | 22.19 [21.53, 22.71] | 1.30 | 20.25 | 0.15 [−0.98, 0.71] | −0.01 |
+| curl S6 | 20/20 | 22.52 [21.55, 23.41] | 2.12 | 20.24 | 0.49 [−0.81, 1.45] | −0.02 |
+| Chromium C0 | 20/20 | 21.14 [21.13, 21.16] | 0.034 | 20.19 | – | – |
+| Chromium S1 | 0/20 | 324.03 [323.68, 324.95] | 1.36 | 321.89 | 302.89 [302.54, 303.81] | 301.70 |
+| Chromium S2 | 0/20 | 325.05 [323.38, 326.02] | 3.10 | 321.84 | 303.91 [302.24, 304.89] | 301.65 |
+| Chromium S3 | 20/20 | 172.03 [171.47, 172.56] | 1.19 | 170.48 | 150.89 [150.32, 151.42] | 150.29 |
+| Chromium S4 | 20/20 | 21.14 [21.13, 21.16] | 0.034 | 20.18 | 0.00 [−0.02, 0.02] | −0.01 |
+| Chromium S5 | 20/20 | 21.14 [21.12, 21.15] | 0.034 | 20.18 | 0.00 [−0.02, 0.02] | −0.01 |
+| Chromium S6 | 20/20 | 23.31 [22.32, 24.67] | 2.71 | 20.69 | 2.17 [1.18, 3.53] | 0.50 |
+
+### Data-quality check on T6
+
+Question: are the 0.03 ms spreads of Chromium's C0, S4 and S5 real, or an error in the computation?
+
+**They are real; nothing was fixed and nothing was rescored.**
+
+- **Same computation.** `tcp_setup_time_ms` comes from the same parser and metric code for every cell and for veth: the
+  first SYN to the ACK that completes the winning handshake, from the client capture.
+- **Independent recomputation.** Setup time was read again from tcpdump's text output, without the project's parser or
+  metric code. It agrees with the record in 280 of 280 v2 block runs, and in all runs of the veth core (280),
+  `veth-control-43` (80) and `wifi-sim` (280).
+- **The radio time is as narrow.** Measured from other captures, its IQR in the same cells is 0.025, 0.028 and
+  0.029 ms.
+- **The other links show the same pattern.** Chromium's IQR in C0, S4 and S5 is 0.021, 0.023 and 0.015 ms in the veth core and
+  0.020, 0.017 and 0.017 ms in `wifi-sim`.
+
+It is reported as observed. The captures do not show a cause.
+
+The first ten blocks of each cell [Packet-level (pcap)]. "Again" is the independent reading. Packets are the SYN, SYN-ACK
+and ACK by their number among the capture's `tcp port 80` packets; in all 30 runs they are 1, 2 and 3. Radio time is
+`radio_handshake_ms`, from the `hl-rsta` and `hl-rap` captures of the same run.
+
+| Cell | Block | Setup (ms) | Again (ms) | Radio (ms) | Server side (ms) | Client capture |
+|---|---|---|---|---|---|---|
+| C0 | 1 | 21.137 | 21.137 | 1.033 | 20.070 | `20261213T131828Z_C0_chromium_r01.pcap` |
+| C0 | 2 | 21.187 | 21.187 | 1.045 | 20.110 | `20261213T132125Z_C0_chromium_r02.pcap` |
+| C0 | 3 | 21.087 | 21.087 | 0.988 | 20.071 | `20261213T132403Z_C0_chromium_r03.pcap` |
+| C0 | 4 | 21.136 | 21.136 | 1.039 | 20.061 | `20261213T132812Z_C0_chromium_r04.pcap` |
+| C0 | 5 | 21.171 | 21.171 | 1.057 | 20.076 | `20261213T132925Z_C0_chromium_r05.pcap` |
+| C0 | 6 | 21.131 | 21.131 | 1.018 | 20.081 | `20261213T133523Z_C0_chromium_r06.pcap` |
+| C0 | 7 | 21.131 | 21.131 | 1.023 | 20.073 | `20261213T133903Z_C0_chromium_r07.pcap` |
+| C0 | 8 | 21.170 | 21.170 | 1.054 | 20.081 | `20261213T134041Z_C0_chromium_r08.pcap` |
+| C0 | 9 | 21.205 | 21.205 | 1.094 | 20.075 | `20261213T134450Z_C0_chromium_r09.pcap` |
+| C0 | 10 | 21.105 | 21.105 | 1.015 | 20.058 | `20261213T134738Z_C0_chromium_r10.pcap` |
+| S4 | 1 | 21.159 | 21.159 | 1.059 | 20.065 | `20261213T131619Z_S4_chromium_r01.pcap` |
+| S4 | 2 | 21.122 | 21.122 | 1.018 | 20.068 | `20261213T131915Z_S4_chromium_r02.pcap` |
+| S4 | 3 | 21.151 | 21.151 | 1.048 | 20.069 | `20261213T132455Z_S4_chromium_r03.pcap` |
+| S4 | 4 | 21.126 | 21.126 | 1.032 | 20.060 | `20261213T132837Z_S4_chromium_r04.pcap` |
+| S4 | 5 | 20.922 | 20.922 | 0.806 | 20.078 | `20261213T133116Z_S4_chromium_r05.pcap` |
+| S4 | 6 | 21.108 | 21.108 | 1.002 | 20.071 | `20261213T133551Z_S4_chromium_r06.pcap` |
+| S4 | 7 | 21.176 | 21.176 | 1.039 | 20.107 | `20261213T133642Z_S4_chromium_r07.pcap` |
+| S4 | 8 | 21.139 | 21.139 | 1.045 | 20.060 | `20261213T134206Z_S4_chromium_r08.pcap` |
+| S4 | 9 | 21.149 | 21.149 | 1.005 | 20.104 | `20261213T134312Z_S4_chromium_r09.pcap` |
+| S4 | 10 | 21.271 | 21.271 | 1.109 | 20.125 | `20261213T134722Z_S4_chromium_r10.pcap` |
+| S5 | 1 | 21.145 | 21.145 | 1.035 | 20.079 | `20261213T131637Z_S5_chromium_r01.pcap` |
+| S5 | 2 | 21.153 | 21.153 | 1.054 | 20.063 | `20261213T131944Z_S5_chromium_r02.pcap` |
+| S5 | 3 | 21.104 | 21.104 | 1.013 | 20.062 | `20261213T132428Z_S5_chromium_r03.pcap` |
+| S5 | 4 | 21.168 | 21.168 | 1.053 | 20.076 | `20261213T132824Z_S5_chromium_r04.pcap` |
+| S5 | 5 | 21.152 | 21.152 | 1.050 | 20.067 | `20261213T133005Z_S5_chromium_r05.pcap` |
+| S5 | 6 | 21.128 | 21.128 | 1.029 | 20.063 | `20261213T133441Z_S5_chromium_r06.pcap` |
+| S5 | 7 | 21.121 | 21.121 | 1.013 | 20.074 | `20261213T133815Z_S5_chromium_r07.pcap` |
+| S5 | 8 | 21.126 | 21.126 | 0.993 | 20.098 | `20261213T134135Z_S5_chromium_r08.pcap` |
+| S5 | 9 | 21.122 | 21.122 | 1.030 | 20.063 | `20261213T134328Z_S5_chromium_r09.pcap` |
+| S5 | 10 | 21.195 | 21.195 | 1.064 | 20.092 | `20261213T134708Z_S5_chromium_r10.pcap` |
+
+## Exploratory (after seeing the data)
+
+Nothing in this section was predicted, and nothing in it changes a verdict above. It started from curl's unexpected
+100 of 100.
+
+### The order of the SYN-ACKs in the crossover runs
+
+`hl-rap` is the access point and `hl-rsta` the client; each capture is taken on that radio's interface. For each run:
+the first SYN-ACK of each family [Packet-level (pcap)].
+
+- **The order never changed on the way to the client:** the SYN-ACK that left the access point first also arrived first
+  in 200 of 200 runs.
+- **IPv6's left first in 165 runs:** IPv6 won all 165.
+- **IPv4's left first in 35 runs,** by at most 0.43 ms. Both then reached the client less than 0.1 ms apart (at most
+  0.012 ms). In these near-ties the winners differ by client:
+
+| IPv4's SYN-ACK left first | Runs | IPv6 won | IPv4 won |
+|---|---|---|---|
+| curl, `Gv6d200` | 10 | 10 | 0 |
+| Chromium, `Gv6d300` | 25 | 0 | 25 |
+
+The captures do not show why the two clients differ here, and no reason is claimed.
+
+[Interpretation] On the way back to the client, the radio's delay appears to act on both families together, as on one
+shared link, so the return leg did not decide the race. The prediction had drawn the two families' delays
+independently, which lets one overtake the other.
+
+This covers the return leg only. The two SYNs go out at different times, and their uplink times differ. Computed from
+the packet times, with both SYNs given the same uplink time, the other family's SYN-ACK would have left first in 17 of
+200 runs [Interpretation]. So the radio as a whole cannot be said to have had no part in the order.
+
+### Chromium's penalty in S6
+
+Chromium's S6 penalty was +2.2 ms (95 % CI 1.2 to 3.5) [Packet-level (pcap)]. It is inside P4's range, but its interval excludes
+zero. curl's was +0.5 ms (−0.8 to 1.4), and `wifi-sim`'s for Chromium was +0.5 ms. Setup time excludes DNS, so the
+delayed AAAA answer itself is not in it. It is unexplained.

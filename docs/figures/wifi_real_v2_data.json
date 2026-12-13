@@ -1,0 +1,1155 @@
+{
+ "label": "Real 802.11 radios (isolated lab BSS)",
+ "certified": false,
+ "counted_in_totals": false,
+ "datasets": [
+  {
+   "name": "wifi-real-v2",
+   "link": "wifi-real-v2",
+   "label": "Real 802.11 radios (isolated lab BSS)",
+   "certified": false,
+   "counted_in_totals": false,
+   "runs": 280,
+   "session": "20261213T131545Z"
+  },
+  {
+   "name": "wifi-real-v2-crossover",
+   "link": "wifi-real-v2",
+   "label": "Real 802.11 radios (isolated lab BSS)",
+   "certified": false,
+   "counted_in_totals": false,
+   "runs": 200,
+   "session": "20261213T131545Z"
+  }
+ ],
+ "complete": {
+  "block": 20,
+  "pair": 100
+ },
+ "incomplete": [],
+ "invalid": [],
+ "scores": [
+  {
+   "id": "W1",
+   "held": true,
+   "measured": "0 of 280 runs differ: []"
+  },
+  {
+   "id": "W2",
+   "held": true,
+   "measured": "40 of 40 to IPv6"
+  },
+  {
+   "id": "D1",
+   "held": true,
+   "measured": "medians curl S1 200.868, curl S2 200.969, chromium S1 301.013, chromium S2 301.189; mismatches []; second family before the handshake completed elsewhere: []"
+  },
+  {
+   "id": "T1",
+   "held": true,
+   "measured": "curl C0 22.035, chromium C0 21.139, curl S4 21.533, chromium S4 21.142, curl S5 22.187, chromium S5 21.139, curl S6 22.521, chromium S6 23.308 in (21.0, 25.0)"
+  },
+  {
+   "id": "T2",
+   "held": true,
+   "measured": "curl S3 173.102, chromium S3 172.025 in (171.0, 175.0)"
+  },
+  {
+   "id": "T3",
+   "held": true,
+   "measured": "curl S1 224.869, curl S2 225.247 in (222.0, 226.5)"
+  },
+  {
+   "id": "T4",
+   "held": true,
+   "measured": "chromium S1 324.034, chromium S2 325.048 in (322.0, 326.5)"
+  },
+  {
+   "id": "T5",
+   "held": true,
+   "measured": "curl C0 1.774, curl S1 2.793, curl S2 3.193, curl S3 2.450, curl S4 1.294, curl S5 1.932, curl S6 2.281, chromium C0 0.951, chromium S1 2.141, chromium S2 3.208, chromium S3 1.547, chromium S4 0.966, chromium S5 0.959, chromium S6 2.621"
+  },
+  {
+   "id": "T6",
+   "held": false,
+   "measured": "curl C0 1.207, curl S1 1.367, curl S2 1.922, curl S3 1.226, curl S4 0.932, curl S5 1.300, curl S6 2.120, chromium C0 0.034, chromium S1 1.364, chromium S2 3.099, chromium S3 1.190, chromium S4 0.034, chromium S5 0.034, chromium S6 2.710"
+  },
+  {
+   "id": "P1",
+   "held": true,
+   "measured": "curl S1 202.834, curl S2 203.212 in (199.0, 204.0)"
+  },
+  {
+   "id": "P2",
+   "held": true,
+   "measured": "chromium S1 302.895, chromium S2 303.909 in (299.0, 304.0)"
+  },
+  {
+   "id": "P3",
+   "held": true,
+   "measured": "curl S3 151.067, chromium S3 150.886 in (148.0, 152.5)"
+  },
+  {
+   "id": "P4",
+   "held": true,
+   "measured": "curl S4 -0.502, chromium S4 0.003, curl S5 0.152, chromium S5 0.000, curl S6 0.486, chromium S6 2.169 in (-2.5, 2.5)"
+  },
+  {
+   "id": "P5",
+   "held": true,
+   "measured": "mismatches: []"
+  },
+  {
+   "id": "N1",
+   "held": true,
+   "measured": "curl C0 1.008, curl S1 0.905, curl S2 0.778, curl S3 1.023, curl S4 0.759, curl S5 1.038, curl S6 301.884, chromium C0 0.910, chromium S1 0.912, chromium S2 0.877, chromium S3 1.007, chromium S4 0.908, chromium S5 0.945, chromium S6 301.800"
+  },
+  {
+   "id": "L2",
+   "held": true,
+   "measured": "block medians 1.32 to 2.68 ms"
+  },
+  {
+   "id": "L4",
+   "held": false,
+   "measured": "curl C0 20.181, curl S1 20.886, curl S2 21.363, curl S3 170.953, curl S4 20.190, curl S5 20.193, curl S6 20.672, chromium C0 20.075, chromium S1 20.575, chromium S2 20.549, chromium S3 170.252, chromium S4 20.072, chromium S5 20.074, chromium S6 20.764"
+  },
+  {
+   "id": "L1",
+   "held": true,
+   "measured": "1730 of 1760 checks between 0.9 and 3.5 ms"
+  },
+  {
+   "id": "L3",
+   "held": true,
+   "measured": "0 of 35200 pings lost"
+  },
+  {
+   "id": "K1",
+   "held": true,
+   "measured": "netem passed first time in 960 of 960 checks; isolation faults []"
+  },
+  {
+   "id": "K2",
+   "held": true,
+   "measured": "480 of 480 runs with 0 retries and 0 failed frames"
+  },
+  {
+   "id": "X1 curl",
+   "held": false,
+   "measured": "IPv6 won 100 of 100 = 1.00, Wilson 95 % [0.96, 1.00], predicted 0.76; variants (no verdict) (0.8, 0.8, 0.71)"
+  },
+  {
+   "id": "X1, own pings curl",
+   "held": null,
+   "measured": "0.74 (no verdict)"
+  },
+  {
+   "id": "X1 chromium",
+   "held": true,
+   "measured": "IPv6 won 75 of 100 = 0.75, Wilson 95 % [0.66, 0.82], predicted 0.78; variants (no verdict) (0.82, 0.81, 0.73)"
+  },
+  {
+   "id": "X1, own pings chromium",
+   "held": null,
+   "measured": "0.77 (no verdict)"
+  },
+  {
+   "id": "X2",
+   "held": false,
+   "measured": "mixed: {'curl': False, 'chromium': True}"
+  }
+ ],
+ "cells": {
+  "curl/C0": {
+   "n": 20,
+   "v6_wins": 20,
+   "v4_wins": 0,
+   "setup": {
+    "n": 20,
+    "median": 22.035,
+    "q1": 21.572,
+    "q3": 22.779,
+    "min": 21.307,
+    "max": 24.078
+   },
+   "setup_ci": [
+    21.657,
+    22.712
+   ],
+   "inter": null,
+   "inter_ci": null,
+   "dns": 1.008,
+   "penalty": null,
+   "penalty_ci": null,
+   "server_side": 20.181,
+   "radio_handshake": 1.58,
+   "wifi_sim": {
+    "setup": 20.261,
+    "inter": null,
+    "inter_ci": null,
+    "dns": 0.859,
+    "penalty": null
+   }
+  },
+  "curl/S1": {
+   "n": 20,
+   "v6_wins": 0,
+   "v4_wins": 20,
+   "setup": {
+    "n": 20,
+    "median": 224.869,
+    "q1": 224.029,
+    "q3": 225.396,
+    "min": 222.439,
+    "max": 226.682
+   },
+   "setup_ci": [
+    224.165,
+    225.285
+   ],
+   "inter": {
+    "n": 20,
+    "median": 200.868,
+    "q1": 200.804,
+    "q3": 201.215,
+    "min": 200.412,
+    "max": 202.439
+   },
+   "inter_ci": [
+    200.82,
+    201.053
+   ],
+   "dns": 0.905,
+   "penalty": 202.834,
+   "penalty_ci": [
+    201.828,
+    203.327
+   ],
+   "server_side": 20.886,
+   "radio_handshake": 2.655,
+   "wifi_sim": {
+    "setup": 222.076,
+    "inter": 200.921,
+    "inter_ci": [
+     200.861,
+     200.983
+    ],
+    "dns": 0.797,
+    "penalty": 201.815
+   }
+  },
+  "curl/S2": {
+   "n": 20,
+   "v6_wins": 0,
+   "v4_wins": 20,
+   "setup": {
+    "n": 20,
+    "median": 225.247,
+    "q1": 224.171,
+    "q3": 226.093,
+    "min": 222.718,
+    "max": 228.001
+   },
+   "setup_ci": [
+    224.385,
+    226.029
+   ],
+   "inter": {
+    "n": 20,
+    "median": 200.969,
+    "q1": 200.851,
+    "q3": 201.79,
+    "min": 200.33,
+    "max": 202.59
+   },
+   "inter_ci": [
+    200.86,
+    201.594
+   ],
+   "dns": 0.778,
+   "penalty": 203.212,
+   "penalty_ci": [
+    201.964,
+    204.091
+   ],
+   "server_side": 21.363,
+   "radio_handshake": 2.729,
+   "wifi_sim": {
+    "setup": 222.054,
+    "inter": 200.884,
+    "inter_ci": [
+     200.452,
+     201.155
+    ],
+    "dns": 1.026,
+    "penalty": 201.793
+   }
+  },
+  "curl/S3": {
+   "n": 20,
+   "v6_wins": 20,
+   "v4_wins": 0,
+   "setup": {
+    "n": 20,
+    "median": 173.102,
+    "q1": 172.261,
+    "q3": 173.487,
+    "min": 171.361,
+    "max": 174.405
+   },
+   "setup_ci": [
+    172.488,
+    173.438
+   ],
+   "inter": null,
+   "inter_ci": null,
+   "dns": 1.023,
+   "penalty": 151.067,
+   "penalty_ci": [
+    149.939,
+    151.632
+   ],
+   "server_side": 170.953,
+   "radio_handshake": 2.01,
+   "wifi_sim": {
+    "setup": 170.652,
+    "inter": null,
+    "inter_ci": null,
+    "dns": 0.714,
+    "penalty": 150.391
+   }
+  },
+  "curl/S4": {
+   "n": 20,
+   "v6_wins": 20,
+   "v4_wins": 0,
+   "setup": {
+    "n": 20,
+    "median": 21.533,
+    "q1": 21.314,
+    "q3": 22.246,
+    "min": 21.131,
+    "max": 24.844
+   },
+   "setup_ci": [
+    21.36,
+    22.099
+   ],
+   "inter": null,
+   "inter_ci": null,
+   "dns": 0.759,
+   "penalty": -0.502,
+   "penalty_ci": [
+    -1.246,
+    0.325
+   ],
+   "server_side": 20.19,
+   "radio_handshake": 1.252,
+   "wifi_sim": {
+    "setup": 20.239,
+    "inter": null,
+    "inter_ci": null,
+    "dns": 0.75,
+    "penalty": -0.022
+   }
+  },
+  "curl/S5": {
+   "n": 20,
+   "v6_wins": 20,
+   "v4_wins": 0,
+   "setup": {
+    "n": 20,
+    "median": 22.187,
+    "q1": 21.435,
+    "q3": 22.735,
+    "min": 21.156,
+    "max": 24.837
+   },
+   "setup_ci": [
+    21.532,
+    22.706
+   ],
+   "inter": null,
+   "inter_ci": null,
+   "dns": 1.038,
+   "penalty": 0.152,
+   "penalty_ci": [
+    -0.983,
+    0.712
+   ],
+   "server_side": 20.193,
+   "radio_handshake": 1.456,
+   "wifi_sim": {
+    "setup": 20.255,
+    "inter": null,
+    "inter_ci": null,
+    "dns": 0.739,
+    "penalty": -0.006
+   }
+  },
+  "curl/S6": {
+   "n": 20,
+   "v6_wins": 20,
+   "v4_wins": 0,
+   "setup": {
+    "n": 20,
+    "median": 22.521,
+    "q1": 21.511,
+    "q3": 23.631,
+    "min": 21.215,
+    "max": 24.964
+   },
+   "setup_ci": [
+    21.549,
+    23.41
+   ],
+   "inter": null,
+   "inter_ci": null,
+   "dns": 301.884,
+   "penalty": 0.486,
+   "penalty_ci": [
+    -0.806,
+    1.445
+   ],
+   "server_side": 20.672,
+   "radio_handshake": 1.526,
+   "wifi_sim": {
+    "setup": 20.24,
+    "inter": null,
+    "inter_ci": null,
+    "dns": 301.206,
+    "penalty": -0.021
+   }
+  },
+  "chromium/C0": {
+   "n": 20,
+   "v6_wins": 20,
+   "v4_wins": 0,
+   "setup": {
+    "n": 20,
+    "median": 21.139,
+    "q1": 21.131,
+    "q3": 21.165,
+    "min": 21.087,
+    "max": 21.205
+   },
+   "setup_ci": [
+    21.132,
+    21.157
+   ],
+   "inter": null,
+   "inter_ci": null,
+   "dns": 0.91,
+   "penalty": null,
+   "penalty_ci": null,
+   "server_side": 20.075,
+   "radio_handshake": 1.032,
+   "wifi_sim": {
+    "setup": 20.188,
+    "inter": null,
+    "inter_ci": null,
+    "dns": 0.873,
+    "penalty": null
+   }
+  },
+  "chromium/S1": {
+   "n": 20,
+   "v6_wins": 0,
+   "v4_wins": 20,
+   "setup": {
+    "n": 20,
+    "median": 324.034,
+    "q1": 323.627,
+    "q3": 324.991,
+    "min": 321.943,
+    "max": 327.807
+   },
+   "setup_ci": [
+    323.677,
+    324.951
+   ],
+   "inter": {
+    "n": 20,
+    "median": 301.013,
+    "q1": 300.712,
+    "q3": 301.479,
+    "min": 300.153,
+    "max": 302.068
+   },
+   "inter_ci": [
+    300.807,
+    301.418
+   ],
+   "dns": 0.912,
+   "penalty": 302.895,
+   "penalty_ci": [
+    302.538,
+    303.815
+   ],
+   "server_side": 20.575,
+   "radio_handshake": 1.897,
+   "wifi_sim": {
+    "setup": 321.893,
+    "inter": 300.951,
+    "inter_ci": [
+     300.534,
+     301.313
+    ],
+    "dns": 0.884,
+    "penalty": 301.705
+   }
+  },
+  "chromium/S2": {
+   "n": 20,
+   "v6_wins": 0,
+   "v4_wins": 20,
+   "setup": {
+    "n": 20,
+    "median": 325.048,
+    "q1": 323.177,
+    "q3": 326.276,
+    "min": 321.539,
+    "max": 328.035
+   },
+   "setup_ci": [
+    323.377,
+    326.022
+   ],
+   "inter": {
+    "n": 20,
+    "median": 301.189,
+    "q1": 300.689,
+    "q3": 301.607,
+    "min": 300.214,
+    "max": 303.037
+   },
+   "inter_ci": [
+    300.732,
+    301.477
+   ],
+   "dns": 0.877,
+   "penalty": 303.909,
+   "penalty_ci": [
+    302.235,
+    304.886
+   ],
+   "server_side": 20.549,
+   "radio_handshake": 1.958,
+   "wifi_sim": {
+    "setup": 321.84,
+    "inter": 301.072,
+    "inter_ci": [
+     300.764,
+     301.575
+    ],
+    "dns": 0.796,
+    "penalty": 301.652
+   }
+  },
+  "chromium/S3": {
+   "n": 20,
+   "v6_wins": 20,
+   "v4_wins": 0,
+   "setup": {
+    "n": 20,
+    "median": 172.025,
+    "q1": 171.447,
+    "q3": 172.637,
+    "min": 171.176,
+    "max": 174.156
+   },
+   "setup_ci": [
+    171.465,
+    172.557
+   ],
+   "inter": null,
+   "inter_ci": null,
+   "dns": 1.007,
+   "penalty": 150.886,
+   "penalty_ci": [
+    150.323,
+    151.421
+   ],
+   "server_side": 170.252,
+   "radio_handshake": 1.234,
+   "wifi_sim": {
+    "setup": 170.478,
+    "inter": null,
+    "inter_ci": null,
+    "dns": 0.931,
+    "penalty": 150.29
+   }
+  },
+  "chromium/S4": {
+   "n": 20,
+   "v6_wins": 20,
+   "v4_wins": 0,
+   "setup": {
+    "n": 20,
+    "median": 21.142,
+    "q1": 21.126,
+    "q3": 21.16,
+    "min": 20.922,
+    "max": 21.271
+   },
+   "setup_ci": [
+    21.129,
+    21.157
+   ],
+   "inter": null,
+   "inter_ci": null,
+   "dns": 0.908,
+   "penalty": 0.003,
+   "penalty_ci": [
+    -0.018,
+    0.019
+   ],
+   "server_side": 20.072,
+   "radio_handshake": 1.038,
+   "wifi_sim": {
+    "setup": 20.176,
+    "inter": null,
+    "inter_ci": null,
+    "dns": 0.966,
+    "penalty": -0.012
+   }
+  },
+  "chromium/S5": {
+   "n": 20,
+   "v6_wins": 20,
+   "v4_wins": 0,
+   "setup": {
+    "n": 20,
+    "median": 21.139,
+    "q1": 21.122,
+    "q3": 21.156,
+    "min": 21.023,
+    "max": 21.195
+   },
+   "setup_ci": [
+    21.124,
+    21.152
+   ],
+   "inter": null,
+   "inter_ci": null,
+   "dns": 0.945,
+   "penalty": 0.0,
+   "penalty_ci": [
+    -0.022,
+    0.016
+   ],
+   "server_side": 20.074,
+   "radio_handshake": 1.03,
+   "wifi_sim": {
+    "setup": 20.18,
+    "inter": null,
+    "inter_ci": null,
+    "dns": 0.923,
+    "penalty": -0.008
+   }
+  },
+  "chromium/S6": {
+   "n": 20,
+   "v6_wins": 20,
+   "v4_wins": 0,
+   "setup": {
+    "n": 20,
+    "median": 23.308,
+    "q1": 22.209,
+    "q3": 24.919,
+    "min": 21.326,
+    "max": 26.033
+   },
+   "setup_ci": [
+    22.321,
+    24.669
+   ],
+   "inter": null,
+   "inter_ci": null,
+   "dns": 301.8,
+   "penalty": 2.169,
+   "penalty_ci": [
+    1.181,
+    3.532
+   ],
+   "server_side": 20.764,
+   "radio_handshake": 1.735,
+   "wifi_sim": {
+    "setup": 20.687,
+    "inter": null,
+    "inter_ci": null,
+    "dns": 301.4,
+    "penalty": 0.499
+   }
+  }
+ },
+ "t6_check": {
+  "recomputed": {
+   "wifi-real-v2": {
+    "runs": 280,
+    "differ": 0
+   },
+   "core": {
+    "runs": 280,
+    "differ": 0
+   },
+   "veth-control-43": {
+    "runs": 80,
+    "differ": 0
+   },
+   "wifi-sim": {
+    "runs": 280,
+    "differ": 0
+   }
+  },
+  "chromium_iqr_ms": {
+   "wifi-real-v2": {
+    "C0": 0.034,
+    "S4": 0.034,
+    "S5": 0.034
+   },
+   "core": {
+    "C0": 0.021,
+    "S4": 0.023,
+    "S5": 0.015
+   },
+   "veth-control-43": {
+    "C0": 0.053
+   },
+   "wifi-sim": {
+    "C0": 0.02,
+    "S4": 0.017,
+    "S5": 0.017
+   }
+  },
+  "raw": {
+   "C0": [
+    {
+     "block": 1,
+     "setup_ms": 21.137,
+     "recomputed_ms": 21.137,
+     "packets": [
+      1,
+      2,
+      3
+     ],
+     "radio_ms": 1.033,
+     "server_side_ms": 20.07,
+     "capture": "20261213T131828Z_C0_chromium_r01.pcap"
+    },
+    {
+     "block": 2,
+     "setup_ms": 21.187,
+     "recomputed_ms": 21.187,
+     "packets": [
+      1,
+      2,
+      3
+     ],
+     "radio_ms": 1.045,
+     "server_side_ms": 20.11,
+     "capture": "20261213T132125Z_C0_chromium_r02.pcap"
+    },
+    {
+     "block": 3,
+     "setup_ms": 21.087,
+     "recomputed_ms": 21.087,
+     "packets": [
+      1,
+      2,
+      3
+     ],
+     "radio_ms": 0.988,
+     "server_side_ms": 20.071,
+     "capture": "20261213T132403Z_C0_chromium_r03.pcap"
+    },
+    {
+     "block": 4,
+     "setup_ms": 21.136,
+     "recomputed_ms": 21.136,
+     "packets": [
+      1,
+      2,
+      3
+     ],
+     "radio_ms": 1.039,
+     "server_side_ms": 20.061,
+     "capture": "20261213T132812Z_C0_chromium_r04.pcap"
+    },
+    {
+     "block": 5,
+     "setup_ms": 21.171,
+     "recomputed_ms": 21.171,
+     "packets": [
+      1,
+      2,
+      3
+     ],
+     "radio_ms": 1.057,
+     "server_side_ms": 20.076,
+     "capture": "20261213T132925Z_C0_chromium_r05.pcap"
+    },
+    {
+     "block": 6,
+     "setup_ms": 21.131,
+     "recomputed_ms": 21.131,
+     "packets": [
+      1,
+      2,
+      3
+     ],
+     "radio_ms": 1.018,
+     "server_side_ms": 20.081,
+     "capture": "20261213T133523Z_C0_chromium_r06.pcap"
+    },
+    {
+     "block": 7,
+     "setup_ms": 21.131,
+     "recomputed_ms": 21.131,
+     "packets": [
+      1,
+      2,
+      3
+     ],
+     "radio_ms": 1.023,
+     "server_side_ms": 20.073,
+     "capture": "20261213T133903Z_C0_chromium_r07.pcap"
+    },
+    {
+     "block": 8,
+     "setup_ms": 21.17,
+     "recomputed_ms": 21.17,
+     "packets": [
+      1,
+      2,
+      3
+     ],
+     "radio_ms": 1.054,
+     "server_side_ms": 20.081,
+     "capture": "20261213T134041Z_C0_chromium_r08.pcap"
+    },
+    {
+     "block": 9,
+     "setup_ms": 21.205,
+     "recomputed_ms": 21.205,
+     "packets": [
+      1,
+      2,
+      3
+     ],
+     "radio_ms": 1.094,
+     "server_side_ms": 20.075,
+     "capture": "20261213T134450Z_C0_chromium_r09.pcap"
+    },
+    {
+     "block": 10,
+     "setup_ms": 21.105,
+     "recomputed_ms": 21.105,
+     "packets": [
+      1,
+      2,
+      3
+     ],
+     "radio_ms": 1.015,
+     "server_side_ms": 20.058,
+     "capture": "20261213T134738Z_C0_chromium_r10.pcap"
+    }
+   ],
+   "S4": [
+    {
+     "block": 1,
+     "setup_ms": 21.159,
+     "recomputed_ms": 21.159,
+     "packets": [
+      1,
+      2,
+      3
+     ],
+     "radio_ms": 1.059,
+     "server_side_ms": 20.065,
+     "capture": "20261213T131619Z_S4_chromium_r01.pcap"
+    },
+    {
+     "block": 2,
+     "setup_ms": 21.122,
+     "recomputed_ms": 21.122,
+     "packets": [
+      1,
+      2,
+      3
+     ],
+     "radio_ms": 1.018,
+     "server_side_ms": 20.068,
+     "capture": "20261213T131915Z_S4_chromium_r02.pcap"
+    },
+    {
+     "block": 3,
+     "setup_ms": 21.151,
+     "recomputed_ms": 21.151,
+     "packets": [
+      1,
+      2,
+      3
+     ],
+     "radio_ms": 1.048,
+     "server_side_ms": 20.069,
+     "capture": "20261213T132455Z_S4_chromium_r03.pcap"
+    },
+    {
+     "block": 4,
+     "setup_ms": 21.126,
+     "recomputed_ms": 21.126,
+     "packets": [
+      1,
+      2,
+      3
+     ],
+     "radio_ms": 1.032,
+     "server_side_ms": 20.06,
+     "capture": "20261213T132837Z_S4_chromium_r04.pcap"
+    },
+    {
+     "block": 5,
+     "setup_ms": 20.922,
+     "recomputed_ms": 20.922,
+     "packets": [
+      1,
+      2,
+      3
+     ],
+     "radio_ms": 0.806,
+     "server_side_ms": 20.078,
+     "capture": "20261213T133116Z_S4_chromium_r05.pcap"
+    },
+    {
+     "block": 6,
+     "setup_ms": 21.108,
+     "recomputed_ms": 21.108,
+     "packets": [
+      1,
+      2,
+      3
+     ],
+     "radio_ms": 1.002,
+     "server_side_ms": 20.071,
+     "capture": "20261213T133551Z_S4_chromium_r06.pcap"
+    },
+    {
+     "block": 7,
+     "setup_ms": 21.176,
+     "recomputed_ms": 21.176,
+     "packets": [
+      1,
+      2,
+      3
+     ],
+     "radio_ms": 1.039,
+     "server_side_ms": 20.107,
+     "capture": "20261213T133642Z_S4_chromium_r07.pcap"
+    },
+    {
+     "block": 8,
+     "setup_ms": 21.139,
+     "recomputed_ms": 21.139,
+     "packets": [
+      1,
+      2,
+      3
+     ],
+     "radio_ms": 1.045,
+     "server_side_ms": 20.06,
+     "capture": "20261213T134206Z_S4_chromium_r08.pcap"
+    },
+    {
+     "block": 9,
+     "setup_ms": 21.149,
+     "recomputed_ms": 21.149,
+     "packets": [
+      1,
+      2,
+      3
+     ],
+     "radio_ms": 1.005,
+     "server_side_ms": 20.104,
+     "capture": "20261213T134312Z_S4_chromium_r09.pcap"
+    },
+    {
+     "block": 10,
+     "setup_ms": 21.271,
+     "recomputed_ms": 21.271,
+     "packets": [
+      1,
+      2,
+      3
+     ],
+     "radio_ms": 1.109,
+     "server_side_ms": 20.125,
+     "capture": "20261213T134722Z_S4_chromium_r10.pcap"
+    }
+   ],
+   "S5": [
+    {
+     "block": 1,
+     "setup_ms": 21.145,
+     "recomputed_ms": 21.145,
+     "packets": [
+      1,
+      2,
+      3
+     ],
+     "radio_ms": 1.035,
+     "server_side_ms": 20.079,
+     "capture": "20261213T131637Z_S5_chromium_r01.pcap"
+    },
+    {
+     "block": 2,
+     "setup_ms": 21.153,
+     "recomputed_ms": 21.153,
+     "packets": [
+      1,
+      2,
+      3
+     ],
+     "radio_ms": 1.054,
+     "server_side_ms": 20.063,
+     "capture": "20261213T131944Z_S5_chromium_r02.pcap"
+    },
+    {
+     "block": 3,
+     "setup_ms": 21.104,
+     "recomputed_ms": 21.104,
+     "packets": [
+      1,
+      2,
+      3
+     ],
+     "radio_ms": 1.013,
+     "server_side_ms": 20.062,
+     "capture": "20261213T132428Z_S5_chromium_r03.pcap"
+    },
+    {
+     "block": 4,
+     "setup_ms": 21.168,
+     "recomputed_ms": 21.168,
+     "packets": [
+      1,
+      2,
+      3
+     ],
+     "radio_ms": 1.053,
+     "server_side_ms": 20.076,
+     "capture": "20261213T132824Z_S5_chromium_r04.pcap"
+    },
+    {
+     "block": 5,
+     "setup_ms": 21.152,
+     "recomputed_ms": 21.152,
+     "packets": [
+      1,
+      2,
+      3
+     ],
+     "radio_ms": 1.05,
+     "server_side_ms": 20.067,
+     "capture": "20261213T133005Z_S5_chromium_r05.pcap"
+    },
+    {
+     "block": 6,
+     "setup_ms": 21.128,
+     "recomputed_ms": 21.128,
+     "packets": [
+      1,
+      2,
+      3
+     ],
+     "radio_ms": 1.029,
+     "server_side_ms": 20.063,
+     "capture": "20261213T133441Z_S5_chromium_r06.pcap"
+    },
+    {
+     "block": 7,
+     "setup_ms": 21.121,
+     "recomputed_ms": 21.121,
+     "packets": [
+      1,
+      2,
+      3
+     ],
+     "radio_ms": 1.013,
+     "server_side_ms": 20.074,
+     "capture": "20261213T133815Z_S5_chromium_r07.pcap"
+    },
+    {
+     "block": 8,
+     "setup_ms": 21.126,
+     "recomputed_ms": 21.126,
+     "packets": [
+      1,
+      2,
+      3
+     ],
+     "radio_ms": 0.993,
+     "server_side_ms": 20.098,
+     "capture": "20261213T134135Z_S5_chromium_r08.pcap"
+    },
+    {
+     "block": 9,
+     "setup_ms": 21.122,
+     "recomputed_ms": 21.122,
+     "packets": [
+      1,
+      2,
+      3
+     ],
+     "radio_ms": 1.03,
+     "server_side_ms": 20.063,
+     "capture": "20261213T134328Z_S5_chromium_r09.pcap"
+    },
+    {
+     "block": 10,
+     "setup_ms": 21.195,
+     "recomputed_ms": 21.195,
+     "packets": [
+      1,
+      2,
+      3
+     ],
+     "radio_ms": 1.064,
+     "server_side_ms": 20.092,
+     "capture": "20261213T134708Z_S5_chromium_r10.pcap"
+    }
+   ]
+  },
+  "radio_iqr_ms": {
+   "C0": 0.025,
+   "S4": 0.028,
+   "S5": 0.029
+  }
+ },
+ "exploratory": {
+  "runs": 200,
+  "same_order_at_client": 200,
+  "v6_left_first": {
+   "runs": 165,
+   "v6_won": 165
+  },
+  "v4_left_first": {
+   "runs": 35,
+   "largest_lead_ms": 0.43,
+   "largest_gap_at_client_ms": 0.012,
+   "curl": {
+    "runs": 10,
+    "v6_won": 10,
+    "v4_won": 0
+   },
+   "chromium": {
+    "runs": 25,
+    "v6_won": 0,
+    "v4_won": 25
+   }
+  },
+  "arrived_together_v6_left_first": 22,
+  "departure_order_differs_without_uplink": 17
+ }
+}
