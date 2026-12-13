@@ -12,6 +12,9 @@ never counted. The table is in
 **[Done 2026-12-14, Step 7b]** Every deck item below is fixed: the deck was rebuilt (20 talk slides, 11 backup
 slides), gives both totals and covers the results it did not mention. Deck line numbers below are the old ones.
 
+**[Done 2026-12-13, Step 7a]** Every `docs/report.md` item below is fixed, and the report now covers the
+results it did not mention. The README and web items are still open.
+
 ## Staleness report
 
 The core results table in the report matches a fresh recomputation. The figures and web `--check` runs and the deck, figure and web tests also pass, run in a scratch copy. I did not run the full test suite, or check the quoted Sattler values against the paper.
