@@ -47,8 +47,7 @@ def test_every_deck_number_appears_verbatim_in_its_source():
 
 
 def test_every_number_key_used_by_the_deck_is_defined():
-    used = set(re.findall(r"""\bn\("(\w+)"\)|\bg\("(\w+)"\)""", BUILD.read_text(encoding="utf-8")))
-    used = {a or b for a, b in used}
+    used = set(re.findall(r"""\b(?:n|g|pick|row|xc)\("(\w+)\"""", BUILD.read_text(encoding="utf-8")))
     assert used, "build_deck.js reads no numbers"
     assert used <= set(_numbers()), f"undefined keys: {sorted(used - set(_numbers()))}"
 
@@ -156,8 +155,14 @@ def test_both_run_totals_come_from_the_dataset_table():
     stated = DATASETS_README.read_text(encoding="utf-8")
     for key, (runs, datasets) in totals.items():
         assert f"**{key.capitalize()}: {runs:,} runs in {datasets} datasets.**" in stated, f"{key}: {runs:,} in {datasets}"
-    # The deck gives the core total only until Step 7.
-    assert f'"{totals["core"][0]:,}"' in BUILD.read_text(encoding="utf-8")
+    # The deck gives both, in one wording (slide 3 builds the sentence from deck_numbers.json).
+    (cert, n_cert), (core, _) = totals["certified"], totals["core"]
+    sentence = f"{cert:,} certified runs in {n_cert} datasets, including {core:,} in the five original datasets"
+    block = _slide_source("3")
+    assert sentence in block
+    assert _numbers()["cert_runs"]["text"] == f"{cert:,} runs in {n_cert} datasets"
+    assert _numbers()["core5_runs"]["text"].startswith(f"{core:,} runs")
+    assert 'pick("cert_runs"' in block and 'pick("core5_runs"' in block
 
 
 @pytest.mark.parametrize("name", CERTIFIED)
@@ -209,6 +214,37 @@ def test_real_radio_datasets_are_never_in_the_deck_total():
     assert not any(name in text for name in REAL_RADIO_DATASETS)
 
 
+def test_the_dataset_slide_shows_the_table_the_totals_come_from():
+    # B11 reads docs/datasets/README.md when the deck is built, so a row can only change there.
+    assert 'const ds = fs.readFileSync(path.join(REPO, "docs/datasets/README.md")' in BUILD.read_text(encoding="utf-8")
+    assert "...ds.map(" in _slide_source("B11")
+    if PPTX.exists():
+        xml = _pptx_slide_xml(TALK + 11)
+        for name, r in _rows().items():
+            cells = re.findall(r"<a:t>([^<]*)</a:t>", xml)
+            i = cells.index(name)
+            assert cells[i + 1:i + 4] == [f"{r['runs']:,}", "yes" if r["certified"] else "no", "yes" if r["core"] else "no"], name
+
+
+TALK, BACKUP = 20, 11
+
+
+def _slide_source(k: str) -> str:
+    """build_deck.js from the '// <k>. ' comment of one slide to the next slide's."""
+    text = BUILD.read_text(encoding="utf-8")
+    marks = [(m.group(1), m.start()) for m in re.finditer(r"^// (B?\d+)\. ", text, re.MULTILINE)]
+    names = [m for m, _ in marks]
+    assert names == [str(i) for i in range(1, TALK + 1)] + [f"B{i}" for i in range(1, BACKUP + 1)], names
+    i = names.index(k)
+    end = marks[i + 1][1] if i + 1 < len(marks) else text.index("// ---- write")
+    return text[marks[i][1]:end]
+
+
+def _pptx_slide_xml(k: int) -> str:
+    with zipfile.ZipFile(PPTX) as z:
+        return z.read(f"ppt/slides/slide{k}.xml").decode("utf-8")
+
+
 def _pptx_text() -> str:
     with zipfile.ZipFile(PPTX) as z:
         return "\n".join(z.read(n).decode("utf-8") for n in z.namelist()
@@ -238,8 +274,10 @@ def test_every_slide_has_speaker_notes_with_a_time_budget():
     with zipfile.ZipFile(PPTX) as z:
         slides = [n for n in z.namelist() if re.match(r"ppt/slides/slide\d+\.xml$", n)]
         notes = [z.read(n).decode("utf-8") for n in z.namelist() if re.match(r"ppt/notesSlides/notesSlide\d+\.xml$", n)]
-    total = int(re.search(r"const TOTAL = (\d+);", BUILD.read_text(encoding="utf-8")).group(1))
-    assert len(notes) == len(slides) == total == 17   # 15 talk slides (15: real network) + References + Thank You
+    text = BUILD.read_text(encoding="utf-8")
+    talk, backup = (int(re.search(rf"const {c} = (\d+);", text).group(1)) for c in ("TALK", "BACKUP"))
+    assert (talk, backup) == (TALK, BACKUP) and len(notes) == len(slides) == talk + backup
+    assert sum("TIME: backup, untimed" in x for x in notes) == backup
     assert all("TIME: " in x and "NUMBER NOT TO FORGET" in x for x in notes)
 
 
@@ -249,8 +287,7 @@ def test_pdf_is_committed_next_to_the_pptx():
 
 
 def _demo_slide_source() -> str:
-    text = BUILD.read_text(encoding="utf-8")
-    return text[text.index("// 6. Demo"):text.index("// 7. ")]
+    return _slide_source("7")
 
 
 def test_demo_slide_notes_drive_the_demo_with_make_demo():
@@ -258,14 +295,14 @@ def test_demo_slide_notes_drive_the_demo_with_make_demo():
     notes = block[block.index("notes(s,"):]
     assert "make demo" in notes and "make demo SCENARIO=" in notes and "make demo-check" in notes
     for old in ("verify.sh up", "orchestrate.py", "summarise_session.py", "tcpdump -n -tt -r"):
-        assert old not in notes, f"slide 6 notes still spell out {old}; make demo replaces it"
+        assert old not in notes, f"slide 7 notes still spell out {old}; make demo replaces it"
     assert "sudo src/lab/setup.sh" in notes and "sudo src/lab/teardown.sh" in notes   # before and after the talk
     assert "examples/" in notes   # the stated fallback
 
 
 def test_demo_slide_beats_fill_its_three_minutes_forty():
     block = _demo_slide_source()
-    assert 'notes(s, "3m40s (20s slide + 3m20s terminal)", "3:40-7:20"' in block
+    assert 'notes(s, "3m40s (20s slide + 3m20s terminal)", "3:10-6:50"' in block
     beats = [int(x) for x in re.findall(r'^\s*\["(\d+)s", "', block, re.MULTILINE)]
     assert sum(beats) == 220, beats
 
@@ -276,17 +313,59 @@ def test_committed_pptx_carries_the_make_demo_notes():
     assert "make demo SCENARIO=S4 CLIENT=chromium" in text and "summarise_session.py" not in text
 
 
+def _clock(k: int) -> tuple[int, int]:
+    m = re.search(r'^notes\(s, "[^"]*", "(\d+):(\d\d)-(\d+):(\d\d)"', _slide_source(str(k)), re.MULTILINE)
+    a, b, c, d = map(int, m.groups())
+    return a * 60 + b, c * 60 + d
+
+
+def test_the_talk_runs_to_fourteen_thirty_and_backups_are_untimed():
+    assert _clock(1)[0] == 0 and _clock(TALK)[1] == 14 * 60 + 30
+    for i in range(1, BACKUP + 1):
+        block = _slide_source(f"B{i}")
+        assert "backupNotes(s, BACKUP_MAP[" in block and "\nnotes(s," not in block
+
+
+@pytest.mark.parametrize("k", range(1, TALK + 1))
+def test_beats_fill_each_slides_time(k):
+    block, (start, end) = _slide_source(str(k)), _clock(k)
+    beats = [int(x) for x in re.findall(r'^\s*\["(\d+)s", ["`]', block, re.MULTILINE)]
+    assert sum(beats) == end - start, beats
+
+
+def test_the_closing_notes_map_every_backup_slide():
+    text = BUILD.read_text(encoding="utf-8")
+    names = re.findall(r'^  \["(B\d+)", "', text[text.index("const BACKUP_MAP"):], re.MULTILINE)
+    assert names == [f"B{i}" for i in range(1, BACKUP + 1)]
+    assert "BACKUP_MAP.map" in _slide_source("20") and "skip slide 12 (25 s), then slide 10 (35 s)" in _slide_source("20")
+
+
+def test_labels_stay_on_their_slides():
+    assert 'tag(s, "Simulated 802.11"' in _slide_source("12")
+    for k in ("13", "B6", "B7"):
+        assert 'tag(s, "Real 802.11 radios"' in _slide_source(k)
+    assert 'tag(s, "Real network, uncontrolled"' in _slide_source("15")
+    for k in ("14", "B9"):
+        assert "QUIC forced by a test flag" in re.search(r'title\(s, "([^"]*)"', _slide_source(k)).group(1)
+    assert "shaped by the v1 pilot" in _slide_source("13") and _slide_source("13").count("failed") >= 3
+
+
+def test_wording_limits():
+    text = BUILD.read_text(encoding="utf-8")
+    assert not re.search(r"\bnovel\b|\bfirst (?:to|study|measurement)\b", text, re.IGNORECASE)
+    assert "never beats" not in text   # the adaptive result is stated per test: mean time, and the frontier
+    for old in ("one lab, one host, one kernel", "plain HTTP: no TLS", "709"):
+        assert old not in text, f"superseded text is back: {old}"
+
+
 def test_clock_times_run_on_without_gaps():
-    clocks = re.findall(r'^notes\(s, "[^"]*", "(\d+):(\d\d)-(\d+):(\d\d)"', BUILD.read_text(encoding="utf-8"), re.MULTILINE)
-    spans = [(int(a) * 60 + int(b), int(c) * 60 + int(d)) for a, b, c, d in clocks]
-    assert len(spans) == 17 and spans[0][0] == 0
+    spans = [_clock(k) for k in range(1, TALK + 1)]
     for (_, end), (start, _) in zip(spans, spans[1:]):
         assert start == end, f"clock gap or overlap at {start // 60}:{start % 60:02d}"
 
 
 def test_test_count_on_slide_3_matches_its_notes():
-    text = BUILD.read_text(encoding="utf-8")
-    block = text[text.index("// 3. "):text.index("// 4. ")]
+    block = _slide_source("3")
     count = re.search(r'\["(\d[\d,]*)", "tests, ', block).group(1)
     assert f"and {count} automated tests" in block, "slide 3 shows one test count and its notes say another"
 
@@ -296,7 +375,7 @@ def test_prior_work_citation_number_matches_the_references_slide():
     refs = re.findall(r'^  "(.+)",$', text[text.index("const refs = ["):text.index("];", text.index("const refs = ["))],
                       re.MULTILINE)
     k = next(i for i, r in enumerate(refs, 1) if r.startswith("P. Sattler"))
-    block = text[text.index("// 13. "):text.index("// 14. ")]
+    block = _slide_source("B2")
     assert f"Published CAD [{k}]" in block and f'"[{k}] P. Sattler' in block
 
 
