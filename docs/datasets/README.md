@@ -105,15 +105,47 @@ Any failure stops the run with an error. Nothing is skipped or filled in.
 - **Interpretation statements:** those in `summarise.interpretations()` are written for the core
   scenarios. Each one appears only when the scenarios it rests on are in the dataset for both clients.
 
+## Certified and core totals
+
+Decided 2026-12-13: two totals are reported.
+- **Certified: 2,248 runs in 11 datasets.** A dataset is certified when it is listed in a manifest and
+  every one of its records passes the checks (the definition in [`pseudocode.md`](../pseudocode.md), 4.2).
+- **Core: 1,328 runs in 5 datasets.** These are the five original datasets. The name "core dataset" on
+  its own still means only [`docs/dataset.md`](../dataset.md) (280 runs), the first of the five.
+
+Real-network and real-radio datasets (`realnet`, `wifi-real*`) are never certified and never counted.
+`src/tests/test_deck.py` derives both totals from this table and checks each row against its manifest
+(and against the run records, on a machine that has them). It fails if a manifest has no row here.
+
+| Dataset | Runs | Certified | Core | Label |
+|---|---|---|---|---|
+| `core` | 280 | yes | yes | Plain HTTP over veth (the frozen core dataset, `docs/dataset.md`) |
+| `variant-control` | 40 | yes | yes | Plain HTTP over veth |
+| `jitter-loss` | 558 | yes | yes | Plain HTTP over veth |
+| `latency-sweep` | 180 | yes | yes | Plain HTTP over veth |
+| `he-sweep` | 270 | yes | yes | Plain HTTP over veth |
+| `https-core` | 280 | yes | no | HTTPS (TLS 1.3) over veth |
+| `veth-control-43` | 80 | yes | no | Plain HTTP over veth (same-kernel control) |
+| `wifi-sim` | 280 | yes | no | Simulated 802.11 (mac80211_hwsim) |
+| `quic` | 100 | yes | no | QUIC forced by a test flag, over veth |
+| `quic-hev3` | 100 | yes | no | QUIC forced by a test flag, over veth, HappyEyeballsV3 on |
+| `machine-check-43` | 80 | yes | no | Plain HTTP over veth (machine check) |
+| `realnet` | 100 | no | no | Real network, uncontrolled (plus 100 reference probes) |
+| `wifi-real` | 0 | no | no | Real 802.11 radios (isolated lab BSS); campaign never run, no manifest |
+| `wifi-real-crossover` | 0 | no | no | Real 802.11 radios (isolated lab BSS); campaign never run, no manifest |
+| `wifi-real-v2` | 280 | no | no | Real 802.11 radios (isolated lab BSS) |
+| `wifi-real-v2-crossover` | 200 | no | no | Real 802.11 radios (isolated lab BSS) |
+
 ## Records outside the certified datasets
 
 On 2026-12-05, after the HTTPS campaign, `data/generated/runs/` holds 1,803 run records:
-- 1,328 belong to the five certified datasets that the deck, README and web page count (core 280,
+- 1,328 belong to the five original datasets that the deck, README and web page count (core 280,
   variant-control 40, jitter-loss 558, latency-sweep 180, he-sweep 270). That is the total reported
   in those places.
 - 360 belong to the two datasets added on 2026-12-05: https-core (280) and veth-control-43 (80).
-  Decided 2026-12-05: the reported total will count all certified datasets. The README, deck and
-  web numbers are updated once, in Step 7 (after wifi-sim); until then they stay 1,328.
+  Decided 2026-12-13: both totals are reported, certified (2,248) and core (1,328); see
+  [Certified and core totals](#certified-and-core-totals). The README, deck and web texts are updated
+  once, in Step 7; until then they give 1,328 only.
 - The other 115 are kept on disk, are in no manifest, and are never summarised or counted.
 - Added 2026-12-07, after the QUIC campaign (schema 0.8): 200 records belong to the datasets `quic` and
   `quic-hev3`, and 26 more QUIC records are outside them (the last two rows of the table, 25 pilot

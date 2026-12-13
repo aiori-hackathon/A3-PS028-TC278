@@ -10,9 +10,10 @@ from pathlib import Path
 
 import pytest
 
-from analysis.summarise import REAL_RADIO_DATASETS as REAL_RADIO_V1, REAL_RADIO_V2_DATASETS
+from analysis import quic_vs_tcp as qt
+from analysis import summarise as sm
 
-REAL_RADIO_DATASETS = REAL_RADIO_V1 + REAL_RADIO_V2_DATASETS
+REAL_RADIO_DATASETS = sm.REAL_RADIO_DATASETS + sm.REAL_RADIO_V2_DATASETS
 
 REPO = Path(__file__).resolve().parents[2]
 DECK = REPO / "deck"
@@ -58,37 +59,149 @@ def test_T_is_never_rounded_to_one_decimal():
         assert bad not in text, f"T must be given to two decimals with its campaign, found {bad!r}"
 
 
-def test_run_total_on_the_scale_slide_adds_up():
-    report = (REPO / "docs" / "report.md").read_text(encoding="utf-8")
-    sweeps = (REPO / "docs" / "findings" / "latency_and_he_sweeps.md").read_text(encoding="utf-8")
-    jitter = (REPO / "docs" / "findings" / "syn_retransmission_partial_loss.md").read_text(encoding="utf-8")
-    vc = (REPO / "docs" / "datasets" / "variant-control.md").read_text(encoding="utf-8")
-    assert "**280 runs**" in report and "180 runs" in sweeps and "270 runs" in sweeps and "558 runs" in jitter
-    vc_sessions = len(re.findall(r"^\| \d+ \|", vc, re.MULTILINE))
-    vc_reps = int(re.search(r"^reps: (\d+)$", vc, re.MULTILINE).group(1))
-    total = 280 + vc_sessions * vc_reps + 558 + 180 + 270
-    assert total == 1328
-    assert '"1,328"' in BUILD.read_text(encoding="utf-8")
-    # The deck's five certified datasets, by name. Datasets added after the deck (https-core and
-    # veth-control-43, 2026-12-05; wifi-sim, 2026-12-06; quic and quic-hev3, 2026-12-07; machine-check-43,
-    # 2026-12-12) are not in its 1,328 total. Step 7 derives the total from all certified manifests and updates
-    # the deck, README and web totals once.
-    deck_five = ["dataset.md", "datasets/variant-control.md", "datasets/jitter-loss.md",
-                 "datasets/latency-sweep.md", "datasets/he-sweep.md"]
-    assert all((REPO / "docs" / m).is_file() for m in deck_five), "the deck says five certified datasets"
-    later = {m.stem for m in (REPO / "docs" / "datasets").glob("*.md")} - {"README"} - {
-        m.split("/")[-1][:-3] for m in deck_five}
-    # realnet (A2) is a real-network observation, "Real network, uncontrolled": never certified and never
-    # counted in any total, Step 7 included.
-    assert later <= {"https-core", "veth-control-43", "wifi-sim", "quic", "quic-hev3", "machine-check-43", "realnet",
-                     *REAL_RADIO_DATASETS}, \
-        f"a dataset the deck does not count: {sorted(later)}"
+# --- run totals: certified and core ----------------------------------------------------------
+# Both come from the table in docs/datasets/README.md (decided 2026-12-13), each row checked against its manifest
+# and, where the run records are present, against the project's own certification checks.
+
+DATASETS_README = sm.DATASETS_DIR / "README.md"
+CORE_FIVE = {"core", "variant-control", "jitter-loss", "latency-sweep", "he-sweep"}
+QUIC = set(qt.QUIC_DATASETS.values())
+_ROW = re.compile(r"^\| `([a-z0-9_-]+)` \| ([\d,]+) \| (yes|no) \| (yes|no) \| (.+?) \|$")
 
 
-# The real-radio datasets (docs/findings/wifi_real.md and wifi_real_v2.md, Step 3): under their own label, not in the
-# deck's 1,328 total
-# and refused by happylab replay. Unlike wifi-sim, real-Wi-Fi data is never certified like lab data (CLAUDE.md),
-# so Step 7's "all certified datasets" total must not count them either.
+def _dataset_table(text: str) -> dict[str, dict]:
+    section = text.split("## Certified and core totals\n", 1)[1].split("\n## ", 1)[0]
+    body = [ln for ln in section.splitlines() if ln.startswith("|")][2:]   # less the header and its rule
+    rows = {}
+    for ln in body:
+        m = _ROW.match(ln)
+        assert m, f"cannot read dataset row: {ln}"
+        name, runs, cert, core, label = m.groups()
+        assert name not in rows, f"{name} is listed twice"
+        rows[name] = {"runs": int(runs.replace(",", "")), "certified": cert == "yes", "core": core == "yes", "label": label}
+    return rows
+
+
+def _manifests() -> dict[str, Path]:
+    return {"core": sm.DATASET_DOC, **{p.stem: p for p in sm.DATASETS_DIR.glob("*.md") if p.name != "README.md"}}
+
+
+def _never_certified(name: str, manifest: Path | None) -> bool:
+    """Real-network and real-radio data, by name or by what the manifest's own header says."""
+    if name.startswith(("realnet", "wifi-real")) or name in REAL_RADIO_DATASETS:
+        return True
+    header = sm._front_matter(manifest, manifest.read_text(encoding="utf-8"))[0] if manifest else None
+    return bool(header) and (header.get("certified") is False or str(header.get("link", "")).startswith("wifi-real"))
+
+
+def _table_problems(rows: dict[str, dict], manifests: dict[str, Path]) -> list[str]:
+    out = [f"{n}: has a manifest but no row in the table" for n in sorted(manifests.keys() - rows.keys())]
+    for n, r in rows.items():
+        never = _never_certified(n, manifests.get(n))
+        if never and (r["certified"] or r["core"]):
+            out.append(f"{n}: real-network or real-radio data is never certified and never counted")
+        if not never and n in manifests and not r["certified"]:
+            out.append(f"{n}: has a lab manifest but is marked not certified")
+        if n not in manifests and (r["certified"] or r["core"] or r["runs"]):
+            out.append(f"{n}: has no manifest, so it can have no runs and count nowhere")
+        if r["core"] != (n in CORE_FIVE):
+            out.append(f"{n}: core means the five original datasets only")
+    return out
+
+
+def _totals(rows: dict[str, dict], manifests: dict[str, Path]) -> dict[str, tuple[int, int]]:
+    """{"certified": (runs, datasets), "core": (runs, datasets)}; refuses a table with any problem."""
+    problems = _table_problems(rows, manifests)
+    assert not problems, "; ".join(problems)
+    return {k: (sum(r["runs"] for r in rows.values() if r[k]), sum(r[k] for r in rows.values()))
+            for k in ("certified", "core")}
+
+
+def _declared_runs(name: str) -> int:
+    """The runs a certified dataset's manifest declares, read with the loader that certifies it."""
+    if name in QUIC:
+        m = qt.load_manifest(name)
+        return len(m["cells"]) * m["reps"]
+    m = sm.load_dataset(name)
+    if not m.shape.adaptive:
+        return len(m.sessions) * m.shape.reps
+    notes = re.findall(r"^\| \d+ \|.*\| (\d+) runs, ", m.path.read_text(encoding="utf-8"), re.MULTILINE)
+    assert len(notes) == len(m.sessions), f"{name}: a session row does not give its run count"
+    return sum(map(int, notes))
+
+
+def _certified_runs(name: str) -> int:
+    """The runs that pass the project's certification checks; the loaders refuse the dataset otherwise."""
+    if name in QUIC:
+        return sum(len(recs) for recs in qt.certified_records(qt.load_manifest(name)).values())
+    m = sm.load_dataset(name)
+    s = m.shape
+    return len(sm.load_runs(m.sessions, expected=s.reps, adaptive=s.adaptive, scheme=s.scheme, link=s.link))
+
+
+def _rows() -> dict[str, dict]:
+    return _dataset_table(DATASETS_README.read_text(encoding="utf-8"))
+
+
+CERTIFIED = sorted(n for n, r in _rows().items() if r["certified"])
+HAS_RECORDS = sm.RUNS_DIR.is_dir() and any(sm.RUNS_DIR.glob("20261026T*_C0_*.json"))
+
+
+def test_every_manifest_is_in_the_dataset_table():
+    assert not _table_problems(_rows(), _manifests())
+
+
+def test_both_run_totals_come_from_the_dataset_table():
+    totals = _totals(_rows(), _manifests())
+    stated = DATASETS_README.read_text(encoding="utf-8")
+    for key, (runs, datasets) in totals.items():
+        assert f"**{key.capitalize()}: {runs:,} runs in {datasets} datasets.**" in stated, f"{key}: {runs:,} in {datasets}"
+    # The deck gives the core total only until Step 7.
+    assert f'"{totals["core"][0]:,}"' in BUILD.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("name", CERTIFIED)
+def test_table_run_count_matches_the_manifest(name):
+    assert _rows()[name]["runs"] == _declared_runs(name)
+
+
+@pytest.mark.skipif(not HAS_RECORDS, reason="run records are not on this machine (data/generated/ is not committed)")
+@pytest.mark.parametrize("name", CERTIFIED)
+def test_certified_dataset_passes_the_certification_checks(name):
+    assert _rows()[name]["runs"] == _certified_runs(name)
+
+
+@pytest.mark.parametrize("flag", ["certified", "core"])
+@pytest.mark.parametrize("name", ["realnet", *REAL_RADIO_DATASETS])
+def test_a_never_certified_dataset_cannot_be_counted(name, flag):
+    rows = _rows()
+    assert not rows[name]["certified"] and not rows[name]["core"]
+    rows[name][flag] = True
+    with pytest.raises(AssertionError, match=f"{name}: real-network or real-radio data is never certified"):
+        _totals(rows, _manifests())
+
+
+@pytest.mark.parametrize("header", ["link: wifi-real-v2", "certified: false"])
+def test_a_renamed_never_certified_dataset_cannot_be_counted(tmp_path, header):
+    doc = tmp_path / "new-data.md"
+    doc.write_text(f"---\n{header}\n---\n# New\n", encoding="utf-8")
+    rows = _rows() | {"new-data": {"runs": 10, "certified": True, "core": False, "label": "x"}}
+    with pytest.raises(AssertionError, match="new-data: real-network or real-radio data"):
+        _totals(rows, _manifests() | {"new-data": doc})
+
+
+def test_a_manifest_missing_from_the_table_fails():
+    rows = _rows()
+    del rows["quic"]
+    with pytest.raises(AssertionError, match="quic: has a manifest but no row"):
+        _totals(rows, _manifests())
+
+
+def test_a_later_dataset_cannot_join_the_core_total():
+    rows = _rows()
+    rows["https-core"]["core"] = True
+    with pytest.raises(AssertionError, match="https-core: core means the five original datasets only"):
+        _totals(rows, _manifests())
 
 
 def test_real_radio_datasets_are_never_in_the_deck_total():
