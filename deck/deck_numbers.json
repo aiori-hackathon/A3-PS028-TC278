@@ -142,5 +142,12 @@
   "up_06":             {"text": "longer than the 25 ms that -06 recommends", "src": "docs/findings/quic.md"},
   "up_gap":            {"text": "52.2 ms (51.3–52.6 ms)", "src": "docs/upstream/ietf_happy_list_message.md"},
 
+  "core_reps":          {"text": "20 runs per client and scenario", "src": "docs/report.md"},
+  "wr_d1":              {"text": "200.3–202.0 ms, Chromium 300.3–302.0 ms", "src": "docs/findings/wifi_real_v2.md"},
+  "rn_one":             {"text": "One uncontrolled session on one home network", "src": "docs/report.md"},
+  "happy_wglc":         {"text": "ends on 23 December", "src": "docs/report.md"},
+  "q_one":              {"text": "all 200 runs made exactly one connection", "src": "docs/report.md"},
+  "rn_v6_won":          {"text": "In all 100 client runs the first SYN was IPv6", "src": "docs/datasets/realnet.md"},
+
   "_scale": "1,328 runs = core 280 + variant-control 40 (2 sessions x 20) + jitter-loss 558 + latency-sweep 180 + he-sweep 270; recomputed by the test from the table in docs/datasets/README.md. The certified total, 2,248 runs in 11 datasets, comes from the same table. The test count on slide 3 is dated on the slide."
 }
